@@ -228,6 +228,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var floatBtn: TextView? = null
     private var speechRecognizer: SpeechRecognizer? = null
+    @Volatile private var lastApiError: String = ""
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -404,7 +405,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (step >= 10) { speak("Task stopped"); return }
         val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
         val apiKey = prefs.getString("api_key", "") ?: ""
-        val modelId = prefs.getString("model_id", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val modelId = prefs.getString("model_id", "gemini-3.8-flash")?.trim()?.ifEmpty { "gemini-3.8-flash" } ?: "gemini-3.8-flash"
         if (apiKey.isEmpty()) { speak("Please save Gemini API key first"); return }
 
         val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
@@ -430,7 +431,7 @@ class JarvisAccessibilityService : AccessibilityService() {
             - Once goal is finished, return "done".
         """.trimIndent()
 
-        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run { speak("API connection error"); return }
+        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run { speak("Gemini API error. $lastApiError"); return }
         try {
             val clean = "{" + jsonReply.substringAfter("{").substringBeforeLast("}") + "}"
             val obj = JSONObject(clean)
@@ -488,34 +489,75 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
-        val models = listOf(primary, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash").distinct()
+        lastApiError = "No response from Gemini."
+        // Retry only when a model is unavailable; auth, quota and request errors need user action.
+        val models = listOf(primary, "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
         for (m in models) {
             val res = callGemini(apiKey, m, prompt)
             if (res != null) return res
+            if (!lastApiError.startsWith("MODEL_NOT_FOUND:")) return null
         }
+        lastApiError = "Model unavailable. Check the model name in JARVIS settings."
         return null
     }
 
     private fun callGemini(apiKey: String, model: String, prompt: String): String? {
+        var conn: HttpURLConnection? = null
         return try {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
+            conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("x-goog-api-key", apiKey)
                 doOutput = true
-                connectTimeout = 15000
-                readTimeout = 20000
+                connectTimeout = 20000
+                readTimeout = 30000
             }
             val body = JSONObject().apply {
                 put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
             }
-            OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
-            val reader = BufferedReader(InputStreamReader(conn.inputStream))
-            val res = reader.readText()
-            val j = JSONObject(res)
-            j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
-        } catch (_: Exception) { null }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
+
+            if (code !in 200..299) {
+                val error = json.optJSONObject("error")
+                val status = error?.optString("status", "") ?: ""
+                val message = error?.optString("message", "") ?: ""
+                lastApiError = when {
+                    code == 401 || message.contains("API key", true) -> "Invalid API key. Check it in Google AI Studio and save it again."
+                    code == 403 -> "Access denied. Check API enablement and API-key restrictions."
+                    code == 429 -> "Quota or rate limit reached. Check Gemini API usage limits."
+                    code == 404 -> "MODEL_NOT_FOUND: $model"
+                    else -> "HTTP $code " + (if (status.isNotBlank()) status else message).take(180)
+                }
+                return null
+            }
+
+            val candidates = json.optJSONArray("candidates")
+            val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            val resultText = parts?.optJSONObject(0)?.optString("text")
+            if (resultText.isNullOrBlank()) {
+                lastApiError = "Gemini returned no text. Check response or safety settings."
+                null
+            } else {
+                lastApiError = ""
+                resultText
+            }
+        } catch (e: java.net.UnknownHostException) {
+            lastApiError = "No internet connection. Connect to Wi-Fi or mobile data."
+            null
+        } catch (e: java.net.SocketTimeoutException) {
+            lastApiError = "Connection timed out. Try again."
+            null
+        } catch (e: Exception) {
+            lastApiError = "Connection failed: " + e.javaClass.simpleName
+            null
+        } finally {
+            conn?.disconnect()
+        }
     }
 
     private fun dumpScreenNodes(outNodes: MutableList<AccessibilityNodeInfo>): String {
