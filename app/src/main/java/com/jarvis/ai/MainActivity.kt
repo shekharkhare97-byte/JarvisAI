@@ -490,11 +490,26 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
         lastApiError = "No response from Gemini."
-        // Retry only when a model is unavailable; auth, quota and request errors need user action.
+        // Retry temporary Gemini server failures before reporting an error.
         val models = listOf(primary, "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
         for (m in models) {
-            val res = callGemini(apiKey, m, prompt)
-            if (res != null) return res
+            var res: String? = null
+            for (attempt in 0..2) {
+                res = callGemini(apiKey, m, prompt)
+                if (res != null) return res
+                if (lastApiError.startsWith("MODEL_NOT_FOUND:")) break
+                if (!lastApiError.startsWith("HTTP 503") &&
+                    !lastApiError.startsWith("HTTP 502") &&
+                    !lastApiError.startsWith("HTTP 504") &&
+                    !lastApiError.startsWith("HTTP 500")) return null
+                if (attempt < 2) {
+                    try { Thread.sleep(1500L * (attempt + 1)) } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        lastApiError = "Request cancelled."
+                        return null
+                    }
+                }
+            }
             if (!lastApiError.startsWith("MODEL_NOT_FOUND:")) return null
         }
         lastApiError = "Model unavailable. Check the model name in JARVIS settings."
