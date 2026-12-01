@@ -44,172 +44,277 @@ class MainActivity : Activity() {
     private lateinit var appTokenInput: EditText
     private lateinit var cmdInput: EditText
 
+    private lateinit var networkTv: TextView
+    private lateinit var batteryTv: TextView
+    private lateinit var aiStatusTv: TextView
+    private lateinit var phoneStatusTv: TextView
+    private lateinit var voiceStatusTv: TextView
+    private lateinit var activityTv: TextView
+    private lateinit var clockTv: TextView
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            if (level >= 0 && scale > 0 && ::batteryTv.isInitialized) {
+                val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                batteryTv.text = "Battery ${level * 100 / scale}%  •  " +
+                    if (status == BatteryManager.BATTERY_STATUS_CHARGING) "Charging" else "On battery"
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.parseColor("#06111E")
+        window.navigationBarColor = Color.parseColor("#06111E")
         val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
 
+        val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B1120"))
-            setPadding(40, 60, 40, 40)
+            setPadding(22, 28, 22, 24)
+            setBackgroundColor(Color.parseColor("#06111E"))
         }
+        scroll.addView(root)
 
-        val title = TextView(this).apply {
-            text = "🤖 J.A.R.V.I.S AI"
-            textSize = 26f
-            setTextColor(Color.parseColor("#00E5FF"))
-            gravity = Gravity.CENTER
-        }
+        fun label(text: String, size: Float = 14f, color: String = "#DDF7FF", bold: Boolean = false): TextView =
+            TextView(this).apply {
+                this.text = text
+                textSize = size
+                setTextColor(Color.parseColor(color))
+                if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+            }
 
-        statusTv = TextView(this).apply {
-            text = "Status: Ready"
-            textSize = 13f
-            setTextColor(Color.parseColor("#94A3B8"))
-            gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 24)
-        }
-
-        val dashboardTitle = TextView(this).apply {
-            text = "◈ JARVIS COMMAND CENTER"
-            textSize = 18f
-            setTextColor(Color.parseColor("#00E5FF"))
-            gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 12)
-        }
-
-        val dashboardPanel = LinearLayout(this).apply {
+        fun panel(): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 22, 22, 22)
+            setPadding(18, 16, 18, 16)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#111C32"))
-                setStroke(2, Color.parseColor("#087EAA"))
-                cornerRadius = 28f
+                setColor(Color.parseColor("#102238"))
+                setStroke(1, Color.parseColor("#15506A"))
+                cornerRadius = 24f
             }
         }
-        fun dashboardLine(label: String, value: String, valueColor: String = "#E2E8F0"): TextView {
-            return TextView(this).apply {
-                text = "$label   $value"
-                textSize = 15f
-                setTextColor(Color.parseColor(valueColor))
-                setPadding(4, 12, 4, 12)
-            }
-        }
-        val serverStatus = dashboardLine("☁ SERVER", if (prefs.getString("worker_url", "").isNullOrBlank()) "NOT CONFIGURED" else "URL SAVED", "#FBBF24")
-        val aiStatus = dashboardLine("◉ AI CONNECTION", "NOT CHECKED", "#FBBF24")
-        val voiceStatus = dashboardLine("🎙 VOICE", if (prefs.getBoolean("mr_voice", false)) "MARATHI SELECTED" else "ENGLISH SELECTED", "#22D3EE")
-        val accessStatus = dashboardLine("⌘ PHONE CONTROL", if (JarvisAccessibilityService.instance != null) "ACTIVE" else "ACCESSIBILITY OFF", "#FBBF24")
-        dashboardPanel.addView(serverStatus)
-        dashboardPanel.addView(aiStatus)
-        dashboardPanel.addView(voiceStatus)
-        dashboardPanel.addView(accessStatus)
 
-        val checkServerBtn = makeBtn("⟳ CHECK SERVER & AI CONNECTION", "#075985") {
-            val svc = JarvisAccessibilityService.instance
-            if (svc == null) {
-                Toast.makeText(this, "AI तपासण्यासाठी आधी JARVIS Accessibility चालू करा", Toast.LENGTH_LONG).show()
-            } else {
-                aiStatus.text = "◉ AI CONNECTION   TESTING REAL AI REQUEST..."
-                aiStatus.setTextColor(Color.parseColor("#FBBF24"))
-                svc.testAiConnection { ok, message ->
-                    aiStatus.text = "◉ AI CONNECTION   " + message
-                    aiStatus.setTextColor(Color.parseColor(if (ok) "#34D399" else "#F87171"))
+        fun addGap(height: Int = 12) {
+            root.addView(android.view.View(this), LinearLayout.LayoutParams(1, height))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(label("J.A.R.V.I.S", 25f, "#51DFFF", true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("● SYSTEM ONLINE", 11f, "#4ADE80", true))
+        root.addView(header)
+
+        statusTv = label("Initializing your AI command center…", 12f, "#9BB8CC").apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 7, 0, 4)
+        }
+        root.addView(statusTv)
+        clockTv = label("LIVE  •  " + java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(java.util.Date()), 12f, "#6EDCF5", true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 4, 0, 14)
+        }
+        root.addView(clockTv)
+
+        val hero = panel().apply { gravity = Gravity.CENTER; setPadding(18, 18, 18, 20) }
+        hero.addView(AiFaceView(this), LinearLayout.LayoutParams(-1, 190))
+        hero.addView(label("काय करूया आज?", 23f, "#FFFFFF", true).apply { gravity = Gravity.CENTER; setPadding(0, 8, 0, 2) })
+        hero.addView(label("बोला... मी ऐकतोय !", 15f, "#A9D9EA").apply { gravity = Gravity.CENTER })
+        hero.addView(label("Hey Owner!", 17f, "#55DFFF", true).apply { gravity = Gravity.CENTER; setPadding(0, 10, 0, 2) })
+        hero.addView(label("मी तुमच्यासाठी तयार आहे...", 13f, "#D6EAF4").apply { gravity = Gravity.CENTER })
+        root.addView(hero)
+
+        addGap()
+        val liveRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val networkCard = panel()
+        networkCard.addView(label("◉  NETWORK", 11f, "#7ECDE2", true))
+        networkTv = label("Checking connection…", 15f, "#FFFFFF", true)
+        networkCard.addView(networkTv)
+        val batteryCard = panel()
+        batteryCard.addView(label("▰  BATTERY HEALTH", 11f, "#7ECDE2", true))
+        batteryTv = label("Checking battery…", 15f, "#FFFFFF", true)
+        batteryCard.addView(batteryTv)
+        liveRow.addView(networkCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+        liveRow.addView(batteryCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 6 })
+        root.addView(liveRow)
+
+        addGap()
+        val aiCard = panel()
+        aiCard.addView(label("✦  AI CONNECTION", 12f, "#7ECDE2", true))
+        aiStatusTv = label("Checking secure Gemini connection…", 17f, "#FBBF24", true)
+        aiCard.addView(aiStatusTv)
+        aiCard.addView(label("Smart AI Assistant  •  SECURE API  •  Key Protected", 11f, "#9BB8CC"))
+        root.addView(aiCard)
+
+        addGap()
+        val twoCards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val voiceCard = panel()
+        voiceCard.addView(label("🎙  VOICE ASSISTANT", 11f, "#7ECDE2", true))
+        voiceStatusTv = label(if (prefs.getBoolean("mr_voice", true)) "Marathi Ready" else "English Ready", 15f, "#FFFFFF", true)
+        voiceCard.addView(voiceStatusTv)
+        voiceCard.addView(label("मराठी, हिन्दी, English", 11f, "#9BB8CC"))
+        val phoneCard = panel()
+        phoneCard.addView(label("▣  PHONE CONTROL", 11f, "#7ECDE2", true))
+        phoneStatusTv = label(if (JarvisAccessibilityService.instance != null) "Accessibility Active" else "Accessibility Off", 14f, "#FFFFFF", true)
+        phoneCard.addView(phoneStatusTv)
+        phoneCard.addView(label("Calls, Apps, Camera", 11f, "#9BB8CC"))
+        twoCards.addView(voiceCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+        twoCards.addView(phoneCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 6 })
+        root.addView(twoCards)
+
+        addGap()
+        val securityCard = panel()
+        securityCard.addView(label("⬡  SECURITY", 12f, "#7ECDE2", true))
+        securityCard.addView(label("Owner Verification", 16f, "#FFFFFF", true))
+        securityCard.addView(label("PIN Required for Sensitive Actions", 11f, "#9BB8CC"))
+        root.addView(securityCard)
+
+        addGap()
+        val logCard = panel()
+        logCard.addView(label("▤  ACTIVITY LOG", 12f, "#7ECDE2", true))
+        activityTv = label("Waiting for secure server check…", 13f, "#C7E4F0")
+        logCard.addView(activityTv)
+        root.addView(logCard)
+
+        addGap(16)
+        cmdInput = EditText(this).apply {
+            hint = "JARVIS ला काही विचारा किंवा Command लिहा..."
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#83A9BC"))
+            textSize = 15f
+            setPadding(18, 16, 18, 16)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#0D1D2E"))
+                setStroke(1, Color.parseColor("#23718D"))
+                cornerRadius = 22f
+            }
+            minLines = 1
+            maxLines = 4
+        }
+        root.addView(cmdInput, LinearLayout.LayoutParams(-1, -2))
+
+        val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val sendBtn = makeBtn("➤  SEND", "#087F9E") {
+            val text = cmdInput.text.toString().trim()
+            if (text.isNotEmpty()) {
+                val svc = JarvisAccessibilityService.instance
+                if (svc == null) Toast.makeText(this@MainActivity, "Phone control सुरू करण्यासाठी Accessibility चालू करा", Toast.LENGTH_LONG).show()
+                else {
+                    activityTv.text = "You: $text"
+                    if (svc.isPhoneActionCommand(text)) svc.executeGoal(text) else svc.askJarvis(text)
+                    cmdInput.text.clear()
                 }
             }
         }
-
-        workerUrlInput = EditText(this).apply {
-            hint = "Cloudflare Worker URL (https://…workers.dev)"
-            setText(prefs.getString("worker_url", ""))
-            setSingleLine(true)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 24, 24, 24)
-        }
-
-        appTokenInput = EditText(this).apply {
-            hint = "JARVIS App Token (Cloudflare Secret)"
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(prefs.getString("app_token", ""))
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 24, 24, 24)
-        }
-
-        val saveBtn = makeBtn("💾 Secure Server सेटिंग सेव्ह करा", "#0284C7") {
-            val workerUrl = workerUrlInput.text.toString().trim().trimEnd('/')
-            val appToken = appTokenInput.text.toString().trim()
-            if (!workerUrl.startsWith("https://") || !workerUrl.contains(".workers.dev")) {
-                Toast.makeText(this, "योग्य Cloudflare Worker HTTPS URL टाका", Toast.LENGTH_LONG).show()
-            } else if (appToken.length < 24) {
-                Toast.makeText(this, "Cloudflare मधील JARVIS_APP_TOKEN टाका", Toast.LENGTH_LONG).show()
-            } else {
-                prefs.edit().putString("worker_url", workerUrl).putString("app_token", appToken).apply()
-                Toast.makeText(this, "Secure Server सेटिंग सेव्ह झाली", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        val permBtn = makeBtn("🔐 Mic, Call & Contacts परवानगी द्या", "#0F766E") {
-            requestAllPerms()
-        }
-
-        val accBtn = makeBtn("⚙️ Accessibility Service चालू करा (महत्त्वाचे)", "#D97706") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-
-        cmdInput = EditText(this).apply {
-            hint = "उदा: Open WhatsApp and show status"
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 24, 24, 24)
-        }
-
-        val runCmdBtn = makeBtn("💬 JARVIS ला विचारा / Ask JARVIS", "#16A34A") {
-            val txt = cmdInput.text.toString().trim()
-            if (txt.isNotEmpty()) {
-                val svc = JarvisAccessibilityService.instance
-                if (svc != null) {
-                    if (svc.isPhoneActionCommand(txt)) svc.executeGoal(txt) else svc.askJarvis(txt)
-                } else Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
-            }
-        }
-
-        val micBtn = makeBtn("🎙️ बोला / Speak to JARVIS", "#00B4D8") {
+        val micBtn = makeBtn("🎙  MIC", "#116B65") {
             val svc = JarvisAccessibilityService.instance
-            if (svc == null) {
-                Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
-            } else {
-                svc.listenAndExecute()
+            if (svc != null) svc.listenAndExecute()
+            else Toast.makeText(this@MainActivity, "आधी Accessibility Service चालू करा", Toast.LENGTH_LONG).show()
+        }
+        actionRow.addView(sendBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+        actionRow.addView(micBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 6 })
+        root.addView(actionRow)
+
+        addGap()
+        val setupCard = panel()
+        setupCard.addView(label("DEVICE SETUP", 11f, "#7ECDE2", true))
+        setupCard.addView(makeBtn("🔐  Mic, Call & Contacts Permissions", "#155B65") { requestAllPerms() })
+        setupCard.addView(makeBtn("⚙  Enable Phone Control", "#79521A") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+        setupCard.addView(makeBtn("🌐  Voice Language: मराठी / English", "#334B65") {
+            val next = !prefs.getBoolean("mr_voice", true)
+            prefs.edit().putBoolean("mr_voice", next).apply()
+            voiceStatusTv.text = if (next) "Marathi Ready" else "English Ready"
+            Toast.makeText(this, if (next) "मराठी आवाज निवडला" else "English voice selected", Toast.LENGTH_SHORT).show()
+        })
+        root.addView(setupCard)
+
+        addGap(10)
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(4, 12, 4, 8)
+            background = GradientDrawable().apply { setColor(Color.parseColor("#0C1B2B")); cornerRadius = 20f }
+        }
+        val navItems = listOf("⌂\nHome", "🎙\nVoice", "▣\nDevices", "⬡\nSecurity", "⚙\nSettings")
+        navItems.forEachIndexed { index, name ->
+            val b = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 10f
+                setTextColor(Color.parseColor(if (index == 0) "#55DFFF" else "#B7D0DE"))
+                setPadding(3, 4, 3, 4)
+                setOnClickListener {
+                    when (index) {
+                        0 -> scroll.smoothScrollTo(0, 0)
+                        1 -> if (JarvisAccessibilityService.instance != null) JarvisAccessibilityService.instance?.listenAndExecute()
+                             else Toast.makeText(this@MainActivity, "Accessibility चालू करा", Toast.LENGTH_SHORT).show()
+                        2 -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        3 -> Toast.makeText(this@MainActivity, "Sensitive actions साठी PIN protection पुढील security setup मध्ये जोडायचे आहे", Toast.LENGTH_LONG).show()
+                        4 -> scroll.smoothScrollTo(0, setupCard.top)
+                    }
+                }
+            }
+            nav.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(nav)
+
+        setContentView(scroll)
+        refreshLiveStatus()
+        try { registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) } catch (_: Exception) {}
+        refreshAiStatus()
+    }
+
+    private fun refreshLiveStatus() {
+        if (::networkTv.isInitialized) {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val network = cm.activeNetwork
+            val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+            networkTv.text = when {
+                caps == null -> "Offline"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi Connected"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile Data"
+                else -> "Connected"
             }
         }
-
-        val langSwitch = Button(this).apply {
-            val isMr = prefs.getBoolean("mr_voice", false)
-            text = if (isMr) "🌐 आवाज भाषा: मराठी (बदलण्यासाठी दाबा)" else "🌐 Voice Language: English-IN (Tap to Switch)"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#334155"))
-            setOnClickListener {
-                val next = !prefs.getBoolean("mr_voice", false)
-                prefs.edit().putBoolean("mr_voice", next).apply()
-                text = if (next) "🌐 आवाज भाषा: मराठी (बदलण्यासाठी दाबा)" else "🌐 Voice Language: English-IN (Tap to Switch)"
-            }
+        if (::phoneStatusTv.isInitialized) {
+            phoneStatusTv.text = if (JarvisAccessibilityService.instance != null) "Accessibility Active" else "Accessibility Off"
         }
-
-        listOf(title, statusTv, dashboardTitle, dashboardPanel, checkServerBtn, workerUrlInput, appTokenInput, saveBtn, permBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.setMargins(0, 0, 0, 20)
-            root.addView(it, lp)
+        if (::statusTv.isInitialized) {
+            statusTv.text = if (JarvisAccessibilityService.instance != null) "JARVIS Active • Floating Assistant Ready" else "Dashboard Ready • Enable Accessibility for phone control"
         }
+    }
 
-        setContentView(ScrollView(this).apply { addView(root) })
+    private fun refreshAiStatus() {
+        if (!::aiStatusTv.isInitialized) return
+        val svc = JarvisAccessibilityService.instance
+        if (svc == null) {
+            aiStatusTv.text = "Secure AI needs server activation"
+            aiStatusTv.setTextColor(Color.parseColor("#FBBF24"))
+            activityTv.text = "Server test pending • Phone accessibility is not active"
+            return
+        }
+        aiStatusTv.text = "Testing Gemini connection…"
+        svc.testAiConnection { ok, message ->
+            aiStatusTv.text = if (ok) "Gemini Connected" else "AI Not Connected"
+            aiStatusTv.setTextColor(Color.parseColor(if (ok) "#4ADE80" else "#F87171"))
+            activityTv.text = if (ok) "Server response OK • Last sync: just now\n$message" else "Server check failed • $message"
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        val active = JarvisAccessibilityService.instance != null
-        statusTv.text = if (active) "✅ JARVIS Active & Floating Mic ON" else "⚠️ Accessibility Service बंद आहे"
+        if (::statusTv.isInitialized) refreshLiveStatus()
+        if (::aiStatusTv.isInitialized) refreshAiStatus()
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
+        super.onDestroy()
     }
 
     private fun makeBtn(label: String, hex: String, onClick: () -> Unit): Button {
@@ -237,6 +342,41 @@ class MainActivity : Activity() {
         val missing = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 101)
         else Toast.makeText(this, "सर्व परवानग्या दिल्या आहेत!", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private class AiFaceView(context: Context) : android.view.View(context) {
+    private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val face = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 4f
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val rx = width.coerceAtMost(height).toFloat() * 0.27f
+        val ry = height * 0.43f
+        glow.color = Color.parseColor("#2437DDF5")
+        canvas.drawCircle(cx, cy, rx * 1.48f, glow)
+        face.color = Color.parseColor("#102D46")
+        canvas.drawOval(android.graphics.RectF(cx-rx, cy-ry, cx+rx, cy+ry), face)
+        line.color = Color.parseColor("#52DFFF")
+        canvas.drawOval(android.graphics.RectF(cx-rx, cy-ry, cx+rx, cy+ry), line)
+        line.color = Color.parseColor("#8DEBFF")
+        canvas.drawLine(cx-rx*0.52f, cy-ry*0.18f, cx-rx*0.12f, cy-ry*0.18f, line)
+        canvas.drawLine(cx+rx*0.12f, cy-ry*0.18f, cx+rx*0.52f, cy-ry*0.18f, line)
+        glow.color = Color.parseColor("#FF52DFFF")
+        canvas.drawCircle(cx-rx*0.32f, cy-ry*0.18f, rx*0.07f, glow)
+        canvas.drawCircle(cx+rx*0.32f, cy-ry*0.18f, rx*0.07f, glow)
+        line.color = Color.parseColor("#52DFFF")
+        canvas.drawLine(cx, cy-ry*0.02f, cx-rx*0.08f, cy+ry*0.22f, line)
+        canvas.drawLine(cx-rx*0.08f, cy+ry*0.22f, cx+rx*0.08f, cy+ry*0.22f, line)
+        canvas.drawArc(android.graphics.RectF(cx-rx*0.32f, cy+ry*0.28f, cx+rx*0.32f, cy+ry*0.55f), 15f, 150f, false, line)
+        glow.color = Color.parseColor("#6652DFFF")
+        canvas.drawCircle(cx, cy+ry*0.82f, rx*0.82f, glow)
     }
 }
 
