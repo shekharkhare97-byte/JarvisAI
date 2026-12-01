@@ -73,7 +73,7 @@ class MainActivity : Activity() {
                     BatteryManager.BATTERY_STATUS_FULL -> "Full"
                     else -> "On battery"
                 }
-                batteryTv.text = "Battery ${level * 100 / scale}%  •  $powerText\\n$healthText"
+                batteryTv.text = "Battery ${level * 100 / scale}%  •  $powerText\n$healthText"
             }
         }
     }
