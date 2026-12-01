@@ -312,12 +312,12 @@ class MainActivity : Activity() {
             val response = requestSecureAi(workerUrl, appToken, prompt)
             runOnUiThread {
                 if (response.first) {
-                    activityTv.text = "JARVIS: \${response.second}"
+                    activityTv.text = "JARVIS: ${response.second}"
                     val isMr = prefs.getBoolean("mr_voice", true)
                     chatTts?.language = if (isMr) Locale("mr", "IN") else Locale("en", "IN")
                     chatTts?.speak(response.second, TextToSpeech.QUEUE_FLUSH, null, "jarvis_chat_reply")
                 } else {
-                    activityTv.text = "AI reply failed • \${response.second}"
+                    activityTv.text = "AI reply failed • ${response.second}"
                     Toast.makeText(this, response.second, Toast.LENGTH_LONG).show()
                 }
             }
@@ -349,7 +349,7 @@ class MainActivity : Activity() {
         } catch (_: java.net.SocketTimeoutException) {
             Pair(false, "Server connection timed out")
         } catch (e: Exception) {
-            Pair(false, "AI connection failed: \${e.javaClass.simpleName}")
+            Pair(false, "AI connection failed: ${e.javaClass.simpleName}")
         } finally {
             conn?.disconnect()
         }
