@@ -490,31 +490,37 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
         lastApiError = "No response from Gemini."
-        // Retry temporary Gemini server failures before reporting an error.
-        val models = listOf(primary, "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
+        // Try the selected model first, then the supported low-latency Flash-Lite fallback.
+        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
         for (m in models) {
-            var res: String? = null
             for (attempt in 0..2) {
-                res = callGemini(apiKey, m, prompt)
+                val res = callGemini(apiKey, m, prompt)
                 if (res != null) return res
-                if (lastApiError.startsWith("MODEL_NOT_FOUND:")) break
+
+                val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
                 val retryable = lastApiError.startsWith("HTTP 503") ||
                     lastApiError.startsWith("HTTP 502") ||
                     lastApiError.startsWith("HTTP 504") ||
                     lastApiError.startsWith("HTTP 500") ||
                     lastApiError.startsWith("Connection timed out.")
+                if (modelMissing) break
                 if (!retryable) return null
+
                 if (attempt < 2) {
-                    try { Thread.sleep(2000L * (attempt + 1)) } catch (_: InterruptedException) {
+                    try { Thread.sleep(2000L * (1 shl attempt)) } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                         lastApiError = "Request cancelled."
                         return null
                     }
                 }
             }
-            if (!lastApiError.startsWith("MODEL_NOT_FOUND:")) return null
+            // If this model stayed overloaded or was not found, move to the fallback model.
         }
-        lastApiError = "Model unavailable. Check the model name in JARVIS settings."
+        if (lastApiError.startsWith("MODEL_NOT_FOUND:")) {
+            lastApiError = "No supported Gemini model responded. Check model availability in Google AI Studio."
+        } else {
+            lastApiError = "Gemini models are temporarily unavailable. Please try again later. Last error: $lastApiError"
+        }
         return null
     }
 
