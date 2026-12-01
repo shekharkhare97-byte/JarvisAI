@@ -59,8 +59,21 @@ class MainActivity : Activity() {
             val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
             if (level >= 0 && scale > 0 && ::batteryTv.isInitialized) {
                 val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-                batteryTv.text = "Battery ${level * 100 / scale}%  •  " +
-                    if (status == BatteryManager.BATTERY_STATUS_CHARGING) "Charging" else "On battery"
+                val health = intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1
+                val healthText = when (health) {
+                    BatteryManager.BATTERY_HEALTH_GOOD -> "Health: Good"
+                    BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
+                    BatteryManager.BATTERY_HEALTH_DEAD -> "Health: Dead"
+                    BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+                    BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Health issue"
+                    else -> "Health: Unknown"
+                }
+                val powerText = when (status) {
+                    BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+                    BatteryManager.BATTERY_STATUS_FULL -> "Full"
+                    else -> "On battery"
+                }
+                batteryTv.text = "Battery ${level * 100 / scale}%  •  $powerText\\n$healthText"
             }
         }
     }
@@ -109,7 +122,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(label("J.A.R.V.I.S", 25f, "#51DFFF", true), LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(label("● SYSTEM ONLINE", 11f, "#4ADE80", true))
+        header.addView(label("● DASHBOARD READY", 11f, "#4ADE80", true))
         root.addView(header)
 
         statusTv = label("Initializing your AI command center…", 12f, "#9BB8CC").apply {
@@ -138,7 +151,7 @@ class MainActivity : Activity() {
         networkTv = label("Checking connection…", 15f, "#FFFFFF", true)
         networkCard.addView(networkTv)
         val batteryCard = panel()
-        batteryCard.addView(label("▰  BATTERY HEALTH", 11f, "#7ECDE2", true))
+        batteryCard.addView(label("▰  BATTERY STATUS", 11f, "#7ECDE2", true))
         batteryTv = label("Checking battery…", 15f, "#FFFFFF", true)
         batteryCard.addView(batteryTv)
         liveRow.addView(networkCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
@@ -172,8 +185,8 @@ class MainActivity : Activity() {
         addGap()
         val securityCard = panel()
         securityCard.addView(label("⬡  SECURITY", 12f, "#7ECDE2", true))
-        securityCard.addView(label("Owner Verification", 16f, "#FFFFFF", true))
-        securityCard.addView(label("PIN Required for Sensitive Actions", 11f, "#9BB8CC"))
+        securityCard.addView(label("Device security status", 16f, "#FFFFFF", true))
+        securityCard.addView(label("Sensitive-action PIN verification is not enabled yet", 11f, "#FBBF24"))
         root.addView(securityCard)
 
         addGap()
@@ -258,7 +271,7 @@ class MainActivity : Activity() {
                         1 -> if (JarvisAccessibilityService.instance != null) JarvisAccessibilityService.instance?.listenAndExecute()
                              else Toast.makeText(this@MainActivity, "Accessibility चालू करा", Toast.LENGTH_SHORT).show()
                         2 -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        3 -> Toast.makeText(this@MainActivity, "Sensitive actions साठी PIN protection पुढील security setup मध्ये जोडायचे आहे", Toast.LENGTH_LONG).show()
+                        3 -> Toast.makeText(this@MainActivity, "Sensitive-action PIN protection is not enabled yet", Toast.LENGTH_LONG).show()
                         4 -> scroll.smoothScrollTo(0, setupCard.top)
                     }
                 }
