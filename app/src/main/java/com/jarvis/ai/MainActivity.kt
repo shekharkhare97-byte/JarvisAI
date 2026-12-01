@@ -103,38 +103,17 @@ class MainActivity : Activity() {
         dashboardPanel.addView(voiceStatus)
         dashboardPanel.addView(accessStatus)
 
-        val checkServerBtn = makeBtn("⟳ CHECK SERVER CONNECTION", "#075985") {
-            val base = workerUrlInput.text.toString().trim().trimEnd('/')
-            if (!base.startsWith("https://")) {
-                Toast.makeText(this, "आधी Cloudflare Worker URL सेव्ह करा", Toast.LENGTH_LONG).show()
+        val checkServerBtn = makeBtn("⟳ CHECK SERVER & AI CONNECTION", "#075985") {
+            val svc = JarvisAccessibilityService.instance
+            if (svc == null) {
+                Toast.makeText(this, "AI तपासण्यासाठी आधी JARVIS Accessibility चालू करा", Toast.LENGTH_LONG).show()
             } else {
-                aiStatus.text = "◉ AI CONNECTION   CHECKING..."
-                Thread {
-                    var result = "SERVER UNREACHABLE"
-                    var color = "#F87171"
-                    try {
-                        val c = (URL("$base/health").openConnection() as HttpURLConnection)
-                        c.connectTimeout = 10000
-                        c.readTimeout = 10000
-                        val code = c.responseCode
-                        val stream = if (code in 200..299) c.inputStream else c.errorStream
-                        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                        val health = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
-                        result = if (code in 200..299) {
-                            val keyOk = health.optBoolean("apiKeyConfigured", false)
-                            val tokenOk = health.optBoolean("appTokenConfigured", false)
-                            "SERVER " + code + " • Gemini key: " + (if (keyOk) "OK" else "MISSING") + " • App token: " + (if (tokenOk) "OK" else "MISSING")
-                        } else "HTTP $code"
-                        color = if (code in 200..299 && health.optBoolean("apiKeyConfigured") && health.optBoolean("appTokenConfigured")) "#34D399" else "#F87171"
-                        c.disconnect()
-                    } catch (_: Exception) { }
-                    val finalResult = result
-                    val finalColor = color
-                    runOnUiThread {
-                        aiStatus.text = "◉ SERVER CHECK   $finalResult"
-                        aiStatus.setTextColor(Color.parseColor(finalColor))
-                    }
-                }.start()
+                aiStatus.text = "◉ AI CONNECTION   TESTING REAL AI REQUEST..."
+                aiStatus.setTextColor(Color.parseColor("#FBBF24"))
+                svc.testAiConnection { ok, message ->
+                    aiStatus.text = "◉ AI CONNECTION   " + message
+                    aiStatus.setTextColor(Color.parseColor(if (ok) "#34D399" else "#F87171"))
+                }
             }
         }
 
@@ -438,6 +417,22 @@ class JarvisAccessibilityService : AccessibilityService() {
             "लिही ", "टाइप", "टाईप", "मागे जा", "होमला जा", "कॉल कर", "फोन कर", "स्क्रोल"
         )
         return actionWords.any { q.contains(it) }
+    }
+
+    fun testAiConnection(onResult: (Boolean, String) -> Unit) {
+        Thread {
+            val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+            val workerUrl = prefs.getString("worker_url", "")?.trim().orEmpty()
+            val appToken = prefs.getString("app_token", "")?.trim().orEmpty()
+            val result = if (workerUrl.isBlank() || appToken.isBlank()) {
+                Pair(false, "URL OR APP TOKEN NOT SAVED")
+            } else {
+                val answer = callSecureWorker(workerUrl, appToken, "Reply with exactly: JARVIS connection OK")
+                if (answer.isNullOrBlank()) Pair(false, lastApiError)
+                else Pair(true, "AI ONLINE • AUTH OK • " + answer.trim().take(60))
+            }
+            mainHandler.post { onResult(result.first, result.second) }
+        }.start()
     }
 
     fun askJarvis(question: String) {
