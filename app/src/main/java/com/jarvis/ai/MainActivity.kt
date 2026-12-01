@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private lateinit var voiceStatusTv: TextView
     private lateinit var activityTv: TextView
     private lateinit var clockTv: TextView
+    private var chatTts: TextToSpeech? = null
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -83,6 +84,12 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#06111E")
         window.navigationBarColor = Color.parseColor("#06111E")
         val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+        chatTts = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val isMr = prefs.getBoolean("mr_voice", true)
+                chatTts?.language = if (isMr) Locale("mr", "IN") else Locale("en", "IN")
+            }
+        }
         if (prefs.getString("worker_url", "").isNullOrBlank()) {
             prefs.edit().putString("worker_url", "https://jarvis-ai.shekharkhare97.workers.dev").apply()
         }
@@ -218,12 +225,10 @@ class MainActivity : Activity() {
             val text = cmdInput.text.toString().trim()
             if (text.isNotEmpty()) {
                 val svc = JarvisAccessibilityService.instance
-                if (svc == null) Toast.makeText(this@MainActivity, "Phone control सुरू करण्यासाठी Accessibility चालू करा", Toast.LENGTH_LONG).show()
-                else {
-                    activityTv.text = "You: $text"
-                    if (svc.isPhoneActionCommand(text)) svc.executeGoal(text) else svc.askJarvis(text)
-                    cmdInput.text.clear()
-                }
+                activityTv.text = "You: $text"
+                if (svc != null && svc.isPhoneActionCommand(text)) svc.executeGoal(text)
+                else sendChatMessage(text)
+                cmdInput.text.clear()
             }
         }
         val micBtn = makeBtn("🎙  MIC", "#116B65") {
@@ -286,6 +291,70 @@ class MainActivity : Activity() {
         refreshAiStatus()
     }
 
+    private fun sendChatMessage(question: String) {
+        val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+        val workerUrl = prefs.getString("worker_url", "")?.trim().orEmpty()
+        val appToken = prefs.getString("app_token", "")?.trim().orEmpty()
+        if (workerUrl.isBlank() || appToken.isBlank()) {
+            activityTv.text = "AI not activated • Secure server credentials are missing"
+            Toast.makeText(this, "Secure AI server is not activated yet", Toast.LENGTH_LONG).show()
+            return
+        }
+        activityTv.text = "You: $question\nJARVIS is thinking…"
+        Thread {
+            val prompt = """
+                You are JARVIS, a helpful conversational phone assistant.
+                Reply to the user's actual message, never with a fixed acknowledgement.
+                Detect the message language. Reply in natural Marathi (Devanagari), Hindi, or English matching the user.
+                Answer ordinary questions clearly. Do not return JSON or claim phone actions were performed.
+                User message: $question
+            """.trimIndent()
+            val response = requestSecureAi(workerUrl, appToken, prompt)
+            runOnUiThread {
+                if (response.first) {
+                    activityTv.text = "JARVIS: \${response.second}"
+                    val isMr = prefs.getBoolean("mr_voice", true)
+                    chatTts?.language = if (isMr) Locale("mr", "IN") else Locale("en", "IN")
+                    chatTts?.speak(response.second, TextToSpeech.QUEUE_FLUSH, null, "jarvis_chat_reply")
+                } else {
+                    activityTv.text = "AI reply failed • \${response.second}"
+                    Toast.makeText(this, response.second, Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun requestSecureAi(workerUrl: String, appToken: String, prompt: String): Pair<Boolean, String> {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL("$workerUrl/api/generate").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer $appToken")
+                doOutput = true
+                connectTimeout = 20000
+                readTimeout = 90000
+            }
+            val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) return Pair(false, "Secure server HTTP $code")
+            val parts = JSONObject(raw).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            val answer = parts?.optJSONObject(0)?.optString("text").orEmpty()
+            if (answer.isBlank()) Pair(false, "Gemini returned an empty answer") else Pair(true, answer)
+        } catch (_: java.net.UnknownHostException) {
+            Pair(false, "Internet connection unavailable")
+        } catch (_: java.net.SocketTimeoutException) {
+            Pair(false, "Server connection timed out")
+        } catch (e: Exception) {
+            Pair(false, "AI connection failed: \${e.javaClass.simpleName}")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
     private fun refreshLiveStatus() {
         if (::networkTv.isInitialized) {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
@@ -331,6 +400,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
+        chatTts?.shutdown()
+        chatTts = null
         super.onDestroy()
     }
 
