@@ -377,21 +377,47 @@ class MainActivity : Activity() {
 
     private fun refreshAiStatus() {
         if (!::aiStatusTv.isInitialized) return
-        val svc = JarvisAccessibilityService.instance
-        if (svc == null) {
-            aiStatusTv.text = "Secure AI needs server activation"
-            aiStatusTv.setTextColor(Color.parseColor("#FBBF24"))
-            activityTv.text = "Server test pending • Phone accessibility is not active"
-            return
-        }
-        aiStatusTv.text = "Testing Gemini connection…"
-        svc.testAiConnection { ok, message ->
-            aiStatusTv.text = if (ok) "Gemini Connected" else "AI Not Connected"
-            aiStatusTv.setTextColor(Color.parseColor(if (ok) "#4ADE80" else "#F87171"))
-            activityTv.text = if (ok) "Server response OK • Last sync: just now\n$message" else "Server check failed • $message"
-        }
+        aiStatusTv.text = "Checking secure AI gateway…"
+        aiStatusTv.setTextColor(Color.parseColor("#FBBF24"))
+        val workerUrl = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+            .getString("worker_url", "https://jarvis-ai.shekharkhare97.workers.dev")?.trim().orEmpty()
+        Thread {
+            var conn: HttpURLConnection? = null
+            val result = try {
+                conn = (URL(workerUrl + "/health").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    setRequestProperty("Cache-Control", "no-cache")
+                }
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) "Gateway HTTP " + code
+                else {
+                    val data = JSONObject(raw)
+                    val apiReady = data.optBoolean("apiKeyConfigured", false)
+                    val tokenReady = data.optBoolean("appTokenConfigured", false)
+                    when {
+                        apiReady && tokenReady -> "Gateway online • Gemini key and server authentication configured"
+                        !apiReady && !tokenReady -> "Gateway online • Gemini key and app authentication need setup"
+                        !apiReady -> "Gateway online • Gemini API key needs setup"
+                        else -> "Gateway online • App authentication needs setup"
+                    }
+                }
+            } catch (_: Exception) {
+                "Secure AI gateway is unreachable"
+            } finally {
+                conn?.disconnect()
+            }
+            runOnUiThread {
+                val ready = result.contains("Gemini key and server authentication configured")
+                aiStatusTv.text = result
+                aiStatusTv.setTextColor(Color.parseColor(if (ready) "#4ADE80" else "#FBBF24"))
+                activityTv.text = "Gateway health check • " + if (ready) "Server secrets configured" else "Setup or connection check required"
+            }
+        }.start()
     }
-
     override fun onResume() {
         super.onResume()
         if (::statusTv.isInitialized) refreshLiveStatus()
