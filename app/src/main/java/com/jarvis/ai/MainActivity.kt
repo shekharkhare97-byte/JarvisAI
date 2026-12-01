@@ -69,6 +69,9 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#06111E")
         window.navigationBarColor = Color.parseColor("#06111E")
         val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+        if (prefs.getString("worker_url", "").isNullOrBlank()) {
+            prefs.edit().putString("worker_url", "https://jarvis-ai.shekharkhare97.workers.dev").apply()
+        }
 
         val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
