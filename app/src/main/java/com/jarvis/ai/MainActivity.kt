@@ -117,8 +117,15 @@ class MainActivity : Activity() {
                         c.connectTimeout = 10000
                         c.readTimeout = 10000
                         val code = c.responseCode
-                        result = if (code in 200..299) "SERVER ONLINE (HTTP $code)" else "HTTP $code"
-                        color = if (code in 200..299) "#34D399" else "#F87171"
+                        val stream = if (code in 200..299) c.inputStream else c.errorStream
+                        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                        val health = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+                        result = if (code in 200..299) {
+                            val keyOk = health.optBoolean("apiKeyConfigured", false)
+                            val tokenOk = health.optBoolean("appTokenConfigured", false)
+                            "SERVER " + code + " • Gemini key: " + (if (keyOk) "OK" else "MISSING") + " • App token: " + (if (tokenOk) "OK" else "MISSING")
+                        } else "HTTP $code"
+                        color = if (code in 200..299 && health.optBoolean("apiKeyConfigured") && health.optBoolean("appTokenConfigured")) "#34D399" else "#F87171"
                         c.disconnect()
                     } catch (_: Exception) { }
                     val finalResult = result
@@ -184,8 +191,9 @@ class MainActivity : Activity() {
             val txt = cmdInput.text.toString().trim()
             if (txt.isNotEmpty()) {
                 val svc = JarvisAccessibilityService.instance
-                if (svc != null) svc.askJarvis(txt)
-                else Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
+                if (svc != null) {
+                    if (svc.isPhoneActionCommand(txt)) svc.executeGoal(txt) else svc.askJarvis(txt)
+                } else Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
             }
         }
 
@@ -417,7 +425,19 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     fun listenAndExecute() {
-        startListening { heard -> askJarvis(heard) }
+        startListening { heard ->
+            if (isPhoneActionCommand(heard)) executeGoal(heard) else askJarvis(heard)
+        }
+    }
+
+    fun isPhoneActionCommand(command: String): Boolean {
+        val q = command.lowercase(Locale.ROOT)
+        val actionWords = listOf(
+            "open ", "launch ", "tap ", "click ", "type ", "scroll ", "go back", "go home",
+            "call ", "uninstall ", "उघड", "उघडा", "चालू कर", "उघडून", "दाब", "क्लिक",
+            "लिही ", "टाइप", "टाईप", "मागे जा", "होमला जा", "कॉल कर", "फोन कर", "स्क्रोल"
+        )
+        return actionWords.any { q.contains(it) }
     }
 
     fun askJarvis(question: String) {
