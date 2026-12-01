@@ -180,13 +180,12 @@ class MainActivity : Activity() {
             setPadding(24, 24, 24, 24)
         }
 
-        val runCmdBtn = makeBtn("🚀 कमांड चालवा (Run Text Command)", "#16A34A") {
+        val runCmdBtn = makeBtn("💬 JARVIS ला विचारा / Ask JARVIS", "#16A34A") {
             val txt = cmdInput.text.toString().trim()
-            val svc = JarvisAccessibilityService.instance
-            if (svc == null) {
-                Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
-            } else if (txt.isNotEmpty()) {
-                svc.executeGoal(txt)
+            if (txt.isNotEmpty()) {
+                val svc = JarvisAccessibilityService.instance
+                if (svc != null) svc.askJarvis(txt)
+                else Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
             }
         }
 
@@ -418,9 +417,34 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     fun listenAndExecute() {
-        speak("Yes sir") {
-            startListening { heard -> executeGoal(heard) }
+        startListening { heard -> askJarvis(heard) }
+    }
+
+    fun askJarvis(question: String) {
+        val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+        val workerUrl = prefs.getString("worker_url", "")?.trim().orEmpty()
+        val appToken = prefs.getString("app_token", "")?.trim().orEmpty()
+        if (workerUrl.isBlank() || appToken.isBlank()) {
+            speak("कृपया आधी सुरक्षित सर्व्हर सेट करा")
+            return
         }
+        speak("हो, ऐकतोय")
+        Thread {
+            val prompt = """
+                You are JARVIS, a helpful conversational phone assistant.
+                Reply directly to the user's actual message; never give a fixed response such as "Yes sir".
+                Detect the language of the user's message. If it is Marathi, reply naturally in Marathi using Devanagari.
+                If Hindi, reply in Hindi. If English, reply in English.
+                For ordinary questions, answer conversationally and clearly. Do not return JSON.
+                Do not claim to perform phone actions. If the user asks for a phone action, explain that command execution is handled separately.
+                User message: $question
+            """.trimIndent()
+            val answer = callSecureWorker(workerUrl, appToken, prompt)
+            mainHandler.post {
+                if (!answer.isNullOrBlank()) speak(answer)
+                else speak("माफ करा, AI कडून उत्तर मिळाले नाही. $lastApiError")
+            }
+        }.start()
     }
 
     private fun startListening(onResult: (String) -> Unit) {
