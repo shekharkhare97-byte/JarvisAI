@@ -69,6 +69,68 @@ class MainActivity : Activity() {
             setPadding(0, 12, 0, 24)
         }
 
+        val dashboardTitle = TextView(this).apply {
+            text = "◈ JARVIS COMMAND CENTER"
+            textSize = 18f
+            setTextColor(Color.parseColor("#00E5FF"))
+            gravity = Gravity.CENTER
+            setPadding(0, 8, 0, 12)
+        }
+
+        val dashboardPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 22, 22, 22)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#111C32"))
+                setStroke(2, Color.parseColor("#087EAA"))
+                cornerRadius = 28f
+            }
+        }
+        fun dashboardLine(label: String, value: String, valueColor: String = "#E2E8F0"): TextView {
+            return TextView(this).apply {
+                text = "$label   $value"
+                textSize = 15f
+                setTextColor(Color.parseColor(valueColor))
+                setPadding(4, 12, 4, 12)
+            }
+        }
+        val serverStatus = dashboardLine("☁ SERVER", if (prefs.getString("worker_url", "").isNullOrBlank()) "NOT CONFIGURED" else "URL SAVED", "#FBBF24")
+        val aiStatus = dashboardLine("◉ AI CONNECTION", "NOT CHECKED", "#FBBF24")
+        val voiceStatus = dashboardLine("🎙 VOICE", if (prefs.getBoolean("mr_voice", false)) "MARATHI SELECTED" else "ENGLISH SELECTED", "#22D3EE")
+        val accessStatus = dashboardLine("⌘ PHONE CONTROL", if (JarvisAccessibilityService.instance != null) "ACTIVE" else "ACCESSIBILITY OFF", "#FBBF24")
+        dashboardPanel.addView(serverStatus)
+        dashboardPanel.addView(aiStatus)
+        dashboardPanel.addView(voiceStatus)
+        dashboardPanel.addView(accessStatus)
+
+        val checkServerBtn = makeBtn("⟳ CHECK SERVER CONNECTION", "#075985") {
+            val base = workerUrlInput.text.toString().trim().trimEnd('/')
+            if (!base.startsWith("https://")) {
+                Toast.makeText(this, "आधी Cloudflare Worker URL सेव्ह करा", Toast.LENGTH_LONG).show()
+            } else {
+                aiStatus.text = "◉ AI CONNECTION   CHECKING..."
+                Thread {
+                    var result = "SERVER UNREACHABLE"
+                    var color = "#F87171"
+                    try {
+                        val c = (URL("$base/health").openConnection() as HttpURLConnection)
+                        c.connectTimeout = 10000
+                        c.readTimeout = 10000
+                        val code = c.responseCode
+                        result = if (code in 200..299) "SERVER ONLINE (HTTP $code)" else "HTTP $code"
+                        color = if (code in 200..299) "#34D399" else "#F87171"
+                        c.disconnect()
+                    } catch (_: Exception) { }
+                    val finalResult = result
+                    val finalColor = color
+                    runOnUiThread {
+                        aiStatus.text = "◉ SERVER CHECK   $finalResult"
+                        aiStatus.setTextColor(Color.parseColor(finalColor))
+                    }
+                }.start()
+            }
+        }
+
         workerUrlInput = EditText(this).apply {
             hint = "Cloudflare Worker URL (https://…workers.dev)"
             setText(prefs.getString("worker_url", ""))
@@ -149,7 +211,7 @@ class MainActivity : Activity() {
             }
         }
 
-        listOf(title, statusTv, workerUrlInput, appTokenInput, saveBtn, permBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
+        listOf(title, statusTv, dashboardTitle, dashboardPanel, checkServerBtn, workerUrlInput, appTokenInput, saveBtn, permBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.setMargins(0, 0, 0, 20)
             root.addView(it, lp)
