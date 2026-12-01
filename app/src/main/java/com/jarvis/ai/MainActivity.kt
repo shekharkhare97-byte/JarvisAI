@@ -498,12 +498,14 @@ class JarvisAccessibilityService : AccessibilityService() {
                 res = callGemini(apiKey, m, prompt)
                 if (res != null) return res
                 if (lastApiError.startsWith("MODEL_NOT_FOUND:")) break
-                if (!lastApiError.startsWith("HTTP 503") &&
-                    !lastApiError.startsWith("HTTP 502") &&
-                    !lastApiError.startsWith("HTTP 504") &&
-                    !lastApiError.startsWith("HTTP 500")) return null
+                val retryable = lastApiError.startsWith("HTTP 503") ||
+                    lastApiError.startsWith("HTTP 502") ||
+                    lastApiError.startsWith("HTTP 504") ||
+                    lastApiError.startsWith("HTTP 500") ||
+                    lastApiError.startsWith("Connection timed out.")
+                if (!retryable) return null
                 if (attempt < 2) {
-                    try { Thread.sleep(1500L * (attempt + 1)) } catch (_: InterruptedException) {
+                    try { Thread.sleep(2000L * (attempt + 1)) } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                         lastApiError = "Request cancelled."
                         return null
@@ -525,8 +527,9 @@ class JarvisAccessibilityService : AccessibilityService() {
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("x-goog-api-key", apiKey)
                 doOutput = true
-                connectTimeout = 20000
-                readTimeout = 30000
+                // Allow slower mobile networks and Gemini response generation.
+                connectTimeout = 30000
+                readTimeout = 90000
             }
             val body = JSONObject().apply {
                 put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
