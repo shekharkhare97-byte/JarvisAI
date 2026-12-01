@@ -40,8 +40,8 @@ import kotlin.math.abs
 
 class MainActivity : Activity() {
     private lateinit var statusTv: TextView
-    private lateinit var apiInput: EditText
-    private lateinit var modelInput: EditText
+    private lateinit var workerUrlInput: EditText
+    private lateinit var appTokenInput: EditText
     private lateinit var cmdInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,30 +69,37 @@ class MainActivity : Activity() {
             setPadding(0, 12, 0, 24)
         }
 
-        apiInput = EditText(this).apply {
-            hint = "Gemini API Key येथे पेस्ट करा..."
-            setText(prefs.getString("api_key", ""))
+        workerUrlInput = EditText(this).apply {
+            hint = "Cloudflare Worker URL (https://…workers.dev)"
+            setText(prefs.getString("worker_url", ""))
+            setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setBackgroundColor(Color.parseColor("#1E293B"))
             setPadding(24, 24, 24, 24)
         }
 
-        modelInput = EditText(this).apply {
-            hint = "Model (e.g. gemini-3.8-flash)"
-            setText(prefs.getString("model_id", "gemini-3.8-flash"))
+        appTokenInput = EditText(this).apply {
+            hint = "JARVIS App Token (Cloudflare Secret)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(prefs.getString("app_token", ""))
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 20, 24, 20)
+            setPadding(24, 24, 24, 24)
         }
 
-        val saveBtn = makeBtn("💾 API Key व Model सेव्ह करा", "#0284C7") {
-            prefs.edit()
-                .putString("api_key", apiInput.text.toString().trim())
-                .putString("model_id", modelInput.text.toString().trim().ifEmpty { "gemini-3.8-flash" })
-                .apply()
-            Toast.makeText(this, "Saved!", Toast.LENGTH_SHORT).show()
+        val saveBtn = makeBtn("💾 Secure Server सेटिंग सेव्ह करा", "#0284C7") {
+            val workerUrl = workerUrlInput.text.toString().trim().trimEnd('/')
+            val appToken = appTokenInput.text.toString().trim()
+            if (!workerUrl.startsWith("https://") || !workerUrl.contains(".workers.dev")) {
+                Toast.makeText(this, "योग्य Cloudflare Worker HTTPS URL टाका", Toast.LENGTH_LONG).show()
+            } else if (appToken.length < 24) {
+                Toast.makeText(this, "Cloudflare मधील JARVIS_APP_TOKEN टाका", Toast.LENGTH_LONG).show()
+            } else {
+                prefs.edit().putString("worker_url", workerUrl).putString("app_token", appToken).apply()
+                Toast.makeText(this, "Secure Server सेटिंग सेव्ह झाली", Toast.LENGTH_SHORT).show()
+            }
         }
 
         val permBtn = makeBtn("🔐 Mic, Call & Contacts परवानगी द्या", "#0F766E") {
@@ -142,7 +149,7 @@ class MainActivity : Activity() {
             }
         }
 
-        listOf(title, statusTv, apiInput, modelInput, saveBtn, permBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
+        listOf(title, statusTv, workerUrlInput, appTokenInput, saveBtn, permBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.setMargins(0, 0, 0, 20)
             root.addView(it, lp)
@@ -404,9 +411,12 @@ class JarvisAccessibilityService : AccessibilityService() {
     private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
         if (step >= 10) { speak("Task stopped"); return }
         val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
-        val apiKey = prefs.getString("api_key", "") ?: ""
-        val modelId = prefs.getString("model_id", "gemini-3.8-flash")?.trim()?.ifEmpty { "gemini-3.8-flash" } ?: "gemini-3.8-flash"
-        if (apiKey.isEmpty()) { speak("Please save Gemini API key first"); return }
+        val workerUrl = prefs.getString("worker_url", "")?.trim().orEmpty()
+        val appToken = prefs.getString("app_token", "")?.trim().orEmpty()
+        if (workerUrl.isBlank() || appToken.isBlank()) {
+            speak("Please configure the secure server URL and app token first")
+            return
+        }
 
         val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
         val screenDesc = dumpScreenNodes(capturedNodes)
@@ -431,7 +441,7 @@ class JarvisAccessibilityService : AccessibilityService() {
             - Once goal is finished, return "done".
         """.trimIndent()
 
-        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run { speak("Gemini API error. $lastApiError"); return }
+        val jsonReply = callSecureWorker(workerUrl, appToken, prompt) ?: run { speak("Gemini API error. $lastApiError"); return }
         try {
             val clean = "{" + jsonReply.substringAfter("{").substringBeforeLast("}") + "}"
             val obj = JSONObject(clean)
@@ -488,53 +498,16 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
-        lastApiError = "No response from Gemini."
-        // Try the selected model first, then the supported low-latency Flash-Lite fallback.
-        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
-        for (m in models) {
-            for (attempt in 0..2) {
-                val res = callGemini(apiKey, m, prompt)
-                if (res != null) return res
-
-                val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
-                val retryable = lastApiError.startsWith("HTTP 503") ||
-                    lastApiError.startsWith("HTTP 502") ||
-                    lastApiError.startsWith("HTTP 504") ||
-                    lastApiError.startsWith("HTTP 500") ||
-                    lastApiError.startsWith("Connection timed out.")
-                if (modelMissing) break
-                if (!retryable) return null
-
-                if (attempt < 2) {
-                    try { Thread.sleep(2000L * (1 shl attempt)) } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        lastApiError = "Request cancelled."
-                        return null
-                    }
-                }
-            }
-            // If this model stayed overloaded or was not found, move to the fallback model.
-        }
-        if (lastApiError.startsWith("MODEL_NOT_FOUND:")) {
-            lastApiError = "No supported Gemini model responded. Check model availability in Google AI Studio."
-        } else {
-            lastApiError = "Gemini models are temporarily unavailable. Please try again later. Last error: $lastApiError"
-        }
-        return null
-    }
-
-    private fun callGemini(apiKey: String, model: String, prompt: String): String? {
+    private fun callSecureWorker(workerUrl: String, appToken: String, prompt: String): String? {
         var conn: HttpURLConnection? = null
         return try {
-            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            val url = URL("$workerUrl/api/generate")
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("x-goog-api-key", apiKey)
+                setRequestProperty("Authorization", "Bearer $appToken")
                 doOutput = true
-                // Allow slower mobile networks and Gemini response generation.
-                connectTimeout = 30000
+                connectTimeout = 20000
                 readTimeout = 90000
             }
             val body = JSONObject().apply {
@@ -547,23 +520,12 @@ class JarvisAccessibilityService : AccessibilityService() {
             val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
 
             if (code !in 200..299) {
-                val error = json.optJSONObject("error")
-                val status = error?.optString("status", "") ?: ""
-                val message = error?.optString("message", "") ?: ""
-                lastApiError = when {
-                    code == 401 || message.contains("API key", true) -> "Invalid API key. Check it in Google AI Studio and save it again."
-                    code == 403 -> "Access denied. Check API enablement and API-key restrictions."
-                    code == 429 -> {
-                        val detail = when {
-                            status.equals("RESOURCE_EXHAUSTED", true) -> "Google Gemini quota संपली आहे किंवा request limit पूर्ण झाली आहे."
-                            message.contains("per minute", true) -> "Gemini प्रति-मिनिट request limit पूर्ण झाली आहे."
-                            message.contains("per day", true) -> "Gemini आजची quota limit पूर्ण झाली आहे."
-                            else -> "Gemini quota किंवा rate limit पूर्ण झाली आहे."
-                        }
-                        "$detail Google AI Studio मधील Usage / Rate limits तपासा. $message".take(450)
-                    }
-                    code == 404 -> "MODEL_NOT_FOUND: $model"
-                    else -> "HTTP $code " + (if (status.isNotBlank()) status else message).take(180)
+                val error = json.optString("error", "Server request failed")
+                lastApiError = when (code) {
+                    401 -> "Server authentication failed. Check JARVIS_APP_TOKEN."
+                    429 -> "Server rate limit reached. Please wait and try again."
+                    502, 503, 504 -> "Gemini server is temporarily unavailable (HTTP $code). Try again later."
+                    else -> "Secure server HTTP $code: $error".take(300)
                 }
                 return null
             }
@@ -572,20 +534,20 @@ class JarvisAccessibilityService : AccessibilityService() {
             val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             val resultText = parts?.optJSONObject(0)?.optString("text")
             if (resultText.isNullOrBlank()) {
-                lastApiError = "Gemini returned no text. Check response or safety settings."
+                lastApiError = "Gemini returned no text. Check server logs or quota."
                 null
             } else {
                 lastApiError = ""
                 resultText
             }
-        } catch (e: java.net.UnknownHostException) {
+        } catch (_: java.net.UnknownHostException) {
             lastApiError = "No internet connection. Connect to Wi-Fi or mobile data."
             null
-        } catch (e: java.net.SocketTimeoutException) {
-            lastApiError = "Connection timed out. Try again."
+        } catch (_: java.net.SocketTimeoutException) {
+            lastApiError = "Secure server connection timed out. Try again."
             null
         } catch (e: Exception) {
-            lastApiError = "Connection failed: " + e.javaClass.simpleName
+            lastApiError = "Secure server connection failed: " + e.javaClass.simpleName
             null
         } finally {
             conn?.disconnect()
