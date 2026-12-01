@@ -544,7 +544,15 @@ class JarvisAccessibilityService : AccessibilityService() {
                 lastApiError = when {
                     code == 401 || message.contains("API key", true) -> "Invalid API key. Check it in Google AI Studio and save it again."
                     code == 403 -> "Access denied. Check API enablement and API-key restrictions."
-                    code == 429 -> "Quota or rate limit reached. Check Gemini API usage limits."
+                    code == 429 -> {
+                        val detail = when {
+                            status.equals("RESOURCE_EXHAUSTED", true) -> "Google Gemini quota संपली आहे किंवा request limit पूर्ण झाली आहे."
+                            message.contains("per minute", true) -> "Gemini प्रति-मिनिट request limit पूर्ण झाली आहे."
+                            message.contains("per day", true) -> "Gemini आजची quota limit पूर्ण झाली आहे."
+                            else -> "Gemini quota किंवा rate limit पूर्ण झाली आहे."
+                        }
+                        "$detail Google AI Studio मधील Usage / Rate limits तपासा. $message".take(450)
+                    }
                     code == 404 -> "MODEL_NOT_FOUND: $model"
                     else -> "HTTP $code " + (if (status.isNotBlank()) status else message).take(180)
                 }
