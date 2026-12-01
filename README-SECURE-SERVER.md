@@ -1,40 +1,46 @@
 # JARVIS Secure AI Gateway
 
-This Worker keeps the Gemini API key on the server. The Android app should call `POST /api/generate` with the Gemini request JSON and an Authorization bearer token; it must never contain the Gemini API key.
+The Cloudflare Worker keeps the Gemini API key on the server. The Android app sends requests to `POST /api/generate` with a bearer app token. Never place the Gemini API key in the Android app or GitHub.
 
-## Required Cloudflare Worker secrets
+## Existing Worker
 
-Set these in **Cloudflare Dashboard → Workers & Pages → jarvis-secure-ai → Settings → Variables and Secrets**:
+The configured production Worker is named `jarvis-ai`:
 
-- `GEMINI_API_KEY` — the Gemini key from Google AI Studio (Secret).
-- `JARVIS_APP_TOKEN` — a long random app-to-gateway token (Secret). Generate a unique value; do not reuse your Gemini key.
+`https://jarvis-ai.shekharkhare97.workers.dev`
 
-Optional plain-text variable:
+Use the base URL only in the Android app. Do not append `/health` or `/api/generate` to the saved URL.
+
+## Required Cloudflare production secrets
+
+In Cloudflare Dashboard → Workers & Pages → jarvis-ai → Settings → Variables and Secrets, configure these as **Secrets** in the **Production** environment:
+
+- `GEMINI_API_KEY` — Google AI Studio Gemini API key.
+- `JARVIS_APP_TOKEN` — a long random app-to-Worker token. It must exactly match the token saved in the Android app. Never share it in chat or commit it to GitHub.
+
+Optional text variable:
+
 - `GEMINI_MODEL` — defaults to `gemini-2.5-flash`.
 
 ## Routes
 
-- `GET /` — status dashboard (does not reveal secrets).
-- `GET /health` — non-secret health status.
+- `GET /` — dashboard.
+- `GET /health` — reports whether both secrets are configured; it does not verify the token saved on a particular phone.
 - `POST /api/generate` — authenticated Gemini generateContent proxy.
 
-## Deploy
+## Android setup
 
-Create a Worker named `jarvis-secure-ai`, paste `worker.js`, add the two secrets, and deploy. Do not commit secrets to GitHub.
+1. Open JARVIS AI.
+2. Enter `https://jarvis-ai.shekharkhare97.workers.dev` as the Worker URL.
+3. Enter the exact value configured as the Cloudflare `JARVIS_APP_TOKEN` secret.
+4. Tap **Secure Server सेटिंग सेव्ह करा**.
+5. Tap **CHECK SERVER CONNECTION**. Both Gemini key and App token should show OK.
+6. Enable JARVIS Accessibility in Android Settings for phone automation. Ordinary AI questions also currently use the accessibility service instance, so keep it enabled while using the app.
+7. Grant microphone permission before using voice input.
 
-## Important security note
+The app saves the URL and token locally, so they should not need to be entered every time. Clearing app data or reinstalling the app may remove them.
 
-A static bearer token embedded in an APK can be extracted by a determined attacker. It is a first migration step, not strong per-user authentication. Before wide/public distribution, add per-device enrollment with short-lived signed tokens and rate limiting. Keep payment approval and Android device authentication local to the phone; never let an AI response authorize a payment or bypass the lock screen.
+## Security and limitations
 
+A shared bearer token embedded in a client app can be extracted by a determined attacker. This is a basic private-use integration, not strong public-app authentication. Add per-device enrollment, short-lived credentials, and rate limiting before public distribution. Do not let AI responses approve payments, bypass the lock screen, or perform other sensitive actions without explicit device-owner confirmation.
 
-## Connect the Android app to the Worker
-
-After deploying the Worker and adding both secrets in Cloudflare:
-
-1. Open the JARVIS Android app.
-2. In **Cloudflare Worker URL**, enter the deployed URL, for example `https://jarvis-secure-ai.<your-subdomain>.workers.dev` (do not add `/api/generate`).
-3. In **JARVIS App Token**, enter the exact value used for the Cloudflare `JARVIS_APP_TOKEN` secret.
-4. Tap **Secure Server सेटिंग सेव्ह करा**. The Gemini API key is not entered in the app.
-5. Test a simple voice or text request.
-
-The app stores the Worker URL and app token in its local preferences. A token stored on a client device can be extracted from a modified APK/device; this shared-token setup is a first integration step, not strong per-user authentication. Before distributing the APK, replace it with per-device enrollment and short-lived credentials, add rate limits, and keep payments/device unlocking behind Android authentication and explicit confirmation.
+Phone automation depends on Android Accessibility support and each app's UI. It cannot guarantee that every app, button, screen, or third-party workflow is automatable.
