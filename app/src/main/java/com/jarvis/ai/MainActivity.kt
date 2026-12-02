@@ -232,9 +232,7 @@ class MainActivity : Activity() {
             }
         }
         val micBtn = makeBtn("🎙  MIC", "#116B65") {
-            val svc = JarvisAccessibilityService.instance
-            if (svc != null) svc.listenAndExecute()
-            else Toast.makeText(this@MainActivity, "आधी Accessibility Service चालू करा", Toast.LENGTH_LONG).show()
+            startChatVoiceInput()
         }
         actionRow.addView(sendBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
         actionRow.addView(micBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 6 })
@@ -355,6 +353,66 @@ class MainActivity : Activity() {
         }
     }
 
+    private var chatSpeechRecognizer: SpeechRecognizer? = null
+
+    private fun startChatVoiceInput() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 102)
+            Toast.makeText(this, "Microphone permission द्या आणि पुन्हा MIC दाबा", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "या फोनवर Speech Recognition उपलब्ध नाही", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            chatSpeechRecognizer?.destroy()
+            chatSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            chatSpeechRecognizer?.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { activityTv.text = "JARVIS: ऐकतोय… बोला." }
+                override fun onBeginningOfSpeech() { activityTv.text = "JARVIS: तुमचं बोलणं ऐकत आहे…" }
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { activityTv.text = "JARVIS: तुमचा प्रश्न समजून घेत आहे…" }
+                override fun onError(error: Int) {
+                    activityTv.text = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH -> "आवाज समजला नाही. पुन्हा प्रयत्न करा."
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "काही ऐकू आले नाही. MIC पुन्हा दाबा."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission आवश्यक आहे."
+                        else -> "Voice input error ($error). पुन्हा प्रयत्न करा."
+                    }
+                    chatSpeechRecognizer?.destroy()
+                    chatSpeechRecognizer = null
+                }
+                override fun onResults(results: Bundle?) {
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                    chatSpeechRecognizer?.destroy()
+                    chatSpeechRecognizer = null
+                    if (spoken.isNotBlank()) {
+                        cmdInput.setText(spoken)
+                        sendChatMessage(spoken)
+                    } else activityTv.text = "आवाज समजला नाही. पुन्हा MIC दाबा."
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "mr-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "mr-IN")
+                putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "मराठी, हिन्दी किंवा English मध्ये बोला")
+            }
+            chatSpeechRecognizer?.startListening(intent)
+        } catch (e: Exception) {
+            chatSpeechRecognizer?.destroy()
+            chatSpeechRecognizer = null
+            Toast.makeText(this, "Voice सुरू झाले नाही: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun refreshLiveStatus() {
         if (::networkTv.isInitialized) {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
@@ -426,6 +484,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
+        chatSpeechRecognizer?.destroy()
+        chatSpeechRecognizer = null
         chatTts?.shutdown()
         chatTts = null
         super.onDestroy()
