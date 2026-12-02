@@ -245,11 +245,18 @@ class MainActivity : Activity() {
         setupCard.addView(makeBtn("⚙  Enable Phone Control", "#79521A") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
-        setupCard.addView(makeBtn("🌐  Voice Language: मराठी / English", "#334B65") {
-            val next = !prefs.getBoolean("mr_voice", true)
-            prefs.edit().putBoolean("mr_voice", next).apply()
-            voiceStatusTv.text = if (next) "Marathi Ready" else "English Ready"
-            Toast.makeText(this, if (next) "मराठी आवाज निवडला" else "English voice selected", Toast.LENGTH_SHORT).show()
+        setupCard.addView(makeBtn("🌐  Voice Language: मराठी / हिन्दी / English", "#334B65") {
+            val next = when (prefs.getString("voice_language", "mr-IN")) {
+                "mr-IN" -> "hi-IN"
+                "hi-IN" -> "en-IN"
+                else -> "mr-IN"
+            }
+            prefs.edit().putString("voice_language", next).putBoolean("mr_voice", next == "mr-IN").apply()
+            val label = when (next) { "mr-IN" -> "Marathi Ready"; "hi-IN" -> "Hindi Ready"; else -> "English Ready" }
+            val toast = when (next) { "mr-IN" -> "मराठी आवाज निवडला"; "hi-IN" -> "हिन्दी आवाज निवडला"; else -> "English voice selected" }
+            voiceStatusTv.text = label
+            chatTts?.language = when (next) { "mr-IN" -> Locale("mr", "IN"); "hi-IN" -> Locale("hi", "IN"); else -> Locale("en", "IN") }
+            Toast.makeText(this, toast, Toast.LENGTH_SHORT).show()
         })
         root.addView(setupCard)
 
@@ -311,8 +318,8 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (response.first) {
                     activityTv.text = "JARVIS: ${response.second}"
-                    val isMr = prefs.getBoolean("mr_voice", true)
-                    chatTts?.language = if (isMr) Locale("mr", "IN") else Locale("en", "IN")
+                    val language = prefs.getString("voice_language", if (prefs.getBoolean("mr_voice", true)) "mr-IN" else "en-IN")
+                    chatTts?.language = when (language) { "mr-IN" -> Locale("mr", "IN"); "hi-IN" -> Locale("hi", "IN"); else -> Locale("en", "IN") }
                     chatTts?.speak(response.second, TextToSpeech.QUEUE_FLUSH, null, "jarvis_chat_reply")
                 } else {
                     activityTv.text = "AI reply failed • ${response.second}"
@@ -398,8 +405,9 @@ class MainActivity : Activity() {
             })
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "mr-IN")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "mr-IN")
+                val selectedLanguage = getSharedPreferences("jarvis_prefs", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLanguage)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, selectedLanguage)
                 putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
