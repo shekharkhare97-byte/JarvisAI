@@ -39,6 +39,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var activityLog: TextView
     private lateinit var aiResponse: TextView
     private lateinit var accessibilityStatus: TextView
+    private lateinit var aiConnectionState: TextView
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
     private var voiceLanguage = "mr-IN"
@@ -85,6 +86,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         ApiKeyVault.save(this, value)
                         dialog.dismiss()
                         status.text = "API KEY SAVED SECURELY"
+                        if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Not tested yet"; aiConnectionState.setTextColor(muted) }
                         log("API key saved in encrypted local storage")
                         Toast.makeText(this, "API Key सुरक्षितपणे सेव्ह झाली.", Toast.LENGTH_SHORT).show()
                     } catch (_: Exception) {
@@ -237,7 +239,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         card.addView(text(icon, 29, accent, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(48), -1))
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         words.addView(text(heading, 12, Color.WHITE, true, Gravity.START))
-        words.addView(text("●  $state", 11, green, true, Gravity.START).apply { setPadding(0, dp(7), 0, dp(4)) })
+        val stateView = text("●  $state", 11, green, true, Gravity.START).apply { setPadding(0, dp(7), 0, dp(4)) }
+        if (heading == "AI CONNECTION") aiConnectionState = stateView
+        words.addView(stateView)
         words.addView(text(detail, 10, muted, false, Gravity.START))
         card.addView(words, LinearLayout.LayoutParams(0, -1, 1f))
         return card
@@ -398,6 +402,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         status.text = "GEMINI AI • THINKING..."
+        if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connecting..."; aiConnectionState.setTextColor(cyan) }
         log("Sending request to Gemini AI")
         Thread {
             var connection: HttpURLConnection? = null
@@ -450,6 +455,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (answer.isBlank()) throw Exception("Gemini कडून उत्तर मिळाले नाही.")
                 runOnUiThread {
                     status.text = "GEMINI AI • RESPONSE READY"
+                    if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connected • Ready"; aiConnectionState.setTextColor(green) }
                     log("Gemini replied successfully")
                     aiResponse.text = answer
                     speak(answer)
@@ -458,6 +464,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val message = e.message?.take(180) ?: "Network किंवा API error"
                 runOnUiThread {
                     status.text = "GEMINI CONNECTION ERROR"
+                    if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connection failed"; aiConnectionState.setTextColor(Color.rgb(255, 145, 110)) }
                     log("Gemini request failed")
                     aiResponse.text = "Gemini Error: $message"
                     speak("Gemini शी जोडताना अडचण आली. $message")
