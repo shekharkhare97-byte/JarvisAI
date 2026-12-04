@@ -50,10 +50,21 @@ class PhoneAccessibilityService : AccessibilityService() {
                 s.startsWith("tap ") || s.startsWith("tap on ") || s.startsWith("click ") || s.startsWith("click on ") || s.startsWith("दाब ") || s.startsWith("दाबा ") || s.startsWith("क्लिक करा ") -> {
                     val targetText = q.substringAfter(' ').replace(Regex("(?i)^(on\\s+|करा\\s*)"), "").trim()
                     val root = service.rootInActiveWindow
-                    val target = findClickableText(root, targetText)
-                    val ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                    root?.recycle()
-                    if (ok) "$targetText वर क्लिक केले." else "$targetText हा पर्याय सापडला नाही."
+                    val protectedAction = listOf(
+                        "pay", "payment", "send", "submit", "confirm", "approve",
+                        "purchase", "buy", "delete", "remove", "transfer", "upi",
+                        "otp", "pin", "password", "पासवर्ड", "पिन", "ओटीपी",
+                        "पैसे", "पेमेंट", "पाठवा", "खरेदी", "हटवा", "डिलीट", "कन्फर्म"
+                    ).any { targetText.contains(it, true) }
+                    if (protectedAction) {
+                        root?.recycle()
+                        "हा संवेदनशील पर्याय आहे. सुरक्षिततेसाठी कृपया स्वतः तपासून स्क्रीनवर दाबा."
+                    } else {
+                        val target = findClickableText(root, targetText)
+                        val ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                        root?.recycle()
+                        if (ok) "$targetText वर क्लिक केले." else "$targetText हा पर्याय सापडला नाही."
+                    }
                 }
                 s.startsWith("type ") || s.startsWith("टाइप ") || s.startsWith("लिही ") -> {
                     val value = q.substringAfter(' ').trim()
