@@ -330,6 +330,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
+            s.contains("battery") || s.contains("बॅटरी") || s.contains("बैटरी") || s.contains("चार्ज किती") || s.contains("कितना चार्ज") -> {
+                val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
+                val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+                val answer = "फोनची बॅटरी $level टक्के आहे."
+                status.text = "BATTERY STATUS"
+                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\\n\\n$answer"
+                speak(answer)
+                log("Reported battery level: $level%")
+            }
+            s.contains("internet") || s.contains("नेटवर्क") || s.contains("इंटरनेट") || s.contains("wifi") || s.contains("वाईफाय") || s.contains("नेट चालू") -> {
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+                val answer = when {
+                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "फोन Wi-Fi ला जोडलेला आहे."
+                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "फोन Mobile Data नेटवर्कवर आहे."
+                    caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true -> "फोन इंटरनेट नेटवर्कला जोडलेला आहे."
+                    else -> "फोन सध्या Offline दिसत आहे."
+                }
+                status.text = "NETWORK STATUS"
+                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\\n\\n$answer"
+                speak(answer)
+                log("Reported network status: $answer")
+            }
             Regex("(?i)\\b(time|what time|date|today|day)\\b").containsMatchIn(s) ||
                 s.contains("कितने बजे") || s.contains("समय") || s.contains("आज तारीख") ||
                 s.contains("आज कौन") || s.contains("वेळ") || s.contains("तारीख") -> {
