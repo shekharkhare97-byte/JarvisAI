@@ -303,6 +303,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 log("Opened contact editor for $contactName")
             }
             s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openWhatsAppDraft(q)
+            s.contains("search") || s.contains("शोध") || s.contains("गुगल वर") -> {
+                val query = q.replace(Regex("(?i)google|search|शोधा?|गुगल वर"), " ").trim()
+                if (query.isNotBlank()) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query))
+                        status.text = "WEB SEARCH OPENED"
+                        log("Opened web search for: $query")
+                    } catch (_: Exception) {
+                        val uri = android.net.Uri.parse("https://www.google.com/search?q=" + java.net.URLEncoder.encode(query, "UTF-8"))
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    }
+                } else speak("काय शोधायचे ते सांगा.")
+            }
             s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
             s.contains("camera") || s.contains("कॅमेरा") || s.contains("फोटो काढ") || s.contains("फोटो काढ") -> {
                 try {
