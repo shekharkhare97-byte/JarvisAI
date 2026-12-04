@@ -70,12 +70,17 @@ class PhoneAccessibilityService : AccessibilityService() {
                     val value = q.substringAfter(' ').trim()
                     val root = service.rootInActiveWindow
                     val field = findFocusedEditable(root) ?: findEditable(root)
-                    val args = android.os.Bundle().apply {
-                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                    if (field?.isPassword == true) {
+                        root?.recycle()
+                        "सुरक्षिततेसाठी Password किंवा PIN फील्डमध्ये J.A.R.V.I.S मजकूर टाइप करणार नाही. कृपया स्वतः टाइप करा."
+                    } else {
+                        val args = android.os.Bundle().apply {
+                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                        }
+                        val ok = field?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true
+                        root?.recycle()
+                        if (ok) "मजकूर टाइप केला." else "टेक्स्ट फील्ड निवडलेले नाही."
                     }
-                    val ok = field?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true
-                    root?.recycle()
-                    if (ok) "मजकूर टाइप केला." else "टेक्स्ट फील्ड निवडलेले नाही."
                 }
                 s.contains("read screen") || s.contains("स्क्रीन वाच") || s.contains("स्क्रीनवर काय") -> {
                     val root = service.rootInActiveWindow
@@ -136,7 +141,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
 
         private fun collectText(node: AccessibilityNodeInfo?, out: StringBuilder) {
-            if (node == null || out.length > 900) return
+            if (node == null || out.length > 900 || node.isPassword) return
             node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.append(it).append(' ') }
             node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.append(it).append(' ') }
             for (i in 0 until node.childCount) collectText(node.getChild(i), out)
