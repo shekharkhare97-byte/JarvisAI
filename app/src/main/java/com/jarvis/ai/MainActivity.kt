@@ -38,6 +38,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var network: TextView
     private lateinit var activityLog: TextView
     private lateinit var aiResponse: TextView
+    private lateinit var accessibilityStatus: TextView
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
     private var voiceLanguage = "mr-IN"
@@ -250,7 +251,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         card.addView(text("🛡", 43, green, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(64), -1))
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         body.addView(text("SECURITY", 14, Color.WHITE, true, Gravity.START))
-        body.addView(text("●  Owner Verification: Setup pending", 12, green, true, Gravity.START).apply { setPadding(0, dp(6), 0, dp(4)) })
+        accessibilityStatus = text("●  Phone Control: Setup pending", 12, green, true, Gravity.START).apply { setPadding(0, dp(6), 0, dp(4)) }
+        body.addView(accessibilityStatus)
         body.addView(text("PIN for sensitive actions (planned)", 10, muted, false, Gravity.START))
         card.addView(body, LinearLayout.LayoutParams(0, -1, 1f))
         card.addView(text("🔒", 34, cyan, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(48), -1))
@@ -280,6 +282,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile"
             caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true -> "Online"
             else -> "Offline"
+        }
+        val enabledServices = android.provider.Settings.Secure.getString(
+            contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val serviceName = android.content.ComponentName(this, PhoneAccessibilityService::class.java).flattenToString()
+        val enabled = enabledServices.split(':').any { it.equals(serviceName, ignoreCase = true) }
+        accessibilityStatus.text = if (enabled) "●  Phone Control: ENABLED" else "●  Phone Control: Setup pending"
+        accessibilityStatus.setTextColor(if (enabled) green else muted)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::battery.isInitialized && ::network.isInitialized && ::accessibilityStatus.isInitialized) {
+            updateDeviceStatus()
         }
     }
 
