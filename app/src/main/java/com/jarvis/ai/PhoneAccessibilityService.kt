@@ -60,14 +60,18 @@ class PhoneAccessibilityService : AccessibilityService() {
                     service.performGlobalAction(GLOBAL_ACTION_HOME)
                     "होम स्क्रीन उघडली."
                 }
-                s.contains("scroll down") || s.contains("खाली स्क्रोल") || s.contains("खाली जा") -> {
+                s.contains("scroll down") || s.contains("खाली स्क्रोल") || s.contains("खाली जा") ||
+                    s.contains("next video") || s.contains("next short") || s.contains("पुढचा व्हिडिओ") ||
+                    s.contains("पुढचा video") || s.contains("पुढचा शॉर्ट") || s.contains("पुढचा short") -> {
                     val node = service.rootInActiveWindow
                     val target = findScrollable(node, true)
                     val ok = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
                     node?.recycle()
                     if (ok) "स्क्रीन खाली स्क्रोल केली." else "स्क्रोल करता आले नाही."
                 }
-                s.contains("scroll up") || s.contains("वर स्क्रोल") || s.contains("वर जा") -> {
+                s.contains("scroll up") || s.contains("वर स्क्रोल") || s.contains("वर जा") ||
+                    s.contains("previous video") || s.contains("previous short") || s.contains("मागचा व्हिडिओ") ||
+                    s.contains("मागचा video") || s.contains("मागचा शॉर्ट") || s.contains("मागचा short") -> {
                     val node = service.rootInActiveWindow
                     val target = findScrollable(node, true)
                     val ok = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
