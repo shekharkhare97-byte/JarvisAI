@@ -168,6 +168,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(command, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
         page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
+        page.addView(actionButton("🌐  LANGUAGE / भाषा", false) { chooseVoiceLanguage() })
         battery = text("--", 12, Color.WHITE, true, Gravity.CENTER)
         network = text("--", 12, Color.WHITE, true, Gravity.CENTER)
         page.addView(LinearLayout(this).apply {
@@ -305,6 +306,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speak("कमांड मिळाली. AI कनेक्शन पूर्ण झाल्यावर मी यावर कृती करू शकेन.")
             }
         }
+    }
+
+    private fun chooseVoiceLanguage() {
+        val labels = arrayOf("मराठी", "हिंदी", "English")
+        val codes = arrayOf("mr-IN", "hi-IN", "en-IN")
+        val selected = codes.indexOf(voiceLanguage).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Voice Language")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                voiceLanguage = codes[which]
+                tts?.language = when (voiceLanguage) {
+                    "hi-IN" -> Locale("hi", "IN")
+                    "en-IN" -> Locale("en", "IN")
+                    else -> Locale("mr", "IN")
+                }
+                status.text = "VOICE LANGUAGE: ${labels[which].uppercase(Locale.ROOT)}"
+                log("Voice language changed to ${labels[which]}")
+                dialog.dismiss()
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
     }
 
     private fun listen() {
