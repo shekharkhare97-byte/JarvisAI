@@ -426,9 +426,14 @@ class JarvisAccessibilityService : AccessibilityService() {
             $screenDesc
 
             Return ONLY valid JSON with one action:
-            {"action": "open_app"|"click"|"type"|"scroll"|"back"|"home"|"call"|"uninstall"|"done", "target": "app name or contact", "nodeIndex": -1, "text": "text to type", "reply": "short spoken feedback"}
+            {"action": "open_app"|"click"|"type"|"scroll"|"scroll_back"|"back"|"home"|"call"|"uninstall"|"done", "target": "app name or contact", "nodeIndex": -1, "text": "text to type", "reply": "short spoken feedback"}
             Rules:
             - Understand Marathi, Hindi, and English commands, including natural mixed-language speech.
+            - For requests to open YouTube, use "open_app" with target "YouTube".
+            - For "Shorts", "short video", "shorts दाखव", or similar, open YouTube if needed, then locate and click the visible Shorts tab or search for the user's requested Shorts topic using the visible search field.
+            - For "next video", "पुढचा video", or "पुढचा short", use "scroll" on the active Shorts/video feed to move forward one item, then inspect the new screen.
+            - For "previous video", "मागचा video", or "मागचा short", use "scroll_back" on the active Shorts/video feed to move backward one item, then inspect the new screen.
+            - Do not claim a video changed unless the screen visibly changes; YouTube may use gesture-based feeds that do not expose accessibility scrolling, in which case explain the limitation.
             - For requests such as "open ChatGPT and ask it [question]", first use "open_app" with target "ChatGPT".
             - After opening an app, inspect the NEW screen UI on the next step; do not assume the old screen is still active.
             - Find the message/search/editable field and use "type" with its exact nodeIndex and the complete requested text.
@@ -477,6 +482,11 @@ class JarvisAccessibilityService : AccessibilityService() {
                 }
                 "scroll" -> {
                     rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    Thread.sleep(1000)
+                    runAgentLoop(goal, step + 1, history)
+                }
+                "scroll_back" -> {
+                    rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
                     Thread.sleep(1000)
                     runAgentLoop(goal, step + 1, history)
                 }
