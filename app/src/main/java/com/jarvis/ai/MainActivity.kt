@@ -344,6 +344,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
+            s.contains("stop speaking") || s.contains("आवाज बंद") || s.contains("बोलणे थांबव") || s.contains("चूप") || s.contains("आवाज रोक") -> {
+                tts?.stop()
+                status.text = "VOICE OUTPUT STOPPED"
+                aiResponse.text = "J.A.R.V.I.S • VOICE\\n\\nबोलणे थांबवले आहे."
+                log("Voice output stopped by command")
+            }
+            s.contains("stop listening") || s.contains("ऐकणे थांबव") || s.contains("ऐकणं बंद") || s.contains("सुनना बंद") -> {
+                stopListening()
+            }
+            s == "help" || s == "मदत" || s.contains("काय करू शकतो") || s.contains("क्या कर सकते हो") -> {
+                val help = "मी कॉलसाठी डायलर उघडू शकतो, Contacts मध्ये नंबर सेव्ह करण्यासाठी फॉर्म उघडू शकतो, SMS/WhatsApp मसुदा तयार करू शकतो, अॅप्स/कॅमेरा/सेटिंग्ज उघडू शकतो, फोटो समजावू शकतो आणि Gemini ला प्रश्न विचारू शकतो. संवेदनशील कृती तुम्ही स्वतः तपासून मंजूर करा."
+                status.text = "HELP • COMMAND GUIDE"
+                aiResponse.text = "J.A.R.V.I.S • HELP\\n\\n$help"
+                speak(help)
+                log("Displayed supported command guide")
+            }
             s.contains("wifi settings") || s.contains("wi-fi settings") || s.contains("वाईफाय सेटिंग") || s.contains("वायफाय सेटिंग") || s.contains("wifi चालू") || s.contains("wifi बंद") -> {
                 openSystemSettings(android.provider.Settings.ACTION_WIFI_SETTINGS, "Wi-Fi Settings")
             }
