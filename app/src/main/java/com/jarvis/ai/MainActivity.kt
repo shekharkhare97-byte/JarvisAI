@@ -63,6 +63,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(top)
 
         val online = text("●  SYSTEM ONLINE", 17, green, true, Gravity.CENTER)
+        status = online
         online.setShadowLayer(dp(8).toFloat(), 0f, 0f, green)
         page.addView(online, LinearLayout.LayoutParams(-1, dp(36)))
         page.addView(lineAccent())
@@ -127,6 +128,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(command, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
         page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
+        battery = text("--", 12, Color.WHITE, true, Gravity.CENTER)
+        network = text("--", 12, Color.WHITE, true, Gravity.CENTER)
         page.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER
             addView(text("Battery  ", 12, muted, false, Gravity.CENTER))
