@@ -330,6 +330,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
+            Regex("(?i)\\b(time|what time|date|today|day)\\b").containsMatchIn(s) ||
+                s.contains("कितने बजे") || s.contains("समय") || s.contains("आज तारीख") ||
+                s.contains("आज कौन") || s.contains("वेळ") || s.contains("तारीख") -> {
+                val now = java.util.Date()
+                val clock = java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(now)
+                val date = java.text.SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.getDefault()).format(now)
+                val answer = if (s.contains("time") || s.contains("कितने बजे") || s.contains("समय") || s.contains("वेळ")) {
+                    "आत्ता वेळ $clock आहे."
+                } else {
+                    "आज $date आहे. वेळ $clock."
+                }
+                status.text = "DEVICE DATE & TIME"
+                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\\n\\n$answer"
+                speak(answer)
+                log("Answered using this phone's local date and time")
+            }
             accessibilityResult != null -> {
                 status.text = "PHONE CONTROL ACTION"
                 aiResponse.text = "J.A.R.V.I.S • PHONE CONTROL\n\n$accessibilityResult"
