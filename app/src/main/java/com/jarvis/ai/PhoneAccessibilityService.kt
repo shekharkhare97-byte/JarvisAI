@@ -1,0 +1,119 @@
+package com.jarvis.ai
+
+import android.accessibilityservice.AccessibilityService
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityEvent
+
+class PhoneAccessibilityService : AccessibilityService() {
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        active = this
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onInterrupt() { if (active === this) active = null }
+    override fun onDestroy() {
+        if (active === this) active = null
+        super.onDestroy()
+    }
+
+    companion object {
+        @Volatile private var active: PhoneAccessibilityService? = null
+
+        fun execute(command: String): String? {
+            val service = active ?: return null
+            val q = command.trim()
+            val s = q.lowercase()
+            return when {
+                s == "back" || s.contains("go back") || s.contains("मागे जा") || s.contains("बॅक") -> {
+                    service.performGlobalAction(GLOBAL_ACTION_BACK)
+                    "मागील स्क्रीन उघडली."
+                }
+                s == "home" || s.contains("होम स्क्रीन") || s.contains("मुख्य स्क्रीन") -> {
+                    service.performGlobalAction(GLOBAL_ACTION_HOME)
+                    "होम स्क्रीन उघडली."
+                }
+                s.contains("scroll down") || s.contains("खाली स्क्रोल") || s.contains("खाली जा") -> {
+                    val node = service.rootInActiveWindow
+                    val target = findScrollable(node, true)
+                    val ok = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                    node?.recycle()
+                    if (ok) "स्क्रीन खाली स्क्रोल केली." else "स्क्रोल करता आले नाही."
+                }
+                s.contains("scroll up") || s.contains("वर स्क्रोल") || s.contains("वर जा") -> {
+                    val node = service.rootInActiveWindow
+                    val target = findScrollable(node, true)
+                    val ok = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+                    node?.recycle()
+                    if (ok) "स्क्रीन वर स्क्रोल केली." else "स्क्रोल करता आले नाही."
+                }
+                s.startsWith("tap ") || s.startsWith("click ") || s.startsWith("दाब ") || s.startsWith("उघड ") -> {
+                    val targetText = q.substringAfter(' ').trim()
+                    val root = service.rootInActiveWindow
+                    val target = findText(root, targetText)
+                    val ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                    root?.recycle()
+                    if (ok) "$targetText वर क्लिक केले." else "$targetText हा पर्याय सापडला नाही."
+                }
+                s.startsWith("type ") || s.startsWith("टाइप ") || s.startsWith("लिही ") -> {
+                    val value = q.substringAfter(' ').trim()
+                    val root = service.rootInActiveWindow
+                    val field = findEditable(root)
+                    val args = android.os.Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                    }
+                    val ok = field?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true
+                    root?.recycle()
+                    if (ok) "मजकूर टाइप केला." else "टेक्स्ट फील्ड निवडलेले नाही."
+                }
+                s.contains("read screen") || s.contains("स्क्रीन वाच") || s.contains("स्क्रीनवर काय") -> {
+                    val root = service.rootInActiveWindow
+                    val output = StringBuilder()
+                    collectText(root, output)
+                    root?.recycle()
+                    output.toString().take(900).ifBlank { "स्क्रीनवरील मजकूर उपलब्ध नाही." }
+                }
+                else -> null
+            }
+        }
+
+        private fun findScrollable(node: AccessibilityNodeInfo?, recurse: Boolean): AccessibilityNodeInfo? {
+            if (node == null) return null
+            if (node.isScrollable) return node
+            if (recurse) for (i in 0 until node.childCount) {
+                val found = findScrollable(node.getChild(i), true)
+                if (found != null) return found
+            }
+            return null
+        }
+
+        private fun findText(node: AccessibilityNodeInfo?, target: String): AccessibilityNodeInfo? {
+            if (node == null) return null
+            val text = node.text?.toString().orEmpty()
+            val desc = node.contentDescription?.toString().orEmpty()
+            if (text.contains(target, true) || desc.contains(target, true)) return node
+            for (i in 0 until node.childCount) {
+                val found = findText(node.getChild(i), target)
+                if (found != null) return found
+            }
+            return null
+        }
+
+        private fun findEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (node == null) return null
+            if (node.isEditable) return node
+            for (i in 0 until node.childCount) {
+                val found = findEditable(node.getChild(i))
+                if (found != null) return found
+            }
+            return null
+        }
+
+        private fun collectText(node: AccessibilityNodeInfo?, out: StringBuilder) {
+            if (node == null || out.length > 900) return
+            node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.append(it).append(' ') }
+            node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.append(it).append(' ') }
+            for (i in 0 until node.childCount) collectText(node.getChild(i), out)
+        }
+    }
+}
