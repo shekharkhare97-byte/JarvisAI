@@ -52,6 +52,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        voiceLanguage = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
         window.statusBarColor = bg
         window.navigationBarColor = bg
         tts = TextToSpeech(this, this)
@@ -538,6 +539,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setTitle("J.A.R.V.I.S • Voice Language")
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 voiceLanguage = codes[which]
+                getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit().putString("voice_language", voiceLanguage).apply()
                 tts?.language = when (voiceLanguage) {
                     "hi-IN" -> Locale("hi", "IN")
                     "en-IN" -> Locale("en", "IN")
@@ -650,7 +652,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
 
-    override fun onInit(result: Int) { if (result == TextToSpeech.SUCCESS) tts?.language = Locale("mr", "IN") }
+    override fun onInit(result: Int) {
+        if (result == TextToSpeech.SUCCESS) {
+            tts?.language = when (voiceLanguage) {
+                "hi-IN" -> Locale("hi", "IN")
+                "en-IN" -> Locale("en", "IN")
+                else -> Locale("mr", "IN")
+            }
+        }
+    }
 
     private fun text(value: String, size: Int, color: Int, bold: Boolean, gravityValue: Int) = TextView(this).apply {
         text = value; textSize = size.toFloat(); setTextColor(color); gravity = gravityValue
