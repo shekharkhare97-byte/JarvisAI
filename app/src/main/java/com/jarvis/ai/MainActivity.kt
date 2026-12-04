@@ -72,7 +72,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun openBackgroundBatterySettings() {
+    private fun stopJarvisBackground() {\n        try {\n            val intent = Intent(this, JarvisKeepAliveService::class.java).apply { action = JarvisKeepAliveService.ACTION_STOP }\n            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)\n            speak("J.A.R.V.I.S background service बंद केले.")\n            log("Background service stopped by user")\n        } catch (e: Exception) {\n            Toast.makeText(this, "Background service बंद करता आले नाही.", Toast.LENGTH_SHORT).show()\n        }\n    }\n\n    private fun openBackgroundBatterySettings() {
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                 val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
@@ -957,7 +957,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         status.text = "VOICE OUTPUT STOPPED"
                         log("Voice output stopped from Settings")
                     }
-                    6 -> stopListening()
+                    7 -> stopListening()
                 }
                 dialog.dismiss()
             }
