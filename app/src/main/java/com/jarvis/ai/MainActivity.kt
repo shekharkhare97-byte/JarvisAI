@@ -186,6 +186,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
         page.addView(actionButton("🔌  TEST GEMINI CONNECTION", false) { askGemini("Reply with exactly: J.A.R.V.I.S connection successful.") })
         page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
+        page.addView(actionButton("⏹  STOP LISTENING", false) { stopListening() })
         page.addView(actionButton("⏹  STOP SPEAKING", false) {
             tts?.stop()
             status.text = "VOICE OUTPUT STOPPED"
@@ -552,6 +553,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             .setNegativeButton("CANCEL", null)
             .show()
+    }
+
+    private fun stopListening() {
+        try {
+            recognizer?.cancel()
+            recognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        recognizer = null
+        status.text = "VOICE INPUT STOPPED"
+        aiResponse.text = "J.A.R.V.I.S • VOICE INPUT\n\nऐकणे थांबवले आहे."
+        log("Voice listening stopped by user")
     }
 
     private fun listen() {
