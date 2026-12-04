@@ -60,12 +60,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         buildDashboard()
         startJarvisKeepAlive()
         requestNotificationPermissionIfNeeded()
-        val wakePrefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-        if (!wakePrefs.getBoolean("wake_word_configured", false)) {
-            requestWakeWordPermissionIfNeeded()
-        } else if (wakePrefs.getBoolean("wake_word_enabled", false)) {
-            startWakeWordService()
-        }
         handleWakeWordIntent(intent)
         updateDeviceStatus()
         if (ApiKeyVault.read(this).isNullOrBlank()) showApiKeySetup()
@@ -86,11 +80,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         handleWakeWordIntent(intent)
     }
 
+    private fun resumeWakeWordIfConfigured() {
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        if (!prefs.getBoolean("wake_word_configured", false)) {
+            requestWakeWordPermissionIfNeeded()
+        } else if (prefs.getBoolean("wake_word_enabled", false)) {
+            startWakeWordService()
+        }
+    }
+
     private fun requestNotificationPermissionIfNeeded() {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7102)
+            return
         }
+        resumeWakeWordIfConfigured()
     }
 
     private fun requestWakeWordPermissionIfNeeded() {
@@ -456,6 +461,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7102) {
+            resumeWakeWordIfConfigured()
+        }
         if (requestCode == 7103) {
             val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
             getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
