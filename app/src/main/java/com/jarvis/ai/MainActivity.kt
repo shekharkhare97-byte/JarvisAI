@@ -23,6 +23,10 @@ import android.widget.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
+import org.json.JSONArray
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
@@ -301,11 +305,76 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 status.text = "DIALER OPENED"
                 log(if (number.length >= 7) "Number entered in dialer" else "Dialer opened")
             }
-            else -> {
-                status.text = "AI ENGINE CONNECTION PENDING"
-                speak("कमांड मिळाली. AI कनेक्शन पूर्ण झाल्यावर मी यावर कृती करू शकेन.")
-            }
+            else -> askGemini(q)
         }
+    }
+
+
+    private fun askGemini(prompt: String) {
+        val apiKey = ApiKeyVault.read(this)
+        if (apiKey.isNullOrBlank()) {
+            status.text = "GEMINI KEY REQUIRED"
+            showApiKeySetup()
+            return
+        }
+        status.text = "GEMINI AI • THINKING..."
+        log("Sending request to Gemini AI")
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
+                connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20000
+                    readTimeout = 45000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                }
+                val systemText = "You are J.A.R.V.I.S, a helpful Android voice assistant. Reply naturally and concisely in the same language as the user's message. Support Marathi, Hindi and English. Never claim you performed phone actions. For calls, payments, messages, contacts or sensitive actions, explain that the user must review and confirm in the native app. Do not ask for or handle OTPs, passwords, UPI PINs or payment PINs."
+                val request = JSONObject().apply {
+                    put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
+                    put("contents", JSONArray().put(JSONObject().put("role", "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                    put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 700))
+                }
+                connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    val detail = try { JSONObject(body).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                    throw Exception(detail?.takeIf { it.isNotBlank() } ?: "Gemini API error ($code)")
+                }
+                val root = JSONObject(body)
+                val candidates = root.optJSONArray("candidates")
+                val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                val answer = buildString {
+                    if (parts != null) for (i in 0 until parts.length()) {
+                        val part = parts.optJSONObject(i)
+                        val piece = part?.optString("text").orEmpty()
+                        if (piece.isNotBlank()) { if (isNotEmpty()) append("\n"); append(piece) }
+                    }
+                }.trim()
+                if (answer.isBlank()) throw Exception("Gemini कडून उत्तर मिळाले नाही.")
+                runOnUiThread {
+                    status.text = "GEMINI AI • RESPONSE READY"
+                    log("Gemini replied successfully")
+                    speak(answer)
+                    Toast.makeText(this, answer, Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                val message = e.message?.take(180) ?: "Network किंवा API error"
+                runOnUiThread {
+                    status.text = "GEMINI CONNECTION ERROR"
+                    log("Gemini request failed")
+                    speak("Gemini शी जोडताना अडचण आली. $message")
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
     }
 
     private fun chooseVoiceLanguage() {
