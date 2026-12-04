@@ -390,14 +390,14 @@ class JarvisAccessibilityService : AccessibilityService() {
 
         // Handle explicit calls to spoken numeric phone numbers locally.
         // If no digits were recognized, let Gemini resolve a saved contact name instead.
-        val numberMatch = Regex("""(?<!\\d)\\+?\\d[\\d\\s().-]{7,}\\d(?!\\d)""").find(goal)
+        val numberMatch = Regex("""(?<!\d)\+?\d[\d\s().-]{7,}\d(?!\d)""").find(goal)
         val asksToCallNumber = listOf(
             "call", "phone", "dial", "फोन लाव", "फोन कर", "कॉल कर", "कॉल लाव",
             "या नंबरवर", "या नंबरला", "या क्रमांकावर", "या क्रमांकाला",
             "is number par call", "is number ko call", "number par phone"
         ).any { low.contains(it) }
         if (asksToCallNumber && numberMatch != null) {
-            val number = numberMatch.value.replace(Regex("""[\\s().-]"""), "")
+            val number = numberMatch.value.replace(Regex("""[\s().-]"""), "")
             if (number.removePrefix("+").length in 10..13) {
                 callPhoneNumber(number)
             } else {
