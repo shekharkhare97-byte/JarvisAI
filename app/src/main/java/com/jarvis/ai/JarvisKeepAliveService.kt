@@ -11,8 +11,11 @@ import android.os.IBinder
 
 class JarvisKeepAliveService : Service() {
     companion object {
+        const val ACTION_STOP = "com.jarvis.ai.action.STOP_BACKGROUND"
         private const val CHANNEL_ID = "jarvis_background_assistant"
         private const val NOTIFICATION_ID = 7101
+        private const val PREFS = "jarvis_settings"
+        private const val KEY_ENABLED = "background_enabled"
     }
 
     override fun onCreate() {
@@ -20,9 +23,7 @@ class JarvisKeepAliveService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(
-                CHANNEL_ID,
-                "J.A.R.V.I.S background status",
-                NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, "J.A.R.V.I.S background status", NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Shows when J.A.R.V.I.S background service is active."
                 setShowBadge(false)
@@ -36,8 +37,15 @@ class JarvisKeepAliveService : Service() {
         val openApp = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val pending = PendingIntent.getActivity(
+        val openPending = PendingIntent.getActivity(
             this, 7101, openApp,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = Intent(this, JarvisKeepAliveService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            this, 7102, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -48,8 +56,9 @@ class JarvisKeepAliveService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("J.A.R.V.I.S is running")
-            .setContentText("Background assistant service is active • Tap to open")
-            .setContentIntent(pending)
+            .setContentText("Background service active • Tap to open")
+            .setContentIntent(openPending)
+            .addAction(android.R.drawable.ic_media_pause, "Stop", stopPending)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setPriority(Notification.PRIORITY_LOW)
@@ -57,6 +66,18 @@ class JarvisKeepAliveService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
         return START_STICKY
     }
 
