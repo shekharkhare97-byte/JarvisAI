@@ -40,6 +40,11 @@
                 android:value="Keeps the user-started JARVIS assistant available while the user switches apps." />
         </service>
         <service
+            android:name=".JarvisWakeWordService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="microphone" />
+        <service
             android:name=".PhoneAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
