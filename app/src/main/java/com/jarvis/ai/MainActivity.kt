@@ -283,9 +283,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val number = q.filter { it.isDigit() || it == '+' }
         val saveContact = s.contains("save") || s.contains("सेव्ह") ||
             s.contains("जतन") || s.contains("सहेज") || s.contains("contact")
-        val nameMatch = Regex("(?i)(?:नावाने|as|नाम से)\\s*(.+?)\\s*(?:सेव्ह|save|जतन|सहेज)").find(q)
+        val nameMatch = Regex("(?i)(?:नावाने|नाव|name|as|(?:के\\s*)?नाम से|नाम)\\s*(.+?)\\s*(?:सेव्ह|save|जतन|सहेज)").find(q)
         val contactName = nameMatch?.groupValues?.getOrNull(1)?.trim()
-            ?.removePrefix("नंबर")?.removePrefix("number")?.trim().orEmpty()
+            ?.removePrefix("नंबर")?.removePrefix("number")
+            ?.removeSuffix("करा")?.removeSuffix("कर").trim().orEmpty()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
             accessibilityResult != null -> {
