@@ -185,6 +185,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
         page.addView(actionButton("🔌  TEST GEMINI CONNECTION", false) { askGemini("Reply with exactly: J.A.R.V.I.S connection successful.") })
         page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
+        page.addView(actionButton("⏹  STOP SPEAKING", false) {
+            tts?.stop()
+            status.text = "VOICE OUTPUT STOPPED"
+            log("Voice output stopped by user")
+        })
         page.addView(actionButton("🌐  LANGUAGE / भाषा", false) { chooseVoiceLanguage() })
         page.addView(actionButton("🔑  CHANGE GEMINI API KEY", false) { showApiKeySetup() })
         page.addView(actionButton("🛡  ENABLE PHONE CONTROL", false) {
