@@ -506,6 +506,33 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     openSystemSettings(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
                 }
             }
+            s.contains("vibrate") || s.contains("कंपन") || s.contains("व्हायब्रेट") || s.contains("फोन हलवा") -> {
+                try {
+                    val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        (getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+                    } else {
+                        @Suppress("DEPRECATION")
+                        getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
+                    }
+                    if (!vibrator.hasVibrator()) throw IllegalStateException("या फोनमध्ये vibration उपलब्ध नाही.")
+                    val pattern = longArrayOf(0, 250, 120, 250, 120, 450)
+                    if (android.os.Build.VERSION.SDK_INT >= 26) {
+                        vibrator.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(pattern, -1)
+                    }
+                    status.text = "PHONE VIBRATION"
+                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\\n\\nफोनला vibration दिले."
+                    speak("फोनला vibration दिले.")
+                    log("Triggered a short phone vibration")
+                } catch (e: Exception) {
+                    val message = e.message ?: "Vibration सुरू करता आले नाही."
+                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\\n\\n$message"
+                    speak(message)
+                    log("Vibration unavailable")
+                }
+            }
             s.contains("flashlight") || s.contains("torch") || s.contains("टॉर्च") || s.contains("फ्लॅशलाइट") -> {
                 val turnOn = !(s.contains("बंद") || s.contains("off") || s.contains("बुझा"))
                 setFlashlight(turnOn)
