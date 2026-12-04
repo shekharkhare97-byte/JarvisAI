@@ -65,6 +65,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
 
+    private fun handleWakeWordIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("wake_word_opened", false) == true) {
+            status.text = "HEY JARVIS DETECTED"
+            aiResponse.text = "J.A.R.V.I.S • WAKE WORD\\n\\nमी ऐकले! आता Mic बटण दाबून तुमची आज्ञा सांगा."
+            intent.removeExtra("wake_word_opened")
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWakeWordIntent(intent)
+    }
+
     private fun requestNotificationPermissionIfNeeded() {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -74,6 +88,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun requestWakeWordPermissionIfNeeded() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", true).apply()
             startWakeWordService()
         } else {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7103)
@@ -433,7 +449,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 7103) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", granted).apply()
+            if (granted) {
                 startWakeWordService()
                 Toast.makeText(this, "Hey JARVIS background listening सुरू केले.", Toast.LENGTH_LONG).show()
             } else {
