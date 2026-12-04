@@ -328,6 +328,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         when {
             accessibilityResult != null -> {
                 status.text = "PHONE CONTROL ACTION"
+                aiResponse.text = "J.A.R.V.I.S • PHONE CONTROL\n\n$accessibilityResult"
                 speak(accessibilityResult)
                 log(accessibilityResult)
             }
