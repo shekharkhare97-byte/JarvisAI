@@ -58,10 +58,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.navigationBarColor = bg
         tts = TextToSpeech(this, this)
         buildDashboard()
+        startJarvisKeepAlive()
         updateDeviceStatus()
         if (ApiKeyVault.read(this).isNullOrBlank()) showApiKeySetup()
     }
 
+
+    private fun startJarvisKeepAlive() {
+        try {
+            val intent = Intent(this, JarvisKeepAliveService::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            log("Background assistant service requested")
+        } catch (e: Exception) {
+            log("Background service could not start: ${e.message ?: "unknown error"}")
+            Toast.makeText(this, "Background service सुरू झाले नाही. फोन Settings तपासा.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private fun showApiKeySetup() {
         val input = EditText(this).apply {
