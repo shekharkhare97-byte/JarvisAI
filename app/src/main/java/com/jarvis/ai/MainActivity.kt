@@ -380,12 +380,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 log("Reported network status: $answer")
             }
             Regex("(?i)\\b(time|what time|date|today|day)\\b").containsMatchIn(s) ||
-                s.contains("कितने बजे") || s.contains("समय") || s.contains("आज तारीख") ||
-                s.contains("आज कौन") || s.contains("वेळ") || s.contains("तारीख") -> {
+                s.contains("कितने बजे") || s.contains("किती वाजले") || s.contains("आत्ता किती") ||
+                s.contains("आत्ता वेळ") || s.contains("समय") || s.contains("आज तारीख") ||
+                s.contains("आज कौन") || s.contains("आज कोणता वार") || s.contains("वेळ") ||
+                s.contains("तारीख") || s.contains("आजचा दिवस") -> {
                 val now = java.util.Date()
                 val clock = java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(now)
                 val date = java.text.SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.getDefault()).format(now)
-                val answer = if (s.contains("time") || s.contains("कितने बजे") || s.contains("समय") || s.contains("वेळ")) {
+                val asksTime = s.contains("time") || s.contains("कितने बजे") ||
+                    s.contains("किती वाजले") || s.contains("आत्ता किती") ||
+                    s.contains("आत्ता वेळ") || s.contains("समय") || s.contains("वेळ")
+                val answer = if (asksTime) {
                     "आत्ता वेळ $clock आहे."
                 } else {
                     "आज $date आहे. वेळ $clock."
