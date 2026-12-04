@@ -1185,12 +1185,35 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun isPaymentOrBankingApp(packageName: String, label: String = ""): Boolean {
+        val pkg = packageName.lowercase(Locale.ROOT)
+        val name = label.lowercase(Locale.ROOT)
+        val blockedPackages = setOf(
+            "com.phonepe.app", "net.one97.paytm", "com.google.android.apps.nbu.paisa.user",
+            "com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus", "com.axis.mobile",
+            "com.csam.icici.bank.imobile", "com.bankofbaroda.mpassbook", "com.msf.kotak",
+            "com.hdfc.mobilebanking", "com.fss.pnbpsp", "com.unionbank.ecommerce.mobile.android",
+            "com.idbi.mpassbook", "com.indusind.mobilebanking", "com.rblbank.mobank",
+            "com.yesbank.mobile", "com.dbs.in.digitalbank", "com.federalbank.mFedMobile",
+            "com.canarabank.mobility", "com.bob.bobworld"
+        )
+        return pkg in blockedPackages ||
+            listOf("phonepe", "paytm", "gpay", "google pay", "bhim", "upi", "bank", "banking", "wallet", "mobikwik", "amazon pay", "freecharge")
+                .any { pkg.contains(it.replace(" ", "")) || name.contains(it) }
+    }
+
     private fun launchInstalledApp(requestedName: String): Boolean {
         val query = requestedName.trim().lowercase(Locale.ROOT)
         if (query.isBlank()) return false
+        if (isPaymentOrBankingApp(query, query)) {
+            speak("सुरक्षिततेसाठी J.A.R.V.I.S पेमेंट किंवा बँकिंग अॅप उघडणार नाही. कृपया ते स्वतः उघडा.")
+            log("Blocked payment/banking app launch by safety rule")
+            return true
+        }
         val matches = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
             .mapNotNull { app ->
                 val label = packageManager.getApplicationLabel(app).toString()
+                if (isPaymentOrBankingApp(app.packageName, label)) return@mapNotNull null
                 val launch = packageManager.getLaunchIntentForPackage(app.packageName)
                 if (launch != null) Triple(label, app.packageName, launch) else null
             }
@@ -1232,6 +1255,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openPackage(pkg: String) {
+        if (isPaymentOrBankingApp(pkg)) {
+            speak("सुरक्षिततेसाठी J.A.R.V.I.S पेमेंट किंवा बँकिंग अॅप उघडणार नाही. कृपया ते स्वतः उघडा.")
+            log("Blocked payment/banking app launch by safety rule")
+            return
+        }
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) { startActivity(launch); log("Opened $pkg") }
         else { speak("हे अॅप फोनमध्ये सापडले नाही."); log("$pkg not installed") }
