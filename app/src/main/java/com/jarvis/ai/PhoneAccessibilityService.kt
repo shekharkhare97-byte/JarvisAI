@@ -47,8 +47,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                     node?.recycle()
                     if (ok) "स्क्रीन वर स्क्रोल केली." else "स्क्रोल करता आले नाही."
                 }
-                s.startsWith("tap ") || s.startsWith("click ") || s.startsWith("दाब ") || s.startsWith("उघड ") -> {
-                    val targetText = q.substringAfter(' ').trim()
+                s.startsWith("tap ") || s.startsWith("tap on ") || s.startsWith("click ") || s.startsWith("click on ") || s.startsWith("दाब ") || s.startsWith("दाबा ") || s.startsWith("क्लिक करा ") -> {
+                    val targetText = q.substringAfter(' ').replace(Regex("(?i)^(on\\s+|करा\\s*)"), "").trim()
                     val root = service.rootInActiveWindow
                     val target = findClickableText(root, targetText)
                     val ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
