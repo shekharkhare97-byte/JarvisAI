@@ -628,7 +628,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 command.setText(spoken); runCommand(spoken)
             }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    .orEmpty()
+                if (partial.isNotBlank()) {
+                    status.text = "LISTENING • $partial"
+                    aiResponse.text = "J.A.R.V.I.S • ऐकत आहे...\n\n$partial"
+                }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         recognizer?.startListening(intent)
