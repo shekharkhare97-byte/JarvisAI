@@ -403,7 +403,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             s.contains("messages") || s.contains("sms") || s.contains("मेसेज") -> openPackage("com.google.android.apps.messaging")
             s == "home" || s.contains("go home") -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
             s.contains("call") || s.contains("कॉल") || s.contains("फोन लाव") ||
-                s.contains("dial") || s.contains("डायल") || s.contains("नंबर टाक") -> {
+                s.contains("फोन कर") || s.contains("फोन करा") || s.contains("कॉल करा") ||
+                s.contains("कॉल लावा") || s.contains("डायल करा") || s.contains("फोन लगाओ") ||
+                s.contains("कॉल करना") || s.contains("dial") || s.contains("डायल") ||
+                s.contains("नंबर टाक") || s.contains("नंबर मिलाओ") -> {
                 startActivity(if (number.length >= 7) Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$number")) else Intent(Intent.ACTION_DIAL))
                 status.text = "DIALER OPENED"
                 log(if (number.length >= 7) "Number entered in dialer" else "Dialer opened")
