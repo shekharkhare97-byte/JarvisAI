@@ -43,6 +43,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
     private var voiceLanguage = "mr-IN"
+    private var pendingTorchOn: Boolean? = null
 
     private val bg = Color.rgb(2, 10, 23)
     private val panel = Color.rgb(5, 22, 42)
@@ -312,6 +313,49 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun setFlashlight(turnOn: Boolean) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingTorchOn = turnOn
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 91)
+            status.text = "CAMERA PERMISSION REQUIRED"
+            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\\n\\nटॉर्च वापरण्यासाठी Camera permission द्या."
+            return
+        }
+        try {
+            val manager = getSystemService(android.content.Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+            val cameraId = manager.cameraIdList.firstOrNull { id ->
+                manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: throw IllegalStateException("या फोनमध्ये flash उपलब्ध नाही.")
+            manager.setTorchMode(cameraId, turnOn)
+            val answer = if (turnOn) "फोनची टॉर्च सुरू केली." else "फोनची टॉर्च बंद केली."
+            status.text = if (turnOn) "FLASHLIGHT ON" else "FLASHLIGHT OFF"
+            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\\n\\n" + answer
+            speak(answer)
+            log(answer)
+        } catch (e: Exception) {
+            val message = e.message?.take(120) ?: "टॉर्च नियंत्रित करता आली नाही."
+            status.text = "FLASHLIGHT UNAVAILABLE"
+            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\\n\\n" + message
+            speak(message)
+            log("Flashlight error: " + message)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 91) {
+            val requested = pendingTorchOn
+            pendingTorchOn = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && requested != null) {
+                setFlashlight(requested)
+            } else {
+                status.text = "FLASHLIGHT PERMISSION DENIED"
+                aiResponse.text = "टॉर्च सुरू करण्यासाठी Camera permission आवश्यक आहे."
+                speak("Camera permission दिलेली नाही.")
+            }
+        }
+    }
+
     private fun openSystemSettings(action: String, label: String) {
         try {
             startActivity(Intent(action))
@@ -344,6 +388,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
+            s.contains("flashlight") || s.contains("torch") || s.contains("टॉर्च") || s.contains("फ्लॅशलाइट") -> {
+                val turnOn = !(s.contains("बंद") || s.contains("off") || s.contains("बुझा"))
+                setFlashlight(turnOn)
+            }
             s.contains("stop speaking") || s.contains("आवाज बंद") || s.contains("बोलणे थांबव") || s.contains("चूप") || s.contains("आवाज रोक") -> {
                 tts?.stop()
                 status.text = "VOICE OUTPUT STOPPED"
