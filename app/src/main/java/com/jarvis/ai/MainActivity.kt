@@ -587,7 +587,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 openSystemSettings(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS, "Battery Saver Settings")
             }
             s.contains("do not disturb settings") || s.contains("dnd settings") || s.contains("डू नॉट डिस्टर्ब") || s.contains("व्यत्यय नको सेटिंग") -> {
-                openSystemSettings(android.provider.Settings.ACTION_ZEN_MODE_SETTINGS, "Do Not Disturb Settings")
+                openSystemSettings("android.settings.ZEN_MODE_SETTINGS", "Do Not Disturb Settings")
             }
             s.contains("app permissions") || s.contains("application settings") || s.contains("अॅप परवानगी") || s.contains("ॲप परवानगी") || s.contains("अॅप सेटिंग") -> {
                 openSystemSettings(android.provider.Settings.ACTION_APPLICATION_SETTINGS, "App Settings")
