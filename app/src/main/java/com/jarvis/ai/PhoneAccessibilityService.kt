@@ -15,6 +15,8 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.provider.ContactsContract
+import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.OutputStreamWriter
@@ -61,6 +63,47 @@ class PhoneAccessibilityService : AccessibilityService() {
         commandRecognizer = null
         agentTts?.shutdown()
         super.onDestroy()
+    }
+
+    private fun controlPhoneCall(answer: Boolean) {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) {
+            speak("फोन कॉल नियंत्रित करण्यासाठी Phone आणि Answer calls परवानगी द्या.")
+            return
+        }
+        try {
+            val telephony = getSystemService(TELEPHONY_SERVICE) as TelephonyManager
+            val telecom = getSystemService(TELECOM_SERVICE) as TelecomManager
+            if (answer) {
+                if (telephony.callState != TelephonyManager.CALL_STATE_RINGING) {
+                    speak("सध्या येणारा फोन कॉल नाही.")
+                    return
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    @Suppress("DEPRECATION")
+                    telecom.acceptRingingCall()
+                    speak("फोन उचलण्याची विनंती केली.")
+                } else {
+                    speak("या Android आवृत्तीवर फोन उचलणे समर्थित नाही.")
+                }
+            } else {
+                if (telephony.callState == TelephonyManager.CALL_STATE_IDLE) {
+                    speak("सध्या चालू कॉल नाही.")
+                    return
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    @Suppress("DEPRECATION")
+                    val ended = telecom.endCall()
+                    speak(if (ended) "कॉल बंद केला." else "कॉल बंद करता आला नाही.")
+                } else {
+                    speak("या Android आवृत्तीवर कॉल बंद करण्यासाठी फोनचे call controls वापरा.")
+                }
+            }
+        } catch (_: SecurityException) {
+            speak("Android ने कॉल नियंत्रित करण्याची परवानगी नाकारली.")
+        } catch (_: Exception) {
+            speak("या फोनवर voice call control उपलब्ध नाही.")
+        }
     }
 
     private fun startVoiceCommandCapture() {
@@ -117,6 +160,20 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
+
+        // Answer or end calls only after the user explicitly gives a voice command.
+        val asksAnswer = listOf(
+            "answer", "pick up", "उचल", "फोन उचल", "कॉल उचल", "हा फोन घे",
+            "फोन उठा", "कॉल उठा", "उठाओ", "call receive", "receive call"
+        ).any { low.contains(it) }
+        val asksEndCall = listOf(
+            "hang up", "end call", "cut call", "disconnect call", "फोन कट",
+            "कॉल कट", "फोन ठेव", "कॉल बंद", "फोन बंद कर", "कॉल खत्म", "फोन काट"
+        ).any { low.contains(it) }
+        if (asksAnswer || asksEndCall) {
+            controlPhoneCall(asksAnswer)
+            return
+        }
 
         // Handle explicit calls to spoken numeric phone numbers locally.
         // If no digits were recognized, let Gemini resolve a saved contact name instead.
