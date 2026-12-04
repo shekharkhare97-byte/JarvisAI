@@ -388,19 +388,20 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
 
-        // A clearly spoken "call this number" command is handled locally, without relying on Gemini.
+        // Handle explicit calls to spoken numeric phone numbers locally.
+        // If no digits were recognized, let Gemini resolve a saved contact name instead.
+        val numberMatch = Regex("""(?<!\\d)\\+?\\d[\\d\\s().-]{7,}\\d(?!\\d)""").find(goal)
         val asksToCallNumber = listOf(
             "call", "phone", "dial", "फोन लाव", "फोन कर", "कॉल कर", "कॉल लाव",
             "या नंबरवर", "या नंबरला", "या क्रमांकावर", "या क्रमांकाला",
             "is number par call", "is number ko call", "number par phone"
         ).any { low.contains(it) }
-        if (asksToCallNumber) {
-            val numberMatch = Regex("""(?<!\d)\+?\d[\d\s().-]{7,}\d(?!\d)""").find(goal)
-            val number = numberMatch?.value?.replace(Regex("""[\s().-]"""), "")
-            if (!number.isNullOrBlank() && number.removePrefix("+").length in 10..13) {
+        if (asksToCallNumber && numberMatch != null) {
+            val number = numberMatch.value.replace(Regex("""[\\s().-]"""), "")
+            if (number.removePrefix("+").length in 10..13) {
                 callPhoneNumber(number)
             } else {
-                speak("कृपया पूर्ण फोन नंबर पुन्हा सांगा")
+                speak("कृपया योग्य फोन नंबर पुन्हा सांगा")
             }
             return
         }
