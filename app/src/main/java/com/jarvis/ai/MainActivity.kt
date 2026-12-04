@@ -321,10 +321,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val number = q.filter { it.isDigit() || it == '+' }
         val saveContact = s.contains("save") || s.contains("सेव्ह") ||
             s.contains("जतन") || s.contains("सहेज") || s.contains("contact")
-        val nameMatch = Regex("(?i)(?:नावाने|नाव|name|as|(?:के\\s*)?नाम से|नाम)\\s*(.+?)\\s*(?:सेव्ह|save|जतन|सहेज)").find(q)
+        val nameMatch = Regex("(?i)(?:नावाने|नाव|name|as|(?:के\\s*)?नाम से|नाम)\\s*(.+?)(?:\\s+(?:सेव्ह|save|जतन|सहेज)(?:\\s+करा?)?)?$").find(q)
         val contactName = nameMatch?.groupValues?.getOrNull(1)?.trim()
-            ?.removePrefix("नंबर")?.removePrefix("number")
-            ?.removeSuffix("करा")?.removeSuffix("कर")?.trim().orEmpty()
+            ?.replace(Regex("(?i)^(हा|ही|this)\\s+(नंबर|number)\\s+"), "")
+            ?.replace(Regex("(?i)^(नंबर|number)\\s+"), "")
+            ?.replace(Regex("\\s+(करा|कर)$"), "")
+            ?.trim().orEmpty()
         val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
