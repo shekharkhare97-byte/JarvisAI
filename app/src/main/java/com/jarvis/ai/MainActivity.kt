@@ -113,12 +113,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun requestWakeWordPermissionIfNeeded() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val phoneGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        if (audioGranted && phoneGranted) {
             getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                 .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", true).apply()
             startWakeWordService()
         } else {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7103)
+            val missing = mutableListOf<String>()
+            if (!audioGranted) missing.add(Manifest.permission.RECORD_AUDIO)
+            if (!phoneGranted) missing.add(Manifest.permission.READ_PHONE_STATE)
+            requestPermissions(missing.toTypedArray(), 7103)
         }
     }
 
@@ -471,12 +476,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             resumeWakeWordIfConfigured()
         }
         if (requestCode == 7103) {
-            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            val phoneGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
             getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
-                .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", granted).apply()
-            if (granted) {
+                .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", audioGranted).apply()
+            if (audioGranted) {
                 startWakeWordService()
-                Toast.makeText(this, "Hey JARVIS background listening सुरू केले.", Toast.LENGTH_LONG).show()
+                val message = if (phoneGranted) {
+                    "Hey JARVIS सुरू केले. Incoming call announcement आणि call-time pause तयार आहे."
+                } else {
+                    "Hey JARVIS सुरू केले; फोन कॉल ओळखण्यासाठी Phone permission द्या."
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             } else {
                 Toast.makeText(this, "Hey JARVIS साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
             }
