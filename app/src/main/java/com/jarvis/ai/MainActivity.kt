@@ -921,7 +921,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 status.text = "DIALER OPENED"
                 log(if (number.length >= 7) "Number entered in dialer" else "Dialer opened")
             }
-            else -> askGemini(q)
+            else -> {
+                if (PhoneAccessibilityService.isAgentCommand(q)) {
+                    if (PhoneAccessibilityService.startAgent(q)) {
+                        status.text = "JARVIS PHONE AGENT • RUNNING"
+                        aiResponse.text = "J.A.R.V.I.S • PHONE CONTROL\\n\\nतुमची कमांड फोनवर पूर्ण करण्याचा प्रयत्न सुरू आहे. कृती स्क्रीनवर तपासली जाईल."
+                        log("Started multi-step phone automation: $q")
+                    } else {
+                        status.text = "ACCESSIBILITY SERVICE REQUIRED"
+                        aiResponse.text = "फोन नियंत्रित करण्यासाठी Settings मधून J.A.R.V.I.S Accessibility Service सुरू करा."
+                        speak("फोन नियंत्रणासाठी Accessibility सेवा सुरू करा.")
+                    }
+                } else askGemini(q)
+            }
         }
     }
 
