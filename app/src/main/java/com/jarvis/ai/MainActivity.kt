@@ -388,6 +388,56 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
+            s.contains("timer") || s.contains("टायमर") || s.contains("टायमर लाव") || s.contains("टाइमर") -> {
+                val amount = Regex("(\\d+)").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+                val seconds = when { s.contains("hour") || s.contains("तास") -> amount * 3600; s.contains("second") || s.contains("सेकंद") -> amount; else -> amount * 60 }
+                try {
+                    val intent = Intent(android.provider.AlarmClock.ACTION_SET_TIMER).apply {
+                        putExtra(android.provider.AlarmClock.EXTRA_LENGTH, seconds.coerceIn(1, 86400))
+                        putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, "J.A.R.V.I.S Timer")
+                        putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+                    }
+                    startActivity(intent)
+                    status.text = "TIMER READY"
+                    aiResponse.text = "J.A.R.V.I.S • TIMER\\n\\nClock मध्ये ${amount} ${if (seconds == amount) "सेकंद" else if (seconds == amount * 3600) "तास" else "मिनिटे"} चा Timer उघडला आहे. तपासून Start करा."
+                    speak("Timer तयार केला आहे. तपासून Start करा.")
+                    log("Opened timer setup for $seconds seconds")
+                } catch (_: Exception) {
+                    status.text = "CLOCK APP UNAVAILABLE"
+                    aiResponse.text = "Timer उघडता आला नाही. फोनचे Clock अॅप तपासा."
+                    speak("Clock अॅप उघडता आले नाही.")
+                }
+            }
+            s.contains("set alarm") || s.contains("alarm") || s.contains("अलार्म") || s.contains("गजर") || s.contains("अलारम") -> {
+                try {
+                    val timeMatch = Regex("(\\d{1,2}):(\\d{2})").find(s)
+                    val hourMatch = Regex("(\\d{1,2})\\s*(am|pm)").find(s)
+                    val hourRaw = timeMatch?.groupValues?.get(1)?.toIntOrNull() ?: hourMatch?.groupValues?.get(1)?.toIntOrNull()
+                    val minute = timeMatch?.groupValues?.get(2)?.toIntOrNull() ?: 0
+                    if (hourRaw == null || hourRaw !in 0..23 || minute !in 0..59) {
+                        startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS))
+                        status.text = "ALARMS OPENED"
+                        aiResponse.text = "J.A.R.V.I.S • ALARM\\n\\nकृपया Clock मध्ये अलार्मची वेळ निवडा."
+                        speak("अलार्मची वेळ निवडण्यासाठी Clock उघडले आहे.")
+                    } else {
+                        val hour = if (hourMatch != null) { val pm = hourMatch.groupValues[2].equals("pm", true); (hourRaw % 12) + if (pm) 12 else 0 } else hourRaw
+                        startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
+                            putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
+                            putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute)
+                            putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, "J.A.R.V.I.S Alarm")
+                            putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+                        })
+                        status.text = "ALARM DRAFT READY"
+                        aiResponse.text = "J.A.R.V.I.S • ALARM\\n\\n${String.format("%02d:%02d", hour, minute)} साठी अलार्म उघडला आहे. तपासून Save करा."
+                        speak("अलार्म तयार केला आहे. तपासून Save करा.")
+                    }
+                    log("Opened native alarm setup")
+                } catch (_: Exception) {
+                    status.text = "CLOCK APP UNAVAILABLE"
+                    aiResponse.text = "Clock अॅपमध्ये अलार्म उघडता आला नाही."
+                    speak("Clock अॅप उघडता आले नाही.")
+                }
+            }
             s.contains("calendar event") || s.contains("add event") || s.contains("meeting") ||
                 s.contains("कॅलेंडर") || s.contains("कार्यक्रम") || s.contains("मीटिंग") || s.contains("बैठक") -> {
                 val title = q.replace(Regex("(?i)calendar event|add event|meeting|कॅलेंडरमध्ये|कॅलेंडर|कार्यक्रम|मीटिंग|बैठक|जोडा|टाका|add|create"), " ")
