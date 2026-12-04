@@ -60,6 +60,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         buildDashboard()
         startJarvisKeepAlive()
         requestNotificationPermissionIfNeeded()
+        val wakePrefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        if (!wakePrefs.getBoolean("wake_word_configured", false)) {
+            requestWakeWordPermissionIfNeeded()
+        } else if (wakePrefs.getBoolean("wake_word_enabled", false)) {
+            startWakeWordService()
+        }
+        handleWakeWordIntent(intent)
         updateDeviceStatus()
         if (ApiKeyVault.read(this).isNullOrBlank()) showApiKeySetup()
     }
@@ -133,7 +140,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-\n    private fun openBackgroundBatterySettings() {
+
+    private fun openBackgroundBatterySettings() {
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                 val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
