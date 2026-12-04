@@ -183,6 +183,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         page.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
+        page.addView(actionButton("🔌  TEST GEMINI CONNECTION", false) { askGemini("Reply with exactly: J.A.R.V.I.S connection successful.") })
         page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
         page.addView(actionButton("🌐  LANGUAGE / भाषा", false) { chooseVoiceLanguage() })
         page.addView(actionButton("🔑  CHANGE GEMINI API KEY", false) { showApiKeySetup() })
