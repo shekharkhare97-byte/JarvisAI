@@ -527,7 +527,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Change Gemini API Key",
             "Phone Control / Accessibility",
             "Test Gemini connection",
-            "Stop speaking"
+            "Stop speaking",
+            "Stop listening"
         )
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Settings")
@@ -549,6 +550,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         status.text = "VOICE OUTPUT STOPPED"
                         log("Voice output stopped from Settings")
                     }
+                    5 -> stopListening()
                 }
                 dialog.dismiss()
             }
