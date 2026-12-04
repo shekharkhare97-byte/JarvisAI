@@ -325,6 +325,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val contactName = nameMatch?.groupValues?.getOrNull(1)?.trim()
             ?.removePrefix("नंबर")?.removePrefix("number")
             ?.removeSuffix("करा")?.removeSuffix("कर")?.trim().orEmpty()
+        val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
             accessibilityResult != null -> {
@@ -333,17 +334,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speak(accessibilityResult)
                 log(accessibilityResult)
             }
-            saveContact && number.length >= 7 && contactName.isNotBlank() -> {
+            saveContact && cleanNumber.length >= 7 && contactName.isNotBlank() -> {
                 val intent = Intent(Intent.ACTION_INSERT).apply {
                     type = ContactsContract.Contacts.CONTENT_TYPE
                     putExtra(ContactsContract.Intents.Insert.NAME, contactName)
-                    putExtra(ContactsContract.Intents.Insert.PHONE, number)
+                    putExtra(ContactsContract.Intents.Insert.PHONE, cleanNumber)
                     putExtra(ContactsContract.Intents.Insert.PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
                 }
                 startActivity(intent)
                 status.text = "CONTACT READY TO SAVE"
-                speak("$contactName नावाचा contact सेव्ह करण्यासाठी उघडला आहे. कृपया Save दाबा.")
+                aiResponse.text = "J.A.R.V.I.S • CONTACT\n\nनाव: $contactName\nनंबर: $cleanNumber\n\nकृपया Contacts मध्ये तपासून Save दाबा."
+                speak("$contactName नावाचा contact सेव्ह करण्यासाठी उघडला आहे. कृपया तपासून Save दाबा.")
                 log("Opened contact editor for $contactName")
+            }
+            saveContact && cleanNumber.length >= 7 -> {
+                status.text = "CONTACT NAME REQUIRED"
+                aiResponse.text = "J.A.R.V.I.S • CONTACT\n\nकृपया नंबरसोबत संपर्काचे नावही सांगा. उदाहरण: हा नंबर राहुल नावाने सेव्ह कर."
+                speak("संपर्काचे नाव सांगा. उदाहरण: हा नंबर राहुल नावाने सेव्ह कर.")
+                log("Contact save needs a name")
             }
             s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openWhatsAppDraft(q)
             s.contains("search") || s.contains("शोध") || s.contains("गुगल वर") -> {
