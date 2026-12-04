@@ -318,7 +318,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             pendingTorchOn = turnOn
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 91)
             status.text = "CAMERA PERMISSION REQUIRED"
-            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\\n\\nटॉर्च वापरण्यासाठी Camera permission द्या."
+            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\n\nटॉर्च वापरण्यासाठी Camera permission द्या."
             return
         }
         try {
@@ -329,13 +329,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             manager.setTorchMode(cameraId, turnOn)
             val answer = if (turnOn) "फोनची टॉर्च सुरू केली." else "फोनची टॉर्च बंद केली."
             status.text = if (turnOn) "FLASHLIGHT ON" else "FLASHLIGHT OFF"
-            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\\n\\n" + answer
+            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\n\n" + answer
             speak(answer)
             log(answer)
         } catch (e: Exception) {
             val message = e.message?.take(120) ?: "टॉर्च नियंत्रित करता आली नाही."
             status.text = "FLASHLIGHT UNAVAILABLE"
-            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\\n\\n" + message
+            aiResponse.text = "J.A.R.V.I.S • FLASHLIGHT\n\n" + message
             speak(message)
             log("Flashlight error: " + message)
         }
