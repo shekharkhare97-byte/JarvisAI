@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.ContactsContract
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -265,13 +266,33 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val s = q.lowercase(Locale.ROOT)
         status.text = "COMMAND RECEIVED  •  PROCESSING"
         log("Command received: $q")
+        val number = q.filter { it.isDigit() || it == '+' }
+        val saveContact = s.contains("save") || s.contains("सेव्ह") ||
+            s.contains("जतन") || s.contains("सहेज") || s.contains("contact")
+        val nameMatch = Regex("(?i)(?:नावाने|as|नाम से)\\s*(.+?)\\s*(?:सेव्ह|save|जतन|सहेज)").find(q)
+        val contactName = nameMatch?.groupValues?.getOrNull(1)?.trim()
+            ?.removePrefix("नंबर")?.removePrefix("number")?.trim().orEmpty()
         when {
+            saveContact && number.length >= 7 && contactName.isNotBlank() -> {
+                val intent = Intent(Intent.ACTION_INSERT).apply {
+                    type = ContactsContract.Contacts.CONTENT_TYPE
+                    putExtra(ContactsContract.Intents.Insert.NAME, contactName)
+                    putExtra(ContactsContract.Intents.Insert.PHONE, number)
+                    putExtra(ContactsContract.Intents.Insert.PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                }
+                startActivity(intent)
+                status.text = "CONTACT READY TO SAVE"
+                speak("$contactName नावाचा contact सेव्ह करण्यासाठी उघडला आहे. कृपया Save दाबा.")
+                log("Opened contact editor for $contactName")
+            }
             s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openPackage("com.whatsapp")
             s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
             s == "home" || s.contains("go home") -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-            s.contains("call") || s.contains("कॉल") || s.contains("फोन लाव") -> {
-                val number = q.filter { it.isDigit() || it == '+' }
+            s.contains("call") || s.contains("कॉल") || s.contains("फोन लाव") ||
+                s.contains("dial") || s.contains("डायल") || s.contains("नंबर टाक") -> {
                 startActivity(if (number.length >= 7) Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$number")) else Intent(Intent.ACTION_DIAL))
+                status.text = "DIALER OPENED"
+                log(if (number.length >= 7) "Number entered in dialer" else "Dialer opened")
             }
             else -> {
                 status.text = "AI ENGINE CONNECTION PENDING"
