@@ -312,6 +312,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun openSystemSettings(action: String, label: String) {
+        try {
+            startActivity(Intent(action))
+            status.text = "$label OPENED"
+            aiResponse.text = "J.A.R.V.I.S • PHONE SETTINGS\\n\\n$label उघडले आहे. बदल तपासून तुम्ही स्वतः करा."
+            speak("$label उघडले आहे. आवश्यक बदल तुम्ही स्वतः करा.")
+            log("Opened system settings: $label")
+        } catch (_: Exception) {
+            status.text = "SETTINGS UNAVAILABLE"
+            speak("$label उघडता आले नाही.")
+            log("Could not open system settings: $label")
+        }
+    }
+
     private fun runCommand(raw: String) {
         val q = raw.trim()
         if (q.isEmpty()) { Toast.makeText(this, "कमांड टाइप करा किंवा बोला.", Toast.LENGTH_SHORT).show(); return }
@@ -330,6 +344,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
+            s.contains("wifi settings") || s.contains("wi-fi settings") || s.contains("वाईफाय सेटिंग") || s.contains("वायफाय सेटिंग") || s.contains("wifi चालू") || s.contains("wifi बंद") -> {
+                openSystemSettings(android.provider.Settings.ACTION_WIFI_SETTINGS, "Wi-Fi Settings")
+            }
+            s.contains("bluetooth settings") || s.contains("ब्लूटूथ सेटिंग") || s.contains("bluetooth चालू") || s.contains("bluetooth बंद") -> {
+                openSystemSettings(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS, "Bluetooth Settings")
+            }
+            s.contains("sound settings") || s.contains("volume settings") || s.contains("आवाज सेटिंग") || s.contains("व्हॉल्यूम सेटिंग") -> {
+                openSystemSettings(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
+            }
+            s.contains("display settings") || s.contains("brightness settings") || s.contains("डिस्प्ले सेटिंग") || s.contains("ब्राइटनेस सेटिंग") -> {
+                openSystemSettings(android.provider.Settings.ACTION_DISPLAY_SETTINGS, "Display Settings")
+            }
             s.contains("battery") || s.contains("बॅटरी") || s.contains("बैटरी") || s.contains("चार्ज किती") || s.contains("कितना चार्ज") -> {
                 val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
                 val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
