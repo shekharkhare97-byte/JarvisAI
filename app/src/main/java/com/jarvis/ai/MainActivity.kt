@@ -266,7 +266,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 setStroke(dp(4), cyan)
             }
             setShadowLayer(dp(18).toFloat(), 0f, 0f, cyan)
-            setOnClickListener { listen() }
+            setOnClickListener {
+                startWakeWordService()
+                status.text = "HANDS-FREE MODE • SAY HEY JARVIS"
+                aiResponse.text = "J.A.R.V.I.S • HANDS-FREE MODE\\n\\nएकदा Mic सुरू केले आहे. आता App मधून बाहेर गेलात तरी Notification मध्ये सेवा सुरू असल्यास \\\"Hey JARVIS\\\" म्हणा आणि मग तुमची कमांड सांगा. थांबवण्यासाठी Notification मधील Stop mic वापरा."
+                Toast.makeText(this@MainActivity, "Hands-free mode सुरू केले. आता Hey JARVIS म्हणा.", Toast.LENGTH_LONG).show()
+            }
         }
         speech.addView(mic, LinearLayout.LayoutParams(0, dp(154), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
         speech.addView(speechBubble("बोला...\nमी ऐकतोय!"), LinearLayout.LayoutParams(dp(104), dp(76)))
