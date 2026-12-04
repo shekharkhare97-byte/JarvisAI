@@ -291,7 +291,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speak("$contactName नावाचा contact सेव्ह करण्यासाठी उघडला आहे. कृपया Save दाबा.")
                 log("Opened contact editor for $contactName")
             }
-            s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openPackage("com.whatsapp")
+            s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openWhatsAppDraft(q)
             s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
             s == "home" || s.contains("go home") -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
             s.contains("call") || s.contains("कॉल") || s.contains("फोन लाव") ||
@@ -334,6 +334,40 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         recognizer?.startListening(intent)
+    }
+
+    private fun openWhatsAppDraft(raw: String) {
+        val phone = raw.filter { it.isDigit() }
+        val message = raw
+            .replace(Regex("(?i)whatsapp|व्हॉट्सअॅप|message|संदेश|मेसेज|पाठव|लिही|to\\s+\\+?\\d{7,15}"), " ")
+            .replace(Regex("\\+?\\d{7,15}"), " ")
+            .trim()
+        try {
+            if (phone.length in 7..15 && message.isNotBlank()) {
+                val encoded = java.net.URLEncoder.encode(message, "UTF-8")
+                val intent = Intent(Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://wa.me/$phone?text=$encoded"))
+                startActivity(intent)
+                status.text = "WHATSAPP DRAFT READY"
+                speak("WhatsApp संदेश तयार आहे. कृपया तपासून Send दाबा.")
+                log("Opened WhatsApp chat with a draft; user must confirm Send")
+            } else if (message.isNotBlank()) {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, message)
+                    setPackage("com.whatsapp")
+                }
+                startActivity(Intent.createChooser(send, "WhatsApp मध्ये संदेश तपासा"))
+                status.text = "WHATSAPP DRAFT READY"
+                speak("संदेश WhatsApp मध्ये तयार आहे. पाठवण्यापूर्वी तपासा.")
+                log("Prepared WhatsApp message; user must choose recipient and send")
+            } else {
+                openPackage("com.whatsapp")
+            }
+        } catch (_: android.content.ActivityNotFoundException) {
+            speak("WhatsApp उपलब्ध नाही किंवा हा पर्याय समर्थित नाही.")
+            log("WhatsApp not available for draft")
+        }
     }
 
     private fun openPackage(pkg: String) {
