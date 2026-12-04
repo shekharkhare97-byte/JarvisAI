@@ -7,6 +7,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.provider.ContactsContract
@@ -21,6 +26,8 @@ import android.view.accessibility.AccessibilityEvent
 
 class PhoneAccessibilityService : AccessibilityService() {
     private var agentTts: TextToSpeech? = null
+    private var commandRecognizer: SpeechRecognizer? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var lastApiError: String = ""
 
     override fun onServiceConnected() {
@@ -50,8 +57,56 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onInterrupt() { if (active === this) active = null }
     override fun onDestroy() {
         if (active === this) active = null
+        commandRecognizer?.destroy()
+        commandRecognizer = null
         agentTts?.shutdown()
         super.onDestroy()
+    }
+
+    private fun startVoiceCommandCapture() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            speak("Microphone permission द्या.")
+            return
+        }
+        mainHandler.post {
+            try {
+                commandRecognizer?.destroy()
+                commandRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                val lang = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                }
+                commandRecognizer?.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {}
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onError(error: Int) {
+                        commandRecognizer?.destroy()
+                        commandRecognizer = null
+                        speak("कमांड ऐकू आली नाही. पुन्हा Hey JARVIS म्हणा.")
+                    }
+                    override fun onResults(results: Bundle?) {
+                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        commandRecognizer?.destroy()
+                        commandRecognizer = null
+                        if (spoken.isBlank()) speak("कमांड ऐकू आली नाही.")
+                        else executeGoal(spoken)
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {}
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+                commandRecognizer?.startListening(intent)
+            } catch (_: Exception) {
+                commandRecognizer?.destroy()
+                commandRecognizer = null
+                speak("Voice command सुरू करता आली नाही.")
+            }
+        }
     }
 
     private fun speak(message: String) {
@@ -443,6 +498,17 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "scroll ", "स्क्रोल", "read screen", "स्क्रीन वाच",
                 "uninstall ", "काढून टाक"
             ).any { s.contains(it) }
+        }
+
+        fun beginVoiceCommand(): Boolean {
+            val service = active ?: return false
+            if (financialAppActive) {
+                service.speak("Banking किंवा payment app मध्ये voice automation थांबवले आहे.")
+                return true
+            }
+            service.speak("हो, सांगा.")
+            service.mainHandler.postDelayed({ service.startVoiceCommandCapture() }, 650L)
+            return true
         }
 
         fun startAgent(goal: String): Boolean {
