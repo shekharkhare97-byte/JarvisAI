@@ -1,680 +1,188 @@
 package com.jarvis.ai
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityService
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.os.*
-import android.provider.ContactsContract
-import android.provider.Settings
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
+import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
-import android.telecom.TelecomManager
-import android.telephony.TelephonyManager
 import android.view.Gravity
-import android.view.MotionEvent
-import android.view.WindowManager
-import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.*
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
-import kotlin.math.abs
 
-class MainActivity : Activity() {
-    private lateinit var statusTv: TextView
-    private lateinit var apiInput: EditText
-    private lateinit var modelInput: EditText
-    private lateinit var cmdInput: EditText
+class MainActivity : Activity(), TextToSpeech.OnInitListener {
+    private lateinit var status: TextView
+    private lateinit var command: EditText
+    private lateinit var battery: TextView
+    private lateinit var network: TextView
+    private var tts: TextToSpeech? = null
+    private var recognizer: SpeechRecognizer? = null
+    private var voiceLanguage = "mr-IN"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
-
-        val root = LinearLayout(this).apply {
+        window.statusBarColor = Color.rgb(5, 12, 28)
+        window.navigationBarColor = Color.rgb(5, 12, 28)
+        tts = TextToSpeech(this, this)
+        val scroll = ScrollView(this).apply { setBackgroundColor(Color.rgb(5, 12, 28)) }
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B1120"))
-            setPadding(40, 60, 40, 40)
+            setPadding(dp(22), dp(26), dp(22), dp(28))
         }
-
-        val title = TextView(this).apply {
-            text = "🤖 J.A.R.V.I.S AI"
-            textSize = 26f
-            setTextColor(Color.parseColor("#00E5FF"))
-            gravity = Gravity.CENTER
-        }
-
-        statusTv = TextView(this).apply {
-            text = "Status: Ready"
-            textSize = 13f
-            setTextColor(Color.parseColor("#94A3B8"))
-            gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 24)
-        }
-
-        apiInput = EditText(this).apply {
-            hint = "Gemini API Key येथे पेस्ट करा..."
-            setText(prefs.getString("api_key", ""))
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 24, 24, 24)
-        }
-
-        modelInput = EditText(this).apply {
-            hint = "Model (e.g. gemini-3.8-flash)"
-            setText(prefs.getString("model_id", "gemini-3.8-flash"))
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 20, 24, 20)
-        }
-
-        val saveBtn = makeBtn("💾 API Key व Model सेव्ह करा", "#0284C7") {
-            prefs.edit()
-                .putString("api_key", apiInput.text.toString().trim())
-                .putString("model_id", modelInput.text.toString().trim().ifEmpty { "gemini-3.8-flash" })
-                .apply()
-            Toast.makeText(this, "Saved!", Toast.LENGTH_SHORT).show()
-        }
-
-        val permBtn = makeBtn("🔐 Mic, Call & Contacts परवानगी द्या", "#0F766E") {
-            requestAllPerms()
-        }
-
-        val accBtn = makeBtn("⚙️ Accessibility Service चालू करा (महत्त्वाचे)", "#D97706") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-
-        cmdInput = EditText(this).apply {
-            hint = "उदा: Open WhatsApp and show status"
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 24, 24, 24)
-        }
-
-        val runCmdBtn = makeBtn("🚀 कमांड चालवा (Run Text Command)", "#16A34A") {
-            val txt = cmdInput.text.toString().trim()
-            val svc = JarvisAccessibilityService.instance
-            if (svc == null) {
-                Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
-            } else if (txt.isNotEmpty()) {
-                svc.executeGoal(txt)
-            }
-        }
-
-        val micBtn = makeBtn("🎙️ बोला / Speak to JARVIS", "#00B4D8") {
-            val svc = JarvisAccessibilityService.instance
-            if (svc == null) {
-                Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
-            } else {
-                svc.listenAndExecute()
-            }
-        }
-
-        val langSwitch = Button(this).apply {
-            val isMr = prefs.getBoolean("mr_voice", false)
-            text = if (isMr) "🌐 आवाज भाषा: मराठी (बदलण्यासाठी दाबा)" else "🌐 Voice Language: English-IN (Tap to Switch)"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#334155"))
-            setOnClickListener {
-                val next = !prefs.getBoolean("mr_voice", false)
-                prefs.edit().putBoolean("mr_voice", next).apply()
-                text = if (next) "🌐 आवाज भाषा: मराठी (बदलण्यासाठी दाबा)" else "🌐 Voice Language: English-IN (Tap to Switch)"
-            }
-        }
-
-        listOf(title, statusTv, apiInput, modelInput, saveBtn, permBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.setMargins(0, 0, 0, 20)
-            root.addView(it, lp)
-        }
-
-        setContentView(ScrollView(this).apply { addView(root) })
-    }
-
-    override fun onResume() {
-        super.onResume()
-        val active = JarvisAccessibilityService.instance != null
-        statusTv.text = if (active) "✅ JARVIS Active & Floating Mic ON" else "⚠️ Accessibility Service बंद आहे"
-    }
-
-    private fun makeBtn(label: String, hex: String, onClick: () -> Unit): Button {
-        return Button(this).apply {
-            text = label
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor(hex))
-                cornerRadius = 24f
-            }
-            setPadding(20, 24, 20, 24)
-            setOnClickListener { onClick() }
-        }
-    }
-
-    private fun requestAllPerms() {
-        val perms = arrayOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.CALL_PHONE,
-            Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.READ_CALL_LOG,
-            Manifest.permission.ANSWER_PHONE_CALLS,
-            Manifest.permission.READ_CONTACTS
-        )
-        val missing = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 101)
-        else Toast.makeText(this, "सर्व परवानग्या दिल्या आहेत!", Toast.LENGTH_SHORT).show()
-    }
-}
-
-class CallReceiver : BroadcastReceiver() {
-    companion object {
-        private var lastRingTime = 0L
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
-        val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE)
-        if (state == TelephonyManager.EXTRA_STATE_RINGING) {
-            val now = System.currentTimeMillis()
-            if (now - lastRingTime < 6000) return
-            lastRingTime = now
-
-            @Suppress("DEPRECATION")
-            val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER) ?: "Unknown number"
-            val callerName = lookupContact(context, number) ?: number
-            JarvisAccessibilityService.instance?.handleIncomingCall(callerName)
-        }
-    }
-
-    private fun lookupContact(ctx: Context, number: String): String? {
-        if (number == "Unknown number" || ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            return null
-        }
-        return try {
-            val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
-            ctx.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        } catch (_: Exception) { null }
-    }
-}
-
-class JarvisAccessibilityService : AccessibilityService() {
-
-    companion object {
-        var instance: JarvisAccessibilityService? = null
-    }
-
-    private var tts: TextToSpeech? = null
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var floatBtn: TextView? = null
-    private var speechRecognizer: SpeechRecognizer? = null
-    @Volatile private var lastApiError: String = ""
-
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        instance = this
-        tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("en", "IN")
-            }
-        }
-        addFloatingMic()
-    }
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
-    override fun onInterrupt() {}
-
-    override fun onDestroy() {
-        super.onDestroy()
-        instance = null
-        tts?.shutdown()
-        try {
-            floatBtn?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) }
-        } catch (_: Exception) {}
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun addFloatingMic() {
-        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val btn = TextView(this).apply {
-            text = "🤖 J"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(28, 22, 28, 22)
-            background = GradientDrawable().apply {
+        scroll.addView(page)
+        page.addView(text("J.A.R.V.I.S", 30, Color.WHITE, true, Gravity.CENTER))
+        page.addView(text("PERSONAL AI COMMAND CENTER", 10, Color.rgb(79, 214, 255), true, Gravity.CENTER))
+        val orb = TextView(this).apply {
+            text = "J"; textSize = 52f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(20, 190, 230), Color.rgb(20, 70, 150), Color.rgb(12, 24, 58))).apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#CC0284C7"))
-                setStroke(4, Color.parseColor("#00E5FF"))
+                setStroke(dp(2), Color.rgb(91, 226, 255))
             }
+            elevation = dp(16).toFloat()
         }
-
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = 24
-            y = 350
+        page.addView(LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(22), 0, dp(18)); addView(orb, LinearLayout.LayoutParams(dp(142), dp(142))) })
+        status = text("SYSTEM ONLINE  •  READY", 12, Color.rgb(93, 235, 190), true, Gravity.CENTER)
+        page.addView(status)
+        page.addView(text("काय करूया आज?", 24, Color.WHITE, true, Gravity.CENTER).apply { setPadding(0, dp(18), 0, dp(4)) })
+        page.addView(text("बोला... मी ऐकतोय !", 15, Color.rgb(177, 199, 222), false, Gravity.CENTER))
+        page.addView(text("Hey Owner!  मी तुमच्यासाठी तयार आहे.", 13, Color.rgb(79, 214, 255), false, Gravity.CENTER).apply { setPadding(0, dp(8), 0, dp(22)) })
+        val device = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(13, 27, 48), 18, Color.rgb(35, 68, 100))
+            setPadding(dp(8), dp(12), dp(8), dp(12))
         }
-
-        var startX = 0; var startY = 0; var touchX = 0f; var touchY = 0f; var moved = false
-        btn.setOnTouchListener { _, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = params.x; startY = params.y; touchX = e.rawX; touchY = e.rawY; moved = false; true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = (touchX - e.rawX).toInt()
-                    val dy = (e.rawY - touchY).toInt()
-                    if (abs(dx) > 10 || abs(dy) > 10) moved = true
-                    params.x = startX + dx; params.y = startY + dy
-                    wm.updateViewLayout(btn, params); true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved) listenAndExecute()
-                    true
-                }
-                else -> false
-            }
+        battery = text("BATTERY --", 12, Color.WHITE, true, Gravity.CENTER)
+        network = text("NETWORK --", 12, Color.WHITE, true, Gravity.CENTER)
+        device.addView(battery, LinearLayout.LayoutParams(0, dp(36), 1f))
+        device.addView(network, LinearLayout.LayoutParams(0, dp(36), 1f))
+        page.addView(device)
+        page.addView(text("COMMAND INPUT", 11, Color.rgb(79, 214, 255), true, Gravity.START).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
+        command = EditText(this).apply {
+            hint = "इथे कमांड टाइप करा..."
+            setHintTextColor(Color.rgb(116, 139, 166)); setTextColor(Color.WHITE); textSize = 16f
+            setPadding(dp(16), dp(14), dp(16), dp(14)); minLines = 2; gravity = Gravity.TOP
+            background = rounded(Color.rgb(16, 29, 51), 16, Color.rgb(43, 75, 107))
         }
-        wm.addView(btn, params)
-        floatBtn = btn
+        page.addView(command, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        page.addView(button("RUN COMMAND", true) { runCommand(command.text.toString()) })
+        page.addView(button("🎙  बोलून सांगा  /  VOICE INPUT", false) { listen() })
+        page.addView(button("भाषा बदला  •  मराठी / हिंदी / English", false) {
+            voiceLanguage = when (voiceLanguage) { "mr-IN" -> "hi-IN"; "hi-IN" -> "en-IN"; else -> "mr-IN" }
+            Toast.makeText(this, "Voice: " + voiceLanguage, Toast.LENGTH_SHORT).show()
+        })
+        page.addView(text("QUICK ACTIONS", 11, Color.rgb(79, 214, 255), true, Gravity.START).apply { setPadding(dp(4), dp(22), 0, dp(8)) })
+        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; background = rounded(Color.rgb(13, 27, 48), 16, Color.rgb(35, 68, 100)); setPadding(dp(6), dp(8), dp(6), dp(8)) }
+        quick.addView(small("WhatsApp") { openPackage("com.whatsapp") }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        quick.addView(small("YouTube") { openPackage("com.google.android.youtube") }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        quick.addView(small("Phone") { startActivity(Intent(Intent.ACTION_DIAL)) }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        page.addView(quick)
+        page.addView(text("JARVIS CORE  •  YOUR PERSONAL ASSISTANT", 9, Color.rgb(93, 119, 151), false, Gravity.CENTER).apply { setPadding(0, dp(24), 0, 0) })
+        setContentView(scroll)
+        updateDeviceStatus()
     }
 
-    fun speak(text: String, onDone: (() -> Unit)? = null) {
-        val isMr = getSharedPreferences("jarvis_prefs", MODE_PRIVATE).getBoolean("mr_voice", false)
-        tts?.language = if (isMr) Locale("mr", "IN") else Locale("en", "IN")
-        val id = System.currentTimeMillis().toString()
-        if (onDone != null) {
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) {
-                    if (utteranceId == id) mainHandler.post { onDone() }
-                }
-                @Deprecated("Deprecated")
-                override fun onError(utteranceId: String?) {
-                    mainHandler.post { onDone() }
-                }
-            })
-        }
-        val res = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) ?: TextToSpeech.ERROR
-        if (res != TextToSpeech.SUCCESS && onDone != null) {
-            mainHandler.postDelayed({ onDone() }, 500)
+    private fun updateDeviceStatus() {
+        val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
+        battery.text = "BATTERY  " + bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) + "%"
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        network.text = "NETWORK  " + when {
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile"
+            caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true -> "Online"
+            else -> "Offline"
         }
     }
 
-    @SuppressLint("MissingPermission")
-    @Suppress("DEPRECATION")
-    fun handleIncomingCall(caller: String) {
-        speak("Incoming call from $caller. Answer or cut?") {
-            startListening { heard ->
-                val cmd = heard.lowercase()
-                val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-                if (cmd.contains("answer") || cmd.contains("pick") || cmd.contains("uthao") || cmd.contains("uchal") || cmd.contains("yes") || cmd.contains("उचल")) {
-                    if (checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED) {
-                        tm.acceptRingingCall()
-                    }
-                } else if (cmd.contains("cut") || cmd.contains("reject") || cmd.contains("band") || cmd.contains("no") || cmd.contains("कट")) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-                        checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED) {
-                        tm.endCall()
-                    }
-                }
+    private fun runCommand(raw: String) {
+        val q = raw.trim()
+        if (q.isEmpty()) { Toast.makeText(this, "कमांड टाइप करा.", Toast.LENGTH_SHORT).show(); return }
+        val s = q.lowercase(Locale.ROOT)
+        status.text = "COMMAND RECEIVED  •  WORKING"
+        when {
+            s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openPackage("com.whatsapp")
+            s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
+            s == "home" || s.contains("go home") -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+            s.contains("call") || s.contains("कॉल") || s.contains("फोन लाव") -> {
+                val number = q.filter { it.isDigit() || it == '+' }
+                startActivity(if (number.length >= 7) Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + number)) else Intent(Intent.ACTION_DIAL))
+            }
+            else -> {
+                status.text = "COMMAND RECEIVED  •  AI ENGINE NEXT STAGE"
+                speak("तुमची कमांड मिळाली. पूर्ण AI इंजिन पुढील टप्प्यात जोडत आहे.")
             }
         }
     }
 
-    fun listenAndExecute() {
-        speak("Yes sir") {
-            startListening { heard -> executeGoal(heard) }
+    private fun listen() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 44); return
         }
-    }
-
-    private fun startListening(onResult: (String) -> Unit) {
-        mainHandler.post {
-            try {
-                speechRecognizer?.destroy()
-                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-                val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
-                val lang = if (prefs.getBoolean("mr_voice", false)) "mr-IN" else "en-IN"
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-                }
-                speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(p0: Bundle?) {}
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(p0: Float) {}
-                    override fun onBufferReceived(p0: ByteArray?) {}
-                    override fun onEndOfSpeech() {}
-                    override fun onError(err: Int) {}
-                    override fun onPartialResults(p0: Bundle?) {}
-                    override fun onEvent(p0: Int, p1: Bundle?) {}
-                    override fun onResults(res: Bundle?) {
-                        val list = res?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        val text = list?.firstOrNull() ?: return
-                        onResult(text)
-                    }
-                })
-                speechRecognizer?.startListening(intent)
-            } catch (_: Exception) {}
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { speak("Voice recognition उपलब्ध नाही."); return }
+        recognizer?.destroy()
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
         }
-    }
-
-    fun executeGoal(goal: String) {
-        val low = goal.lowercase().trim()
-        if (low.startsWith("type ") || low.startsWith("लिही ")) {
-            val toType = goal.substringAfter(" ")
-            if (typeIntoFocusedOrEditable(toType)) speak("Typed") else speak("No text box found")
-            return
-        }
-        if (low == "go home" || low == "home") {
-            performGlobalAction(GLOBAL_ACTION_HOME); return
-        }
-        if (low == "go back" || low == "back") {
-            performGlobalAction(GLOBAL_ACTION_BACK); return
-        }
-        Thread { runAgentLoop(goal, 0, mutableListOf()) }.start()
-    }
-
-    private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
-        if (step >= 10) { speak("Task stopped"); return }
-        val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
-        val apiKey = prefs.getString("api_key", "") ?: ""
-        val modelId = prefs.getString("model_id", "gemini-3.8-flash")?.trim()?.ifEmpty { "gemini-3.8-flash" } ?: "gemini-3.8-flash"
-        if (apiKey.isEmpty()) { speak("Please save Gemini API key first"); return }
-
-        val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
-        val screenDesc = dumpScreenNodes(capturedNodes)
-        val appsList = if (step == 0) getInstalledAppNames() else ""
-
-        val prompt = """
-            You are JARVIS, an Android phone automation agent.
-            User Goal (may be in Marathi/Hindi/English): "$goal"
-            Step: $step
-            Previous Actions: $history
-            ${if (appsList.isNotEmpty()) "Installed Apps: $appsList" else ""}
-            Current Screen UI Elements:
-            $screenDesc
-
-            Return ONLY valid JSON with one action:
-            {"action": "open_app"|"click"|"type"|"scroll"|"back"|"home"|"call"|"uninstall"|"done", "target": "app name or contact", "nodeIndex": -1, "text": "text to type", "reply": "short spoken feedback"}
-            Rules:
-            - To open ChatGPT/WhatsApp/any app, use "open_app" with target app name.
-            - To tap a button/tab/status/project on screen, use "click" with exact "nodeIndex" from UI Elements.
-            - To type in a chat/search box, use "type" with "nodeIndex" of editable node and "text". (After typing, next step click Send button).
-            - To uninstall an app, use "uninstall" with app name, then click OK/Uninstall in next step.
-            - Once goal is finished, return "done".
-        """.trimIndent()
-
-        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run { speak("Gemini API error. $lastApiError"); return }
-        try {
-            val clean = "{" + jsonReply.substringAfter("{").substringBeforeLast("}") + "}"
-            val obj = JSONObject(clean)
-            val action = obj.optString("action", "done")
-            val target = obj.optString("target", "")
-            val idx = obj.optInt("nodeIndex", -1)
-            val text = obj.optString("text", "")
-            val reply = obj.optString("reply", "")
-
-            history.add("$action($target,$idx)")
-
-            when (action) {
-                "open_app" -> {
-                    if (launchAppByName(target)) {
-                        Thread.sleep(2200)
-                        runAgentLoop(goal, step + 1, history)
-                    } else speak("App $target not found")
-                }
-                "click" -> {
-                    if (idx in capturedNodes.indices && clickNodeOrParent(capturedNodes[idx])) {
-                        Thread.sleep(1600)
-                        runAgentLoop(goal, step + 1, history)
-                    } else speak("Button not found")
-                }
-                "type" -> {
-                    val typed = if (idx in capturedNodes.indices) setNodeText(capturedNodes[idx], text)
-                    else typeIntoFocusedOrEditable(text)
-                    if (typed) {
-                        Thread.sleep(1000)
-                        runAgentLoop(goal, step + 1, history)
-                    } else speak("Could not type")
-                }
-                "scroll" -> {
-                    rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                    Thread.sleep(1000)
-                    runAgentLoop(goal, step + 1, history)
-                }
-                "back" -> {
-                    performGlobalAction(GLOBAL_ACTION_BACK)
-                    Thread.sleep(1000)
-                    runAgentLoop(goal, step + 1, history)
-                }
-                "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
-                "call" -> callContactByName(target)
-                "uninstall" -> {
-                    uninstallAppByName(target)
-                    Thread.sleep(1500)
-                    runAgentLoop(goal, step + 1, history)
-                }
-                "done" -> if (reply.isNotEmpty()) speak(reply) else speak("Done sir")
+        recognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { status.text = "LISTENING  •  बोलत रहा..." }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { status.text = "PROCESSING VOICE..." }
+            override fun onError(error: Int) { status.text = "SYSTEM ONLINE  •  READY" }
+            override fun onResults(results: Bundle?) {
+                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                command.setText(spoken); runCommand(spoken)
             }
-        } catch (_: Exception) {
-            speak("Could not understand step")
-        }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        recognizer?.startListening(intent)
     }
 
-    private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
-        lastApiError = "No response from Gemini."
-        // Try the selected model first, then the supported low-latency Flash-Lite fallback.
-        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
-        for (m in models) {
-            for (attempt in 0..2) {
-                val res = callGemini(apiKey, m, prompt)
-                if (res != null) return res
-
-                val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
-                val retryable = lastApiError.startsWith("HTTP 503") ||
-                    lastApiError.startsWith("HTTP 502") ||
-                    lastApiError.startsWith("HTTP 504") ||
-                    lastApiError.startsWith("HTTP 500") ||
-                    lastApiError.startsWith("Connection timed out.")
-                if (modelMissing) break
-                if (!retryable) return null
-
-                if (attempt < 2) {
-                    try { Thread.sleep(2000L * (1 shl attempt)) } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        lastApiError = "Request cancelled."
-                        return null
-                    }
-                }
-            }
-            // If this model stayed overloaded or was not found, move to the fallback model.
-        }
-        if (lastApiError.startsWith("MODEL_NOT_FOUND:")) {
-            lastApiError = "No supported Gemini model responded. Check model availability in Google AI Studio."
-        } else {
-            lastApiError = "Gemini models are temporarily unavailable. Please try again later. Last error: $lastApiError"
-        }
-        return null
+    private fun openPackage(pkg: String) {
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        if (launch != null) startActivity(launch) else speak("हे अॅप फोनमध्ये सापडले नाही.")
     }
 
-    private fun callGemini(apiKey: String, model: String, prompt: String): String? {
-        var conn: HttpURLConnection? = null
-        return try {
-            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("x-goog-api-key", apiKey)
-                doOutput = true
-                // Allow slower mobile networks and Gemini response generation.
-                connectTimeout = 30000
-                readTimeout = 90000
-            }
-            val body = JSONObject().apply {
-                put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            }
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
-
-            if (code !in 200..299) {
-                val error = json.optJSONObject("error")
-                val status = error?.optString("status", "") ?: ""
-                val message = error?.optString("message", "") ?: ""
-                lastApiError = when {
-                    code == 401 || message.contains("API key", true) -> "Invalid API key. Check it in Google AI Studio and save it again."
-                    code == 403 -> "Access denied. Check API enablement and API-key restrictions."
-                    code == 429 -> {
-                        val detail = when {
-                            status.equals("RESOURCE_EXHAUSTED", true) -> "Google Gemini quota संपली आहे किंवा request limit पूर्ण झाली आहे."
-                            message.contains("per minute", true) -> "Gemini प्रति-मिनिट request limit पूर्ण झाली आहे."
-                            message.contains("per day", true) -> "Gemini आजची quota limit पूर्ण झाली आहे."
-                            else -> "Gemini quota किंवा rate limit पूर्ण झाली आहे."
-                        }
-                        "$detail Google AI Studio मधील Usage / Rate limits तपासा. $message".take(450)
-                    }
-                    code == 404 -> "MODEL_NOT_FOUND: $model"
-                    else -> "HTTP $code " + (if (status.isNotBlank()) status else message).take(180)
-                }
-                return null
-            }
-
-            val candidates = json.optJSONArray("candidates")
-            val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
-            val resultText = parts?.optJSONObject(0)?.optString("text")
-            if (resultText.isNullOrBlank()) {
-                lastApiError = "Gemini returned no text. Check response or safety settings."
-                null
-            } else {
-                lastApiError = ""
-                resultText
-            }
-        } catch (e: java.net.UnknownHostException) {
-            lastApiError = "No internet connection. Connect to Wi-Fi or mobile data."
-            null
-        } catch (e: java.net.SocketTimeoutException) {
-            lastApiError = "Connection timed out. Try again."
-            null
-        } catch (e: Exception) {
-            lastApiError = "Connection failed: " + e.javaClass.simpleName
-            null
-        } finally {
-            conn?.disconnect()
-        }
+    private fun speak(value: String) {
+        val locale = when (voiceLanguage) { "hi-IN" -> Locale("hi", "IN"); "en-IN" -> Locale("en", "IN"); else -> Locale("mr", "IN") }
+        tts?.language = locale
+        tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
 
-    private fun dumpScreenNodes(outNodes: MutableList<AccessibilityNodeInfo>): String {
-        val root = rootInActiveWindow ?: return "Empty screen"
-        val sb = StringBuilder()
-        fun walk(n: AccessibilityNodeInfo?) {
-            if (n == null || outNodes.size >= 60) return
-            val txt = n.text?.toString()?.trim() ?: ""
-            val desc = n.contentDescription?.toString()?.trim() ?: ""
-            if (txt.isNotEmpty() || desc.isNotEmpty() || n.isEditable || n.isClickable) {
-                val i = outNodes.size
-                outNodes.add(n)
-                sb.append("[$i] text=\"$txt\" desc=\"$desc\" click=${n.isClickable} edit=${n.isEditable}\n")
-            }
-            for (c in 0 until n.childCount) walk(n.getChild(c))
-        }
-        walk(root)
-        return sb.toString()
+    override fun onInit(result: Int) { if (result == TextToSpeech.SUCCESS) tts?.language = Locale("mr", "IN") }
+    private fun text(value: String, size: Int, color: Int, bold: Boolean, gravityValue: Int) = TextView(this).apply {
+        text = value; textSize = size.toFloat(); setTextColor(color); gravity = gravityValue
+        if (bold) typeface = Typeface.DEFAULT_BOLD
     }
-
-    private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {
-        var cur: AccessibilityNodeInfo? = node
-        while (cur != null) {
-            if (cur.isClickable) return cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            cur = cur.parent
-        }
-        return false
+    private fun button(value: String, primary: Boolean, click: () -> Unit) = Button(this).apply {
+        text = value; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+        background = rounded(if (primary) Color.rgb(0, 133, 184) else Color.rgb(20, 42, 68), 15,
+            if (primary) Color.rgb(68, 214, 255) else Color.rgb(43, 81, 115))
+        setOnClickListener { click() }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
     }
-
-    private fun setNodeText(node: AccessibilityNodeInfo, text: String): Boolean {
-        node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    private fun small(value: String, click: () -> Unit) = Button(this).apply {
+        text = value; textSize = 11f; setTextColor(Color.WHITE)
+        background = rounded(Color.rgb(19, 48, 75), 12, Color.rgb(43, 91, 126))
+        setOnClickListener { click() }
     }
-
-    private fun typeIntoFocusedOrEditable(text: String): Boolean {
-        val nodes = mutableListOf<AccessibilityNodeInfo>()
-        dumpScreenNodes(nodes)
-        val edit = nodes.firstOrNull { it.isFocused && it.isEditable } ?: nodes.firstOrNull { it.isEditable } ?: return false
-        return setNodeText(edit, text)
+    private fun rounded(color: Int, radius: Int, stroke: Int) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), stroke)
     }
-
-    private fun getInstalledAppNames(): String {
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return packageManager.queryIntentActivities(i, 0).take(50)
-            .joinToString(", ") { it.loadLabel(packageManager).toString() }
-    }
-
-    private fun launchAppByName(name: String): Boolean {
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val match = packageManager.queryIntentActivities(i, 0).firstOrNull {
-            it.loadLabel(packageManager).toString().contains(name, ignoreCase = true)
-        } ?: return false
-        val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(launch)
-        return true
-    }
-
-    private fun uninstallAppByName(name: String) {
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val match = packageManager.queryIntentActivities(i, 0).firstOrNull {
-            it.loadLabel(packageManager).toString().contains(name, ignoreCase = true)
-        } ?: return
-        val del = Intent(Intent.ACTION_DELETE, Uri.parse("package:${match.activityInfo.packageName}")).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        startActivity(del)
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun callContactByName(name: String) {
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
-        contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
-            arrayOf("%$name%"), null
-        )?.use { c ->
-            if (c.moveToFirst()) {
-                val num = c.getString(1)
-                val callIntent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$num")).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                startActivity(callIntent)
-                speak("Calling ${c.getString(0)}")
-            } else speak("Contact $name not found")
-        }
-    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    override fun onDestroy() { recognizer?.destroy(); tts?.shutdown(); super.onDestroy() }
 }
