@@ -2,6 +2,7 @@ package com.jarvis.ai
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -45,6 +46,44 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         buildDashboard()
         updateDeviceStatus()
+        if (ApiKeyVault.read(this).isNullOrBlank()) showApiKeySetup()
+    }
+
+
+    private fun showApiKeySetup() {
+        val input = EditText(this).apply {
+            hint = "Gemini API Key"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • First-time setup")
+            .setMessage("पहिल्यांदा Gemini API Key टाका. ती या फोनमध्ये encrypted स्वरूपात सेव्ह होईल. App uninstall केल्यावर ती पुन्हा टाकावी लागेल.")
+            .setView(input)
+            .setCancelable(false)
+            .setPositiveButton("SAVE KEY", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().trim()
+                if (value.isBlank()) {
+                    input.error = "API Key आवश्यक आहे"
+                } else {
+                    try {
+                        ApiKeyVault.save(this, value)
+                        dialog.dismiss()
+                        status.text = "API KEY SAVED SECURELY"
+                        log("API key saved in encrypted local storage")
+                        Toast.makeText(this, "API Key सुरक्षितपणे सेव्ह झाली.", Toast.LENGTH_SHORT).show()
+                    } catch (_: Exception) {
+                        input.error = "Key सुरक्षितपणे सेव्ह झाली नाही. पुन्हा प्रयत्न करा."
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun buildDashboard() {
