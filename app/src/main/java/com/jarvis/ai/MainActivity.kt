@@ -304,6 +304,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openWhatsAppDraft(q)
             s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
+            s.contains("camera") || s.contains("कॅमेरा") || s.contains("फोटो काढ") || s.contains("फोटो काढ") -> {
+                try {
+                    startActivity(Intent("android.media.action.IMAGE_CAPTURE"))
+                    status.text = "CAMERA OPENED"
+                    speak("कॅमेरा उघडला आहे. फोटो काढण्यासाठी कृपया बटण दाबा.")
+                    log("Opened the phone camera")
+                } catch (_: Exception) {
+                    speak("या फोनवर कॅमेरा उघडता आला नाही.")
+                }
+            }
+            s.contains("settings") || s.contains("सेटिंग") -> {
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                status.text = "PHONE SETTINGS OPENED"
+                log("Opened Android Settings")
+            }
+            s.contains("maps") || s.contains("नकाशा") || s.contains("google map") -> openPackage("com.google.android.apps.maps")
+            s.contains("chrome") || s.contains("browser") || s.contains("ब्राउझर") -> openPackage("com.android.chrome")
+            s.contains("calculator") || s.contains("कॅल्क्युलेटर") -> openPackage("com.google.android.calculator")
+            s.contains("messages") || s.contains("sms") || s.contains("मेसेज") -> openPackage("com.google.android.apps.messaging")
             s == "home" || s.contains("go home") -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
             s.contains("call") || s.contains("कॉल") || s.contains("फोन लाव") ||
                 s.contains("dial") || s.contains("डायल") || s.contains("नंबर टाक") -> {
