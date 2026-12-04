@@ -115,7 +115,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun requestWakeWordPermissionIfNeeded() {
         val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val phoneGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-        if (audioGranted && phoneGranted) {
+        val answerGranted = checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
+        if (audioGranted && phoneGranted && answerGranted) {
             getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                 .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", true).apply()
             startWakeWordService()
@@ -123,6 +124,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val missing = mutableListOf<String>()
             if (!audioGranted) missing.add(Manifest.permission.RECORD_AUDIO)
             if (!phoneGranted) missing.add(Manifest.permission.READ_PHONE_STATE)
+            if (!answerGranted) missing.add(Manifest.permission.ANSWER_PHONE_CALLS)
             requestPermissions(missing.toTypedArray(), 7103)
         }
     }
@@ -478,14 +480,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 7103) {
             val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val phoneGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+            val answerGranted = checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
             getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                 .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", audioGranted).apply()
             if (audioGranted) {
                 startWakeWordService()
-                val message = if (phoneGranted) {
-                    "Hey JARVIS सुरू केले. Incoming call announcement आणि call-time pause तयार आहे."
-                } else {
-                    "Hey JARVIS सुरू केले; फोन कॉल ओळखण्यासाठी Phone permission द्या."
+                val message = when {
+                    phoneGranted && answerGranted -> "Hey JARVIS सुरू केले. Incoming call announcement आणि voice answer/end permission मिळाली."
+                    !phoneGranted -> "Hey JARVIS सुरू केले; incoming call ओळखण्यासाठी Phone permission द्या."
+                    else -> "Hey JARVIS सुरू झाले; voice ने call उचलण्यासाठी Answer calls permission द्या."
                 }
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             } else {
