@@ -459,6 +459,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     log("Could not open calendar event editor")
                 }
             }
+            s.contains("volume up") || s.contains("आवाज वाढव") || s.contains("आवाज वाढवा") || s.contains("व्हॉल्यूम वाढव") || s.contains("आवाज तेज") -> {
+                val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI)
+                status.text = "VOLUME INCREASED"
+                aiResponse.text = "J.A.R.V.I.S • VOLUME\\n\\nमीडिया आवाज वाढवला."
+                speak("आवाज वाढवला.")
+                log("Raised media volume")
+            }
+            s.contains("volume down") || s.contains("आवाज कमी") || s.contains("व्हॉल्यूम कमी") || s.contains("आवाज घटव") -> {
+                val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
+                status.text = "VOLUME DECREASED"
+                aiResponse.text = "J.A.R.V.I.S • VOLUME\\n\\nमीडिया आवाज कमी केला."
+                speak("आवाज कमी केला.")
+                log("Lowered media volume")
+            }
+            s.contains("mute") || s.contains("आवाज म्यूट") || s.contains("मूक करा") -> {
+                val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, android.media.AudioManager.FLAG_SHOW_UI)
+                status.text = "MEDIA MUTED"
+                aiResponse.text = "J.A.R.V.I.S • VOLUME\\n\\nमीडिया आवाज Mute केला."
+                speak("मीडिया आवाज म्यूट केला.")
+                log("Muted media stream")
+            }
+            s.contains("unmute") || s.contains("आवाज सुरू") || s.contains("म्यूट बंद") -> {
+                val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, android.media.AudioManager.FLAG_SHOW_UI)
+                status.text = "MEDIA UNMUTED"
+                aiResponse.text = "J.A.R.V.I.S • VOLUME\\n\\nमीडिया आवाज सुरू केला."
+                speak("मीडिया आवाज सुरू केला.")
+                log("Unmuted media stream")
+            }
             s.contains("volume panel") || s.contains("आवाज नियंत्रण") || s.contains("व्हॉल्यूम") || s.contains("volume") -> {
                 try {
                     if (android.os.Build.VERSION.SDK_INT >= 29) {
