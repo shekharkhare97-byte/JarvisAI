@@ -83,6 +83,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             startWakeWordService()
             log("Hey JARVIS microphone resumed after leaving banking app")
         }
+        if (::battery.isInitialized && ::network.isInitialized && ::accessibilityStatus.isInitialized) {
+            updateDeviceStatus()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -433,13 +436,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val enabled = enabledServices.split(':').any { it.equals(serviceName, ignoreCase = true) }
         accessibilityStatus.text = if (enabled) "●  Phone Control: ENABLED" else "●  Phone Control: Setup pending"
         accessibilityStatus.setTextColor(if (enabled) green else muted)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (::battery.isInitialized && ::network.isInitialized && ::accessibilityStatus.isInitialized) {
-            updateDeviceStatus()
-        }
     }
 
     private fun setFlashlight(turnOn: Boolean) {
