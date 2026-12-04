@@ -425,6 +425,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speak("संपर्काचे नाव सांगा. उदाहरण: हा नंबर राहुल नावाने सेव्ह कर.")
                 log("Contact save needs a name")
             }
+            s.contains("sms") || s.contains("एसएमएस") || s.contains("text message") -> {
+                val smsNumber = Regex("\\+?\\d[\\d -]{6,14}").find(q)?.value?.filter { it.isDigit() }.orEmpty()
+                val smsBody = q
+                    .replace(Regex("(?i)sms|text message|एसएमएस|मेसेज|संदेश|पाठव|लिही"), " ")
+                    .replace(Regex("\\+?\\d[\\d -]{6,14}"), " ")
+                    .trim()
+                try {
+                    val uri = android.net.Uri.parse(if (smsNumber.isNotBlank()) "smsto:$smsNumber" else "smsto:")
+                    val intent = Intent(Intent.ACTION_SENDTO, uri)
+                    if (smsBody.isNotBlank()) intent.putExtra("sms_body", smsBody)
+                    startActivity(intent)
+                    status.text = "SMS DRAFT READY"
+                    aiResponse.text = "J.A.R.V.I.S • SMS\\n\\nनंबर: ${smsNumber.ifBlank { "निवडायचा आहे" }}\\nसंदेश: ${smsBody.ifBlank { "संदेश लिहा" }}\\n\\nपाठवण्यापूर्वी तपासून Send तुम्हीच दाबा."
+                    speak("SMS तयार केला आहे. कृपया तपासून स्वतः Send दाबा.")
+                    log("Opened native SMS draft; user must review and send")
+                } catch (_: Exception) {
+                    speak("SMS अॅप उघडता आले नाही.")
+                    log("Could not open native SMS composer")
+                }
+            }
             s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openWhatsAppDraft(q)
             s.contains("search") || s.contains("शोध") || s.contains("गुगल वर") -> {
                 val query = q.replace(Regex("(?i)google|search|शोधा?|गुगल वर"), " ").trim()
