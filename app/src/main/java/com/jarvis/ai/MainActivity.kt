@@ -139,7 +139,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val grid1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         grid1.addView(infoCard("🌐", "AI CONNECTION", "Gemini / AI engine", "Connection pending", cyan), LinearLayout.LayoutParams(0, dp(126), 1f).apply { rightMargin = dp(6) })
-        grid1.addView(infoCard("♙", "SECURE API", "Server-side key storage", "Key protection setup", cyan), LinearLayout.LayoutParams(0, dp(126), 1f).apply { leftMargin = dp(6) })
+        grid1.addView(infoCard("♙", "SECURE API", "Encrypted on this phone", "Key protected locally", cyan), LinearLayout.LayoutParams(0, dp(126), 1f).apply { leftMargin = dp(6) })
         page.addView(grid1)
         val grid2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         grid2.addView(infoCard("🎙", "VOICE ASSISTANT", "Marathi • Hindi • English", "Voice input available", Color.rgb(174, 83, 255)), LinearLayout.LayoutParams(0, dp(126), 1f).apply { rightMargin = dp(6); topMargin = dp(12) })
