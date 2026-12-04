@@ -74,6 +74,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        if (prefs.getBoolean("wake_word_paused_for_finance", false) &&
+            prefs.getBoolean("wake_word_enabled", false)) {
+            prefs.edit().putBoolean("wake_word_paused_for_finance", false).apply()
+            startWakeWordService()
+            log("Hey JARVIS microphone resumed after leaving banking app")
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
