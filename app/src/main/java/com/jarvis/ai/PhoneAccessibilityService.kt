@@ -10,7 +10,19 @@ class PhoneAccessibilityService : AccessibilityService() {
         active = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val packageName = event?.packageName?.toString()?.lowercase() ?: return
+        val financialApp = isFinancialApp(packageName)
+        if (financialApp && !financialAppActive) {
+            financialAppActive = true
+            getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                .putBoolean("wake_word_paused_for_finance", true).apply()
+            // Pause microphone listening while a payment or banking app is in use.
+            stopService(android.content.Intent(this, JarvisWakeWordService::class.java))
+        } else if (!financialApp) {
+            financialAppActive = false
+        }
+    }
     override fun onInterrupt() { if (active === this) active = null }
     override fun onDestroy() {
         if (active === this) active = null
@@ -19,8 +31,23 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var active: PhoneAccessibilityService? = null
+        @Volatile private var financialAppActive: Boolean = false
+
+        private fun isFinancialApp(pkg: String): Boolean {
+            val known = setOf(
+                "com.phonepe.app", "net.one97.paytm", "com.google.android.apps.nbu.paisa.user",
+                "com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus", "com.axis.mobile",
+                "com.csam.icici.bank.imobile", "com.bankofbaroda.mpassbook", "com.msf.kotak",
+                "com.hdfc.mobilebanking", "com.fss.pnbpsp", "com.unionbank.ecommerce.mobile.android",
+                "com.idbi.mpassbook", "com.indusind.mobilebanking", "com.rblbank.mobank",
+                "com.yesbank.mobile", "com.dbs.in.digitalbank", "com.federalbank.mFedMobile",
+                "com.canarabank.mobility", "com.bob.bobworld"
+            )
+            return pkg in known || listOf("bank", "upi", "wallet", "phonepe", "paytm").any { pkg.contains(it) }
+        }
 
         fun execute(command: String): String? {
+            if (financialAppActive) return "Banking / payment app सुरक्षिततेसाठी उघडे आहे. J.A.R.V.I.S ने येथे क्लिक किंवा टायपिंग करणार नाही."
             val service = active ?: return null
             val q = command.trim()
             val s = q.lowercase()
