@@ -126,7 +126,7 @@ class JarvisWakeWordService : Service() {
                         normalized.contains("हे जार्विस")
                     if (wake) {
                         updateNotification("Hey JARVIS ऐकले • App उघडण्यासाठी tap करा")
-                        handler.postDelayed({ updateNotification(); scheduleRestart(700L) }, 5000L)
+                        handler.postDelayed({ updateNotification("ऐकत आहे • Hey JARVIS"); scheduleRestart(700L) }, 5000L)
                     } else {
                         scheduleRestart(500L)
                     }
