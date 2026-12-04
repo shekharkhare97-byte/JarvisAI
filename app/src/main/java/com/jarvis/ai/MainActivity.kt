@@ -652,14 +652,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val launch = packageManager.getLaunchIntentForPackage(app.packageName)
                 if (launch != null) Triple(label, app.packageName, launch) else null
             }
-        val match = matches.firstOrNull { it.first.equals(query, true) }
-            ?: matches.firstOrNull { it.first.contains(query, true) }
-        if (match == null) return false
-        startActivity(match.third)
-        status.text = "APP OPENED • ${match.first.uppercase(Locale.ROOT)}"
-        log("Opened app: ${match.first}")
-        speak("${match.first} उघडले.")
+        val exact = matches.firstOrNull { it.first.equals(query, true) }
+        if (exact != null) {
+            openInstalledApp(exact)
+            return true
+        }
+        val partial = matches.filter { it.first.contains(query, true) }
+            .distinctBy { it.second }
+            .sortedBy { it.first.lowercase(Locale.ROOT) }
+        when (partial.size) {
+            0 -> return false
+            1 -> openInstalledApp(partial.first())
+            else -> {
+                val labels = partial.map { it.first }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle("कोणते अॅप उघडायचे?")
+                    .setItems(labels) { dialog, which ->
+                        openInstalledApp(partial[which])
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton("CANCEL", null)
+                    .show()
+                status.text = "SELECT APP"
+                aiResponse.text = "J.A.R.V.I.S • APP SELECT\n\nएकापेक्षा जास्त अॅप सापडले. योग्य अॅप निवडा."
+                log("Multiple apps matched '$requestedName'; waiting for user selection")
+            }
+        }
         return true
+    }
+
+    private fun openInstalledApp(app: Triple<String, String, Intent>) {
+        startActivity(app.third)
+        status.text = "APP OPENED • ${app.first.uppercase(Locale.ROOT)}"
+        aiResponse.text = "J.A.R.V.I.S • APP CONTROL\n\n${app.first} उघडले."
+        log("Opened app: ${app.first}")
+        speak("${app.first} उघडले.")
     }
 
     private fun openPackage(pkg: String) {
