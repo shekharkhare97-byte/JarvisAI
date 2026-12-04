@@ -395,8 +395,8 @@ class JarvisAccessibilityService : AccessibilityService() {
             "is number par call", "is number ko call", "number par phone"
         ).any { low.contains(it) }
         if (asksToCallNumber) {
-            val numberMatch = Regex("""(?<!\\d)\\+?\\d[\\d\\s().-]{7,}\\d(?!\\d)""").find(goal)
-            val number = numberMatch?.value?.replace(Regex("""[\\s().-]"""), "")
+            val numberMatch = Regex("""(?<!\d)\+?\d[\d\s().-]{7,}\d(?!\d)""").find(goal)
+            val number = numberMatch?.value?.replace(Regex("""[\s().-]"""), "")
             if (!number.isNullOrBlank() && number.removePrefix("+").length in 10..13) {
                 callPhoneNumber(number)
             } else {
