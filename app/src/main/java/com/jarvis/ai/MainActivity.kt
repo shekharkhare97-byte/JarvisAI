@@ -583,6 +583,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     openSystemSettings(android.provider.Settings.ACTION_SETTINGS, "Phone Settings")
                 }
             }
+            s.contains("battery saver settings") || s.contains("power saving settings") || s.contains("बॅटरी सेव्हर सेटिंग") || s.contains("पॉवर सेव्हिंग सेटिंग") -> {
+                openSystemSettings(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS, "Battery Saver Settings")
+            }
+            s.contains("do not disturb settings") || s.contains("dnd settings") || s.contains("डू नॉट डिस्टर्ब") || s.contains("व्यत्यय नको सेटिंग") -> {
+                openSystemSettings(android.provider.Settings.ACTION_ZEN_MODE_SETTINGS, "Do Not Disturb Settings")
+            }
+            s.contains("app permissions") || s.contains("application settings") || s.contains("अॅप परवानगी") || s.contains("ॲप परवानगी") || s.contains("अॅप सेटिंग") -> {
+                openSystemSettings(android.provider.Settings.ACTION_APPLICATION_SETTINGS, "App Settings")
+            }
+            s.contains("security settings") || s.contains("screen lock settings") || s.contains("सिक्युरिटी सेटिंग") || s.contains("स्क्रीन लॉक सेटिंग") -> {
+                openSystemSettings(android.provider.Settings.ACTION_SECURITY_SETTINGS, "Security Settings")
+            }
             s.contains("battery") || s.contains("बॅटरी") || s.contains("बैटरी") || s.contains("चार्ज किती") || s.contains("कितना चार्ज") -> {
                 val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
                 val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
