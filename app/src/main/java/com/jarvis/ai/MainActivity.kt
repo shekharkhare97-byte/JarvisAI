@@ -110,7 +110,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             letterSpacing = 0.16f
             setShadowLayer(dp(12).toFloat(), 0f, 0f, cyan)
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        top.addView(text("⚙", 29, Color.WHITE, false, Gravity.CENTER), LinearLayout.LayoutParams(dp(42), dp(52)))
+        top.addView(text("⚙", 29, Color.WHITE, false, Gravity.CENTER).apply { setOnClickListener { openSettingsDialog() } }, LinearLayout.LayoutParams(dp(42), dp(52)))
         page.addView(top)
 
         val online = text("●  SYSTEM ONLINE", 17, green, true, Gravity.CENTER)
@@ -226,7 +226,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     1 -> listen()
                     2 -> { status.text = "DEVICE CENTER"; scroll.smoothScrollTo(0, dp(520)) }
                     3 -> { status.text = "SECURITY CENTER"; scroll.smoothScrollTo(0, dp(650)) }
-                    4 -> Toast.makeText(this, "Settings पुढील टप्प्यात जोडत आहे.", Toast.LENGTH_SHORT).show()
+                    4 -> openSettingsDialog()
                 }
             }
             nav.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f))
@@ -493,6 +493,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 askGemini("या फोटोचे निरीक्षण करून मराठीत समजावून सांगा. दिसणाऱ्या वस्तू, भाज्या/फळे असल्यास त्यांची नावे आणि स्थिती सांगा. जे स्पष्ट दिसत नाही त्याबद्दल अंदाज बांधू नका.", uri)
             }
         }
+    }
+
+    private fun openSettingsDialog() {
+        val options = arrayOf(
+            "Voice language / भाषा",
+            "Change Gemini API Key",
+            "Phone Control / Accessibility",
+            "Test Gemini connection",
+            "Stop speaking"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Settings")
+            .setItems(options) { dialog, which ->
+                when (which) {
+                    0 -> chooseVoiceLanguage()
+                    1 -> showApiKeySetup()
+                    2 -> {
+                        try {
+                            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            speak("Accessibility Settings उघडले. J.A.R.V.I.S सेवा सुरू किंवा बंद करण्यासाठी निवडा.")
+                        } catch (_: Exception) {
+                            speak("Accessibility Settings उघडता आले नाही.")
+                        }
+                    }
+                    3 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
+                    4 -> {
+                        tts?.stop()
+                        status.text = "VOICE OUTPUT STOPPED"
+                        log("Voice output stopped from Settings")
+                    }
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
     }
 
     private fun chooseVoiceLanguage() {
