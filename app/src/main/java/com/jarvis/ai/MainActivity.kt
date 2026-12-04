@@ -16,7 +16,10 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.View
 import android.widget.*
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -24,79 +27,189 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var command: EditText
     private lateinit var battery: TextView
     private lateinit var network: TextView
+    private lateinit var activityLog: TextView
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
     private var voiceLanguage = "mr-IN"
 
+    private val bg = Color.rgb(2, 10, 23)
+    private val panel = Color.rgb(5, 22, 42)
+    private val cyan = Color.rgb(0, 213, 255)
+    private val green = Color.rgb(49, 244, 94)
+    private val muted = Color.rgb(173, 202, 228)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(5, 12, 28)
-        window.navigationBarColor = Color.rgb(5, 12, 28)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
         tts = TextToSpeech(this, this)
-        val scroll = ScrollView(this).apply { setBackgroundColor(Color.rgb(5, 12, 28)) }
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(26), dp(22), dp(28))
-        }
+        buildDashboard()
+        updateDeviceStatus()
+    }
+
+    private fun buildDashboard() {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+        val scroll = ScrollView(this).apply { fillViewport = true; clipToPadding = false }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), dp(16)) }
         scroll.addView(page)
-        page.addView(text("J.A.R.V.I.S", 30, Color.WHITE, true, Gravity.CENTER))
-        page.addView(text("PERSONAL AI COMMAND CENTER", 10, Color.rgb(79, 214, 255), true, Gravity.CENTER))
-        val orb = TextView(this).apply {
-            text = "J"; textSize = 52f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(20, 190, 230), Color.rgb(20, 70, 150), Color.rgb(12, 24, 58))).apply {
-                shape = GradientDrawable.OVAL
-                setStroke(dp(2), Color.rgb(91, 226, 255))
-            }
-            elevation = dp(16).toFloat()
-        }
-        page.addView(LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(22), 0, dp(18)); addView(orb, LinearLayout.LayoutParams(dp(142), dp(142))) })
-        status = text("SYSTEM ONLINE  •  READY", 12, Color.rgb(93, 235, 190), true, Gravity.CENTER)
-        page.addView(status)
-        page.addView(text("काय करूया आज?", 24, Color.WHITE, true, Gravity.CENTER).apply { setPadding(0, dp(18), 0, dp(4)) })
-        page.addView(text("बोला... मी ऐकतोय !", 15, Color.rgb(177, 199, 222), false, Gravity.CENTER))
-        page.addView(text("Hey Owner!  मी तुमच्यासाठी तयार आहे.", 13, Color.rgb(79, 214, 255), false, Gravity.CENTER).apply { setPadding(0, dp(8), 0, dp(22)) })
-        val device = LinearLayout(this).apply {
+
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(text("☰", 29, cyan, false, Gravity.CENTER), LinearLayout.LayoutParams(dp(42), dp(52)))
+        top.addView(text("J.A.R.V.I.S", 31, Color.WHITE, true, Gravity.CENTER).apply {
+            letterSpacing = 0.16f
+            setShadowLayer(dp(12).toFloat(), 0f, 0f, cyan)
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        top.addView(text("⚙", 29, Color.WHITE, false, Gravity.CENTER), LinearLayout.LayoutParams(dp(42), dp(52)))
+        page.addView(top)
+
+        val online = text("●  SYSTEM ONLINE", 17, green, true, Gravity.CENTER)
+        online.setShadowLayer(dp(8).toFloat(), 0f, 0f, green)
+        page.addView(online, LinearLayout.LayoutParams(-1, dp(36)))
+        page.addView(lineAccent())
+
+        val speech = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(4)) }
+        speech.addView(speechBubble("काय\nकरूया आज?"), LinearLayout.LayoutParams(dp(104), dp(76)))
+        val mic = TextView(this).apply {
+            text = "🎙"
+            textSize = 54f
             gravity = Gravity.CENTER
-            background = rounded(Color.rgb(13, 27, 48), 18, Color.rgb(35, 68, 100))
-            setPadding(dp(8), dp(12), dp(8), dp(12))
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(5, 66, 105), Color.rgb(3, 20, 52), Color.rgb(0, 124, 174))).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(4), cyan)
+            }
+            setShadowLayer(dp(18).toFloat(), 0f, 0f, cyan)
+            setOnClickListener { listen() }
         }
-        battery = text("BATTERY --", 12, Color.WHITE, true, Gravity.CENTER)
-        network = text("NETWORK --", 12, Color.WHITE, true, Gravity.CENTER)
-        device.addView(battery, LinearLayout.LayoutParams(0, dp(36), 1f))
-        device.addView(network, LinearLayout.LayoutParams(0, dp(36), 1f))
-        page.addView(device)
-        page.addView(text("COMMAND INPUT", 11, Color.rgb(79, 214, 255), true, Gravity.START).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
+        speech.addView(mic, LinearLayout.LayoutParams(0, dp(154), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
+        speech.addView(speechBubble("बोला...\nमी ऐकतोय!"), LinearLayout.LayoutParams(dp(104), dp(76)))
+        page.addView(speech)
+        page.addView(text("〰  ▁▂▅▇▅▂▁  〰  ▁▃▆█▆▃▁  〰", 19, cyan, true, Gravity.CENTER).apply {
+            setShadowLayer(dp(8).toFloat(), 0f, 0f, cyan)
+        })
+        page.addView(text("Hey Owner!", 23, Color.WHITE, true, Gravity.CENTER).apply { setPadding(0, dp(12), 0, 0) })
+        page.addView(text("मी तुमच्यासाठी तयार आहे...", 18, Color.WHITE, false, Gravity.CENTER).apply { setPadding(0, dp(2), 0, dp(20)) })
+        page.addView(lineAccent())
+
+        val grid1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        grid1.addView(infoCard("🌐", "AI CONNECTION", "Gemini / AI engine", "Connection pending", cyan), LinearLayout.LayoutParams(0, dp(126), 1f).apply { rightMargin = dp(6) })
+        grid1.addView(infoCard("♙", "SECURE API", "Server-side key storage", "Key protection setup", cyan), LinearLayout.LayoutParams(0, dp(126), 1f).apply { leftMargin = dp(6) })
+        page.addView(grid1)
+        val grid2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        grid2.addView(infoCard("🎙", "VOICE ASSISTANT", "Marathi • Hindi • English", "Voice input available", Color.rgb(174, 83, 255)), LinearLayout.LayoutParams(0, dp(126), 1f).apply { rightMargin = dp(6); topMargin = dp(12) })
+        grid2.addView(infoCard("☎", "PHONE CONTROL", "Calls • Apps • Camera", "Permissions required", green), LinearLayout.LayoutParams(0, dp(126), 1f).apply { leftMargin = dp(6); topMargin = dp(12) })
+        page.addView(grid2)
+
+        page.addView(securityCard(), LinearLayout.LayoutParams(-1, dp(116)).apply { topMargin = dp(14) })
+        val log = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(panel, 18, Color.rgb(0, 145, 193))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        val logHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        logHeader.addView(text("▤  Activity Log", 16, cyan, true, Gravity.START), LinearLayout.LayoutParams(0, dp(30), 1f))
+        logHeader.addView(text("● Live", 13, green, true, Gravity.CENTER).apply {
+            background = rounded(Color.rgb(9, 65, 36), 24, green); setPadding(dp(12), dp(5), dp(12), dp(5))
+        })
+        log.addView(logHeader)
+        activityLog = text("✓  App initialized\n✓  Device status checked", 13, Color.WHITE, false, Gravity.START)
+        log.addView(activityLog)
+        page.addView(log, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+
+        page.addView(text("COMMAND INPUT", 11, cyan, true, Gravity.START).apply { setPadding(dp(4), dp(18), 0, dp(6)) })
         command = EditText(this).apply {
             hint = "इथे कमांड टाइप करा..."
-            setHintTextColor(Color.rgb(116, 139, 166)); setTextColor(Color.WHITE); textSize = 16f
-            setPadding(dp(16), dp(14), dp(16), dp(14)); minLines = 2; gravity = Gravity.TOP
-            background = rounded(Color.rgb(16, 29, 51), 16, Color.rgb(43, 75, 107))
+            setHintTextColor(muted); setTextColor(Color.WHITE); textSize = 15f
+            setPadding(dp(14), dp(12), dp(14), dp(12)); minLines = 2
+            background = rounded(panel, 14, Color.rgb(0, 145, 193))
         }
-        page.addView(command, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-        page.addView(button("RUN COMMAND", true) { runCommand(command.text.toString()) })
-        page.addView(button("🎙  बोलून सांगा  /  VOICE INPUT", false) { listen() })
-        page.addView(button("भाषा बदला  •  मराठी / हिंदी / English", false) {
-            voiceLanguage = when (voiceLanguage) { "mr-IN" -> "hi-IN"; "hi-IN" -> "en-IN"; else -> "mr-IN" }
-            Toast.makeText(this, "Voice: " + voiceLanguage, Toast.LENGTH_SHORT).show()
-        })
-        page.addView(text("QUICK ACTIONS", 11, Color.rgb(79, 214, 255), true, Gravity.START).apply { setPadding(dp(4), dp(22), 0, dp(8)) })
-        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; background = rounded(Color.rgb(13, 27, 48), 16, Color.rgb(35, 68, 100)); setPadding(dp(6), dp(8), dp(6), dp(8)) }
-        quick.addView(small("WhatsApp") { openPackage("com.whatsapp") }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        quick.addView(small("YouTube") { openPackage("com.google.android.youtube") }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        quick.addView(small("Phone") { startActivity(Intent(Intent.ACTION_DIAL)) }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        page.addView(quick)
-        page.addView(text("JARVIS CORE  •  YOUR PERSONAL ASSISTANT", 9, Color.rgb(93, 119, 151), false, Gravity.CENTER).apply { setPadding(0, dp(24), 0, 0) })
-        setContentView(scroll)
-        updateDeviceStatus()
+        page.addView(command, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
+        page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
+        page.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            addView(text("Battery  ", 12, muted, false, Gravity.CENTER))
+            addView(battery, LinearLayout.LayoutParams(-2, -2))
+            addView(text("     Network  ", 12, muted, false, Gravity.CENTER))
+            addView(network, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(-1, dp(36)))
+
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(Color.rgb(3, 17, 34), 15, cyan)
+            setPadding(dp(2), dp(5), dp(2), dp(5))
+        }
+        listOf("⌂\nHome", "🎙\nVoice", "▦\nDevices", "♢\nSecurity", "⚙\nSettings").forEachIndexed { index, label ->
+            val item = text(label, 13, if (index == 0) cyan else Color.WHITE, index == 0, Gravity.CENTER)
+            item.setPadding(0, dp(5), 0, dp(5))
+            item.setOnClickListener {
+                when (index) {
+                    0 -> scroll.smoothScrollTo(0, 0)
+                    1 -> listen()
+                    2 -> { status.text = "DEVICE CENTER"; scroll.smoothScrollTo(0, dp(520)) }
+                    3 -> { status.text = "SECURITY CENTER"; scroll.smoothScrollTo(0, dp(650)) }
+                    4 -> Toast.makeText(this, "Settings पुढील टप्प्यात जोडत आहे.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            nav.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f))
+        }
+        root.addView(nav, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(8); rightMargin = dp(8); bottomMargin = dp(5) })
+        setContentView(root)
+    }
+
+    private fun infoCard(icon: String, heading: String, detail: String, state: String, accent: Int): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(8), dp(8))
+            background = rounded(Color.rgb(4, 24, 45), 17, accent)
+            elevation = dp(4).toFloat()
+        }
+        card.addView(text(icon, 29, accent, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(48), -1))
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        words.addView(text(heading, 12, Color.WHITE, true, Gravity.START))
+        words.addView(text("●  $state", 11, green, true, Gravity.START).apply { setPadding(0, dp(7), 0, dp(4)) })
+        words.addView(text(detail, 10, muted, false, Gravity.START))
+        card.addView(words, LinearLayout.LayoutParams(0, -1, 1f))
+        return card
+    }
+
+    private fun securityCard(): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(Color.rgb(4, 24, 45), 17, cyan)
+        }
+        card.addView(text("🛡", 43, green, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(64), -1))
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        body.addView(text("SECURITY", 14, Color.WHITE, true, Gravity.START))
+        body.addView(text("●  Owner Verification: Setup pending", 12, green, true, Gravity.START).apply { setPadding(0, dp(6), 0, dp(4)) })
+        body.addView(text("PIN for sensitive actions (planned)", 10, muted, false, Gravity.START))
+        card.addView(body, LinearLayout.LayoutParams(0, -1, 1f))
+        card.addView(text("🔒", 34, cyan, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(48), -1))
+        return card
+    }
+
+    private fun speechBubble(value: String) = TextView(this).apply {
+        text = value; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        background = rounded(Color.rgb(4, 26, 49), 16, cyan)
+        setPadding(dp(5), dp(6), dp(5), dp(6))
+    }
+
+    private fun lineAccent() = View(this).apply {
+        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.TRANSPARENT, cyan, Color.rgb(0, 90, 120), cyan, Color.TRANSPARENT))
+        layoutParams = LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(4); bottomMargin = dp(4) }
     }
 
     private fun updateDeviceStatus() {
         val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
-        battery.text = "BATTERY  " + bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) + "%"
+        battery.text = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).toString() + "%"
         val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-        network.text = "NETWORK  " + when {
+        network.text = when {
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile"
             caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true -> "Online"
@@ -106,20 +219,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun runCommand(raw: String) {
         val q = raw.trim()
-        if (q.isEmpty()) { Toast.makeText(this, "कमांड टाइप करा.", Toast.LENGTH_SHORT).show(); return }
+        if (q.isEmpty()) { Toast.makeText(this, "कमांड टाइप करा किंवा बोला.", Toast.LENGTH_SHORT).show(); return }
         val s = q.lowercase(Locale.ROOT)
-        status.text = "COMMAND RECEIVED  •  WORKING"
+        status.text = "COMMAND RECEIVED  •  PROCESSING"
+        log("Command received: $q")
         when {
             s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openPackage("com.whatsapp")
             s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
             s == "home" || s.contains("go home") -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
             s.contains("call") || s.contains("कॉल") || s.contains("फोन लाव") -> {
                 val number = q.filter { it.isDigit() || it == '+' }
-                startActivity(if (number.length >= 7) Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + number)) else Intent(Intent.ACTION_DIAL))
+                startActivity(if (number.length >= 7) Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$number")) else Intent(Intent.ACTION_DIAL))
             }
             else -> {
-                status.text = "COMMAND RECEIVED  •  AI ENGINE NEXT STAGE"
-                speak("तुमची कमांड मिळाली. पूर्ण AI इंजिन पुढील टप्प्यात जोडत आहे.")
+                status.text = "AI ENGINE CONNECTION PENDING"
+                speak("कमांड मिळाली. AI कनेक्शन पूर्ण झाल्यावर मी यावर कृती करू शकेन.")
             }
         }
     }
@@ -128,12 +242,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 44); return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { speak("Voice recognition उपलब्ध नाही."); return }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { speak("या फोनवर voice recognition उपलब्ध नाही."); return }
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLanguage)
         }
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { status.text = "LISTENING  •  बोलत रहा..." }
@@ -141,7 +256,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { status.text = "PROCESSING VOICE..." }
-            override fun onError(error: Int) { status.text = "SYSTEM ONLINE  •  READY" }
+            override fun onError(error: Int) { status.text = "SYSTEM ONLINE  •  READY"; log("Voice input error: $error") }
             override fun onResults(results: Bundle?) {
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 command.setText(spoken); runCommand(spoken)
@@ -154,7 +269,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openPackage(pkg: String) {
         val launch = packageManager.getLaunchIntentForPackage(pkg)
-        if (launch != null) startActivity(launch) else speak("हे अॅप फोनमध्ये सापडले नाही.")
+        if (launch != null) { startActivity(launch); log("Opened $pkg") }
+        else { speak("हे अॅप फोनमध्ये सापडले नाही."); log("$pkg not installed") }
+    }
+
+    private fun log(message: String) {
+        val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+        activityLog.text = "✓  $message\n✓  Last update: $time"
     }
 
     private fun speak(value: String) {
@@ -164,25 +285,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(result: Int) { if (result == TextToSpeech.SUCCESS) tts?.language = Locale("mr", "IN") }
+
     private fun text(value: String, size: Int, color: Int, bold: Boolean, gravityValue: Int) = TextView(this).apply {
         text = value; textSize = size.toFloat(); setTextColor(color); gravity = gravityValue
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
-    private fun button(value: String, primary: Boolean, click: () -> Unit) = Button(this).apply {
+
+    private fun actionButton(value: String, primary: Boolean, click: () -> Unit) = Button(this).apply {
         text = value; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-        background = rounded(if (primary) Color.rgb(0, 133, 184) else Color.rgb(20, 42, 68), 15,
-            if (primary) Color.rgb(68, 214, 255) else Color.rgb(43, 81, 115))
+        background = rounded(if (primary) Color.rgb(0, 92, 140) else Color.rgb(12, 35, 60), 15, cyan)
         setOnClickListener { click() }
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
     }
-    private fun small(value: String, click: () -> Unit) = Button(this).apply {
-        text = value; textSize = 11f; setTextColor(Color.WHITE)
-        background = rounded(Color.rgb(19, 48, 75), 12, Color.rgb(43, 91, 126))
-        setOnClickListener { click() }
-    }
+
     private fun rounded(color: Int, radius: Int, stroke: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), stroke)
     }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    override fun onDestroy() { recognizer?.destroy(); tts?.shutdown(); super.onDestroy() }
+
+    override fun onDestroy() {
+        recognizer?.destroy()
+        tts?.shutdown()
+        super.onDestroy()
+    }
 }
