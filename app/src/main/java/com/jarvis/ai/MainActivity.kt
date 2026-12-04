@@ -862,6 +862,35 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val appName = q.substringAfter(" ").substringAfter(" ").trim()
                 if (!launchInstalledApp(appName)) speak("$appName नावाचे अॅप सापडले नाही.")
             }
+            s.contains("shorts") || s.contains("short video") || s.contains("शॉर्ट्स") || s.contains("शॉर्ट व्हिडिओ") || s.contains("short दाखव") -> {
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/shorts")).apply {
+                        setPackage("com.google.android.youtube")
+                    }
+                    startActivity(intent)
+                    status.text = "YOUTUBE SHORTS OPENED"
+                    aiResponse.text = "J.A.R.V.I.S • YOUTUBE SHORTS\\n\\nYouTube Shorts उघडण्याचा प्रयत्न केला आहे."
+                    speak("YouTube Shorts उघडत आहे.")
+                    log("Requested YouTube Shorts")
+                } catch (_: Exception) {
+                    openPackage("com.google.android.youtube")
+                    speak("YouTube उघडले. Shorts टॅब निवडा.")
+                }
+            }
+            s.contains("next video") || s.contains("next short") || s.contains("पुढचा व्हिडिओ") || s.contains("पुढचा video") || s.contains("पुढचा शॉर्ट") || s.contains("पुढचा short") -> {
+                val result = PhoneAccessibilityService.execute("next video")
+                status.text = "YOUTUBE NEXT VIDEO"
+                aiResponse.text = "J.A.R.V.I.S • YOUTUBE\\n\\n${result ?: "Accessibility सेवा सुरू करा आणि पुन्हा प्रयत्न करा."}"
+                speak(result ?: "फोन नियंत्रणासाठी Accessibility सेवा सुरू करा.")
+                log("Requested next YouTube item")
+            }
+            s.contains("previous video") || s.contains("previous short") || s.contains("मागचा व्हिडिओ") || s.contains("मागचा video") || s.contains("मागचा शॉर्ट") || s.contains("मागचा short") -> {
+                val result = PhoneAccessibilityService.execute("previous video")
+                status.text = "YOUTUBE PREVIOUS VIDEO"
+                aiResponse.text = "J.A.R.V.I.S • YOUTUBE\\n\\n${result ?: "Accessibility सेवा सुरू करा आणि पुन्हा प्रयत्न करा."}"
+                speak(result ?: "फोन नियंत्रणासाठी Accessibility सेवा सुरू करा.")
+                log("Requested previous YouTube item")
+            }
             s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
             s.contains("camera") || s.contains("कॅमेरा") || s.contains("फोटो काढ") || s.contains("फोटो काढ") -> {
                 try {
