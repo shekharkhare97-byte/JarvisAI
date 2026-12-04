@@ -57,6 +57,7 @@ class JarvisWakeWordService : Service() {
                     callInProgress = true
                     announcedRinging = false
                     stopRecognition()
+                    PhoneAccessibilityService.pauseVoiceForPhoneCall()
                     updateNotification("फोन कॉल सुरू • JARVIS ऐकणे थांबवले")
                 }
                 TelephonyManager.EXTRA_STATE_IDLE -> {
