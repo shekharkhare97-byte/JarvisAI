@@ -328,13 +328,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(actionButton("🌐  LANGUAGE / भाषा", false) { chooseVoiceLanguage() })
         page.addView(actionButton("🔑  CHANGE GEMINI API KEY", false) { showApiKeySetup() })
         page.addView(actionButton("🛡  ENABLE PHONE CONTROL", false) {
-            try {
-                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                speak("Accessibility Settings उघडले. J.A.R.V.I.S AI सेवा सुरू करण्यासाठी ती निवडा.")
-                log("Opened Accessibility Settings; user must enable J.A.R.V.I.S manually")
-            } catch (_: Exception) {
-                speak("Accessibility Settings उघडता आले नाही.")
-            }
+            showAccessibilityDisclosure()
         })
         battery = text("--", 12, Color.WHITE, true, Gravity.CENTER)
         network = text("--", 12, Color.WHITE, true, Gravity.CENTER)
@@ -1021,6 +1015,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun showAccessibilityDisclosure() {
+        AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Phone Control Disclosure")
+            .setMessage(
+                "फोन नियंत्रण सुरू करण्यासाठी Android Accessibility Service वापरली जाते. " +
+                "ही सेवा स्क्रीनवर दिसणारा मजकूर वाचू शकते आणि टॅप, टाइप, स्क्रोल, Back व Home क्रिया करू शकते. " +
+                "त्यामुळे स्क्रीनवर दिसणारी वैयक्तिक किंवा संवेदनशील माहिती उघड होऊ शकते. " +
+                "पासवर्ड, PIN, OTP, UPI किंवा बँकिंग/पेमेंट स्क्रीनवर J.A.R.V.I.S वापरू नका. " +
+                "काही ज्ञात आर्थिक अॅप्स ब्लॉक केले आहेत; तरी सर्व अॅप्स ओळखले जातील याची हमी नाही. " +
+                "Continue केल्यावर फक्त Android Accessibility Settings उघडतील; सेवा तुम्हालाच स्वतः सुरू करावी लागेल."
+            )
+            .setPositiveButton("CONTINUE TO ANDROID SETTINGS") { _, _ ->
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    speak("Accessibility Settings उघडले. सेवा सुरू करण्यापूर्वी माहिती वाचा.")
+                    log("Accessibility disclosure shown; user chose to open Android Settings")
+                } catch (_: Exception) {
+                    speak("Accessibility Settings उघडता आले नाही.")
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
     private fun openSettingsDialog() {
         val options = arrayOf(
             "Voice language / भाषा",
@@ -1040,14 +1058,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 when (which) {
                     0 -> chooseVoiceLanguage()
                     1 -> showApiKeySetup()
-                    2 -> {
-                        try {
-                            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                            speak("Accessibility Settings उघडले. J.A.R.V.I.S सेवा सुरू किंवा बंद करण्यासाठी निवडा.")
-                        } catch (_: Exception) {
-                            speak("Accessibility Settings उघडता आले नाही.")
-                        }
-                    }
+                    2 -> showAccessibilityDisclosure()
                     3 -> requestWakeWordPermissionIfNeeded()
                     4 -> stopWakeWordService()
                     5 -> openBackgroundBatterySettings()
