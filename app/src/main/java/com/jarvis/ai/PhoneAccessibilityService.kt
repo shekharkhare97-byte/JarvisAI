@@ -452,7 +452,10 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     @SuppressLint("MissingPermission")
     private fun callContactByName(name: String) {
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            speak("Contacts permission द्या; मी नंबर शोधू शकत नाही.")
+            return
+        }
         contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
@@ -461,9 +464,19 @@ class PhoneAccessibilityService : AccessibilityService() {
         )?.use { c ->
             if (c.moveToFirst()) {
                 val num = c.getString(1)
-                val callIntent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$num")).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                startActivity(callIntent)
-                speak("Calling ${c.getString(0)}")
+                val uri = Uri.parse("tel:$num")
+                try {
+                    if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                        startActivity(Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        speak("Calling ${c.getString(0)}")
+                    } else {
+                        startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        speak("Dialer opened. कृपया Call स्वतः दाबा.")
+                    }
+                } catch (_: SecurityException) {
+                    startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    speak("Dialer opened. कृपया Call स्वतः दाबा.")
+                }
             } else speak("Contact $name not found")
         }
     }
