@@ -69,11 +69,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S • First-time setup")
-            .setMessage("पहिल्यांदा Gemini API Key टाका. ती या फोनमध्ये encrypted स्वरूपात सेव्ह होईल. App uninstall केल्यावर ती पुन्हा टाकावी लागेल.")
+            .setTitle(if (ApiKeyVault.read(this).isNullOrBlank()) "J.A.R.V.I.S • First-time setup" else "J.A.R.V.I.S • Update API Key")
+            .setMessage(if (ApiKeyVault.read(this).isNullOrBlank()) "पहिल्यांदा Gemini API Key टाका. ती या फोनमध्ये encrypted स्वरूपात सेव्ह होईल. App uninstall केल्यावर ती पुन्हा टाकावी लागेल." else "नवीन Gemini API Key टाका. ती या फोनमध्ये encrypted स्वरूपात सेव्ह होईल; जुनी key बदलली जाईल.")
             .setView(input)
             .setCancelable(false)
-            .setPositiveButton("SAVE KEY", null)
+            .setPositiveButton(if (ApiKeyVault.read(this).isNullOrBlank()) "SAVE KEY" else "UPDATE KEY", null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -183,6 +183,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
         page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
         page.addView(actionButton("🌐  LANGUAGE / भाषा", false) { chooseVoiceLanguage() })
+        page.addView(actionButton("🔑  CHANGE GEMINI API KEY", false) { showApiKeySetup() })
         page.addView(actionButton("🛡  ENABLE PHONE CONTROL", false) {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
