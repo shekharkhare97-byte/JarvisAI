@@ -286,7 +286,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val nameMatch = Regex("(?i)(?:नावाने|नाव|name|as|(?:के\\s*)?नाम से|नाम)\\s*(.+?)\\s*(?:सेव्ह|save|जतन|सहेज)").find(q)
         val contactName = nameMatch?.groupValues?.getOrNull(1)?.trim()
             ?.removePrefix("नंबर")?.removePrefix("number")
-            ?.removeSuffix("करा")?.removeSuffix("कर").trim().orEmpty()
+            ?.removeSuffix("करा")?.removeSuffix("कर")?.trim().orEmpty()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
             accessibilityResult != null -> {
