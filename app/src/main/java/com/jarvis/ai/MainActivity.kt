@@ -59,10 +59,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         buildDashboard()
         startJarvisKeepAlive()
+        requestNotificationPermissionIfNeeded()
         updateDeviceStatus()
         if (ApiKeyVault.read(this).isNullOrBlank()) showApiKeySetup()
     }
 
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7102)
+        }
+    }
+
+    private fun openBackgroundBatterySettings() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                Toast.makeText(this, "J.A.R.V.I.S साठी Battery usage मध्ये Unrestricted / Don't optimize निवडा.", Toast.LENGTH_LONG).show()
+            } else {
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            }
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Settings → Apps → J.A.R.V.I.S → Battery → Unrestricted निवडा.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     private fun startJarvisKeepAlive() {
         try {
@@ -903,6 +931,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Voice language / भाषा",
             "Change Gemini API Key",
             "Phone Control / Accessibility",
+            "Background running / Battery settings",
             "Test Gemini connection",
             "Stop speaking",
             "Stop listening"
@@ -921,13 +950,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             speak("Accessibility Settings उघडता आले नाही.")
                         }
                     }
-                    3 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
-                    4 -> {
+                    3 -> openBackgroundBatterySettings()
+                    4 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
+                    5 -> {
                         tts?.stop()
                         status.text = "VOICE OUTPUT STOPPED"
                         log("Voice output stopped from Settings")
                     }
-                    5 -> stopListening()
+                    6 -> stopListening()
                 }
                 dialog.dismiss()
             }
