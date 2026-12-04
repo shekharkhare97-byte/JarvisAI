@@ -771,22 +771,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             showApiKeySetup()
             return
         }
-        status.text = "GEMINI AI • THINKING..."
+        status.text = "GEMINI AI • CONNECTING..."
         if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connecting..."; aiConnectionState.setTextColor(cyan) }
-        log("Sending request to Gemini AI")
+        log("Connecting to Gemini; fallback enabled")
         Thread {
-            var connection: HttpURLConnection? = null
             try {
-                val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
-                val conn = (endpoint.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 20000
-                    readTimeout = 45000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                    setRequestProperty("x-goog-api-key", apiKey)
-                }
-                connection = conn
                 val systemText = "You are J.A.R.V.I.S, a helpful Android voice assistant. Reply naturally and concisely in the same language as the user's message. Support Marathi, Hindi and English. Never claim you performed phone actions. For calls, payments, messages, contacts or sensitive actions, explain that the user must review and confirm in the native app. Do not ask for or handle OTPs, passwords, UPI PINs or payment PINs."
                 val userParts = JSONArray().put(JSONObject().put("text", prompt))
                 if (imageUri != null) {
@@ -799,48 +788,82 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     bitmap.recycle()
                     userParts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))))
                 }
-                val request = JSONObject().apply {
+                val requestBody = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
                     put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", userParts)))
-                    put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 700))
+                    put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 500))
+                }.toString().toByteArray(Charsets.UTF_8)
+
+                var responseBody: String? = null
+                var usedModel = ""
+                var lastFailure: Exception? = null
+                val models = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
+                for ((index, model) in models.withIndex()) {
+                    var conn: HttpURLConnection? = null
+                    try {
+                        val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                        conn = (endpoint.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 30000
+                            readTimeout = 90000
+                            doOutput = true
+                            useCaches = false
+                            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                            setRequestProperty("x-goog-api-key", apiKey)
+                        }
+                        conn.outputStream.use { it.write(requestBody) }
+                        val code = conn.responseCode
+                        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                        if (code in 200..299) {
+                            responseBody = body
+                            usedModel = model
+                            break
+                        }
+                        val detail = try { JSONObject(body).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                        val failure = Exception(detail?.takeIf { it.isNotBlank() } ?: "Gemini API error ($code)")
+                        if (index < models.lastIndex && (code == 429 || code == 500 || code == 502 || code == 503 || code == 504)) {
+                            lastFailure = failure
+                            continue
+                        }
+                        throw failure
+                    } catch (e: java.net.SocketTimeoutException) {
+                        lastFailure = e
+                        if (index == models.lastIndex) throw e
+                    } finally {
+                        conn?.disconnect()
+                    }
                 }
-                conn.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                if (code !in 200..299) {
-                    val detail = try { JSONObject(body).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
-                    throw Exception(detail?.takeIf { it.isNotBlank() } ?: "Gemini API error ($code)")
-                }
+                val body = responseBody ?: throw (lastFailure ?: Exception("Gemini कडून प्रतिसाद मिळाला नाही."))
                 val root = JSONObject(body)
                 val candidates = root.optJSONArray("candidates")
                 val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
                 val answer = buildString {
                     if (parts != null) for (i in 0 until parts.length()) {
-                        val part = parts.optJSONObject(i)
-                        val piece = part?.optString("text").orEmpty()
-                        if (piece.isNotBlank()) { if (isNotEmpty()) append("\n"); append(piece) }
+                        val piece = parts.optJSONObject(i)?.optString("text").orEmpty()
+                        if (piece.isNotBlank()) { if (isNotEmpty()) append("\\n"); append(piece) }
                     }
                 }.trim()
                 if (answer.isBlank()) throw Exception("Gemini कडून उत्तर मिळाले नाही.")
                 runOnUiThread {
                     status.text = "GEMINI AI • RESPONSE READY"
                     if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connected • Ready"; aiConnectionState.setTextColor(green) }
-                    log("Gemini replied successfully")
+                    log("Gemini replied using $usedModel")
                     aiResponse.text = answer
                     speak(answer)
                 }
             } catch (e: Exception) {
-                val message = e.message?.take(180) ?: "Network किंवा API error"
+                val message = when (e) {
+                    is java.net.SocketTimeoutException -> "नेटवर्क/Google server timeout. Internet तपासा आणि पुन्हा प्रयत्न करा."
+                    else -> e.message?.take(220) ?: "Network किंवा API error"
+                }
                 runOnUiThread {
                     status.text = "GEMINI CONNECTION ERROR"
                     if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connection failed"; aiConnectionState.setTextColor(Color.rgb(255, 145, 110)) }
-                    log("Gemini request failed")
+                    log("Gemini failed: $message")
                     aiResponse.text = "Gemini Error: $message"
                     speak("Gemini शी जोडताना अडचण आली. $message")
                 }
-            } finally {
-                connection?.disconnect()
             }
         }.start()
     }
