@@ -5,6 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.telephony.TelephonyManager
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -32,9 +38,77 @@ class JarvisWakeWordService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
+    private var callTts: TextToSpeech? = null
+    private var phoneReceiverRegistered = false
+    private var callInProgress = false
+    private var announcedRinging = false
+
+    private val phoneStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
+            when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
+                TelephonyManager.EXTRA_STATE_RINGING -> {
+                    if (!announcedRinging && !callInProgress) {
+                        announcedRinging = true
+                        callTts?.speak(callAnnouncement(), TextToSpeech.QUEUE_FLUSH, null, "jarvis-incoming-call")
+                    }
+                }
+                TelephonyManager.EXTRA_STATE_OFFHOOK -> {
+                    callInProgress = true
+                    announcedRinging = false
+                    stopRecognition()
+                    updateNotification("फोन कॉल सुरू • JARVIS ऐकणे थांबवले")
+                }
+                TelephonyManager.EXTRA_STATE_IDLE -> {
+                    announcedRinging = false
+                    if (callInProgress) {
+                        callInProgress = false
+                        updateNotification("कॉल संपला • Hey JARVIS पुन्हा सुरू")
+                        scheduleRestart(1200L)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun callAnnouncement(): String {
+        val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN")
+        return when (lang) {
+            "hi-IN" -> "आपके पास फोन आया है।"
+            "en-IN" -> "You have an incoming call."
+            else -> "तुम्हाला फोन आला आहे."
+        }
+    }
+
+    private fun registerPhoneStateReceiver() {
+        if (phoneReceiverRegistered) return
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        try {
+            val filter = IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(phoneStateReceiver, filter, Context.RECEIVER_EXPORTED)
+            else {
+                @Suppress("DEPRECATION")
+                registerReceiver(phoneStateReceiver, filter)
+            }
+            phoneReceiverRegistered = true
+        } catch (_: Exception) {
+            phoneReceiverRegistered = false
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
+        callTts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+                callTts?.language = when (lang) {
+                    "hi-IN" -> Locale("hi", "IN")
+                    "en-IN" -> Locale("en", "IN")
+                    else -> Locale("mr", "IN")
+                }
+            }
+        }
+        registerPhoneStateReceiver()
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -85,6 +159,7 @@ class JarvisWakeWordService : Service() {
             return START_NOT_STICKY
         }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+        registerPhoneStateReceiver()
         try {
             // Keep the CPU running while the screen is off so the foreground
             // microphone recognizer can continue during the lock screen.
@@ -207,6 +282,13 @@ class JarvisWakeWordService : Service() {
     override fun onDestroy() {
         stopRecognition()
         releaseCpuWakeLock()
+        if (phoneReceiverRegistered) {
+            try { unregisterReceiver(phoneStateReceiver) } catch (_: Exception) {}
+            phoneReceiverRegistered = false
+        }
+        callTts?.stop()
+        callTts?.shutdown()
+        callTts = null
         super.onDestroy()
     }
 
