@@ -386,7 +386,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val bitmap = contentResolver.openInputStream(imageUri).use { input -> BitmapFactory.decodeStream(input) }
                         ?: throw Exception("फोटो वाचता आला नाही.")
                     val scale = minOf(1f, 1280f / maxOf(bitmap.width, bitmap.height))
-                    val resized = if (scale < 1f) BitmapFactory.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
+                    val resized = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
                     val bytes = java.io.ByteArrayOutputStream().use { out -> resized.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out); out.toByteArray() }
                     if (resized !== bitmap) resized.recycle()
                     bitmap.recycle()
