@@ -376,6 +376,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 status.text = "WAITING FOR PHOTO"
                 log("Waiting for a photo to analyze")
             }
+            s.contains("contacts") || s.contains("contact list") || s.contains("कॉन्टॅक्ट") || s.contains("संपर्क") || s.contains("कॉन्टॅक्ट्स") -> {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI))
+                    status.text = "CONTACTS OPENED"
+                    aiResponse.text = "J.A.R.V.I.S • CONTACTS\\n\\nतुमची Contacts यादी उघडली आहे."
+                    log("Opened the phone contacts list")
+                } catch (_: Exception) {
+                    speak("Contacts उघडता आले नाहीत.")
+                }
+            }
             s.contains("truecaller") || s.contains("ट्रूकॉलर") -> openPackage("com.truecaller")
             s.startsWith("open app ") || s.startsWith("अॅप उघड ") || s.startsWith("app उघड ") -> {
                 val appName = q.substringAfter(" ").substringAfter(" ").trim()
