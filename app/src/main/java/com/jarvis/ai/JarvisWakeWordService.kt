@@ -119,11 +119,19 @@ class JarvisWakeWordService : Service() {
                     listening = false
                     val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     val normalized = spoken.lowercase()
-                    val wake = normalized.contains("hey jarvis") ||
-                        normalized.contains("hey जार्विस") ||
-                        normalized.contains("हे जार्विस") ||
-                        normalized.contains("ए जार्विस") ||
-                        normalized.contains("हे जार्विस")
+                        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+                        .replace(Regex("\\s+"), " ")
+                        .trim()
+                    // Accept both the short wake word and the longer phrase in
+                    // English, Hindi and Marathi recognition results.
+                    val wakeWords = listOf(
+                        "jarvis", "जार्विस", "जर्विस", "जार्वीस",
+                        "hey jarvis", "हे जार्विस", "ए जार्विस", "हॅलो जार्विस"
+                    )
+                    val wake = wakeWords.any { phrase ->
+                        normalized == phrase || normalized.startsWith("$phrase ") ||
+                            normalized.endsWith(" $phrase") || normalized.contains(" $phrase ")
+                    }
                     if (wake) {
                         updateNotification("Hey JARVIS ऐकले • तुमची कमांड ऐकत आहे")
                         recognizer?.destroy()
