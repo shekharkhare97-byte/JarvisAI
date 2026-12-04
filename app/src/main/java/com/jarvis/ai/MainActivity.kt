@@ -387,6 +387,24 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
+
+        // A clearly spoken "call this number" command is handled locally, without relying on Gemini.
+        val asksToCallNumber = listOf(
+            "call", "phone", "dial", "फोन लाव", "फोन कर", "कॉल कर", "कॉल लाव",
+            "या नंबरवर", "या नंबरला", "या क्रमांकावर", "या क्रमांकाला",
+            "is number par call", "is number ko call", "number par phone"
+        ).any { low.contains(it) }
+        if (asksToCallNumber) {
+            val numberMatch = Regex("""(?<!\\d)\\+?\\d[\\d\\s().-]{7,}\\d(?!\\d)""").find(goal)
+            val number = numberMatch?.value?.replace(Regex("""[\\s().-]"""), "")
+            if (!number.isNullOrBlank() && number.removePrefix("+").length in 10..13) {
+                callPhoneNumber(number)
+            } else {
+                speak("कृपया पूर्ण फोन नंबर पुन्हा सांगा")
+            }
+            return
+        }
+
         val typePrefixes = listOf("type ", "type:", "लिही ", "लिहा ", "टाइप ", "टाईप ", "मजकूर लिही ", "मजकूर टाइप करा ")
         val typePrefix = typePrefixes.firstOrNull { low.startsWith(it) }
         if (typePrefix != null) {
@@ -679,6 +697,26 @@ class JarvisAccessibilityService : AccessibilityService() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(del)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun callPhoneNumber(number: String) {
+        val uri = Uri.fromParts("tel", number, null)
+        try {
+            if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                startActivity(Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                speak("Calling $number")
+            } else {
+                // If direct-call permission was not granted, open the dialer without placing the call.
+                startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                speak("Dialer opened. Please tap call to continue.")
+            }
+        } catch (_: SecurityException) {
+            startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            speak("Dialer opened. Please tap call to continue.")
+        } catch (_: Exception) {
+            speak("Could not open phone dialer")
+        }
     }
 
     @SuppressLint("MissingPermission")
