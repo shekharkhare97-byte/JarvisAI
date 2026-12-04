@@ -50,7 +50,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 s.startsWith("tap ") || s.startsWith("click ") || s.startsWith("दाब ") || s.startsWith("उघड ") -> {
                     val targetText = q.substringAfter(' ').trim()
                     val root = service.rootInActiveWindow
-                    val target = findText(root, targetText)
+                    val target = findClickableText(root, targetText)
                     val ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
                     root?.recycle()
                     if (ok) "$targetText वर क्लिक केले." else "$targetText हा पर्याय सापडला नाही."
@@ -58,7 +58,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 s.startsWith("type ") || s.startsWith("टाइप ") || s.startsWith("लिही ") -> {
                     val value = q.substringAfter(' ').trim()
                     val root = service.rootInActiveWindow
-                    val field = findEditable(root)
+                    val field = findFocusedEditable(root) ?: findEditable(root)
                     val args = android.os.Bundle().apply {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                     }
@@ -87,13 +87,28 @@ class PhoneAccessibilityService : AccessibilityService() {
             return null
         }
 
-        private fun findText(node: AccessibilityNodeInfo?, target: String): AccessibilityNodeInfo? {
+        private fun findClickableText(node: AccessibilityNodeInfo?, target: String): AccessibilityNodeInfo? {
             if (node == null) return null
             val text = node.text?.toString().orEmpty()
             val desc = node.contentDescription?.toString().orEmpty()
-            if (text.contains(target, true) || desc.contains(target, true)) return node
+            val matches = text.contains(target, true) || desc.contains(target, true)
+            if (matches && node.isClickable) return node
+            if (matches) {
+                val clickableParent = node.parent
+                if (clickableParent?.isClickable == true) return clickableParent
+            }
             for (i in 0 until node.childCount) {
-                val found = findText(node.getChild(i), target)
+                val found = findClickableText(node.getChild(i), target)
+                if (found != null) return found
+            }
+            return null
+        }
+
+        private fun findFocusedEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (node == null) return null
+            if (node.isFocused && node.isEditable) return node
+            for (i in 0 until node.childCount) {
+                val found = findFocusedEditable(node.getChild(i))
                 if (found != null) return found
             }
             return null
