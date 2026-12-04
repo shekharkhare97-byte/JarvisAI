@@ -429,14 +429,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 s.contains("संदेश पाठव") || s.contains("मेसेज पाठव") || s.contains("मजकूर पाठव") ||
                 s.contains("संदेश लिह") || s.contains("मेसेज लिह") || s.contains("मैसेज भेज") ||
                 s.contains("संदेश भेज") || s.contains("एसएमएस कर") -> {
-                val numberMatch = Regex("(?:\\\\+?\\\\d[\\\\d -]{6,14})").find(q)
+                val numberMatch = Regex("(?:\\+?\\d[\\d -]{6,14})").find(q)
                 val smsNumber = numberMatch?.value?.filter { it.isDigit() }.orEmpty()
                 val smsBody = q
-                    .replace(Regex("(?i)\\\\b(?:sms|text message|send message|message)\\\\b"), " ")
+                    .replace(Regex("(?i)\\b(?:sms|text message|send message|message)\\b"), " ")
                     .replace(Regex("एसएमएस|मेसेज|संदेश|मजकूर|मैसेज|पाठव|पाठवा|भेजो|भेजना|लिहा|लिही|लिखो|करा|कर|को|ला|वर"), " ")
-                    .replace(Regex("(?:\\\\+?\\\\d[\\\\d -]{6,14})"), " ")
-                    .replace(Regex("(?i)\\\\b(?:to|on)\\\\b"), " ")
-                    .replace(Regex("\\\\s+"), " ")
+                    .replace(Regex("(?:\\+?\\d[\\d -]{6,14})"), " ")
+                    .replace(Regex("(?i)\\b(?:to|on)\\b"), " ")
+                    .replace(Regex("\\s+"), " ")
                     .trim()
                 try {
                     val uri = android.net.Uri.parse(if (smsNumber.isNotBlank()) "smsto:$smsNumber" else "smsto:")
