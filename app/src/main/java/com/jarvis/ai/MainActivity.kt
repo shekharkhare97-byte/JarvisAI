@@ -272,7 +272,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val nameMatch = Regex("(?i)(?:नावाने|as|नाम से)\\s*(.+?)\\s*(?:सेव्ह|save|जतन|सहेज)").find(q)
         val contactName = nameMatch?.groupValues?.getOrNull(1)?.trim()
             ?.removePrefix("नंबर")?.removePrefix("number")?.trim().orEmpty()
+        val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
+            accessibilityResult != null -> {
+                status.text = "PHONE CONTROL ACTION"
+                speak(accessibilityResult)
+                log(accessibilityResult)
+            }
             saveContact && number.length >= 7 && contactName.isNotBlank() -> {
                 val intent = Intent(Intent.ACTION_INSERT).apply {
                     type = ContactsContract.Contacts.CONTENT_TYPE
