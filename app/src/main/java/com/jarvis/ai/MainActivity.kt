@@ -388,6 +388,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleanNumber = number.trim()
         val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
+            s.contains("calendar event") || s.contains("add event") || s.contains("meeting") ||
+                s.contains("कॅलेंडर") || s.contains("कार्यक्रम") || s.contains("मीटिंग") || s.contains("बैठक") -> {
+                val title = q.replace(Regex("(?i)calendar event|add event|meeting|कॅलेंडरमध्ये|कॅलेंडर|कार्यक्रम|मीटिंग|बैठक|जोडा|टाका|add|create"), " ")
+                    .replace(Regex("\\s+"), " ").trim().ifBlank { "New event" }
+                try {
+                    val intent = Intent(Intent.ACTION_INSERT).apply {
+                        data = android.provider.CalendarContract.Events.CONTENT_URI
+                        putExtra(android.provider.CalendarContract.Events.TITLE, title)
+                    }
+                    startActivity(intent)
+                    status.text = "CALENDAR EVENT DRAFT"
+                    aiResponse.text = "J.A.R.V.I.S • CALENDAR\\n\\nकार्यक्रम: $title\\n\\nCalendar मध्ये तारीख आणि वेळ तपासून Save तुम्हीच करा."
+                    speak("कॅलेंडरमध्ये कार्यक्रम तयार केला आहे. तारीख आणि वेळ तपासून Save करा.")
+                    log("Opened calendar event editor: $title")
+                } catch (_: Exception) {
+                    status.text = "CALENDAR UNAVAILABLE"
+                    aiResponse.text = "या फोनमध्ये Calendar अॅप उपलब्ध नाही."
+                    speak("Calendar अॅप उघडता आले नाही.")
+                    log("Could not open calendar event editor")
+                }
+            }
+            s.contains("volume panel") || s.contains("आवाज नियंत्रण") || s.contains("व्हॉल्यूम") || s.contains("volume") -> {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        startActivity(Intent(android.provider.Settings.Panel.ACTION_VOLUME))
+                    } else {
+                        startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS))
+                    }
+                    status.text = "VOLUME CONTROLS OPENED"
+                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\\n\\nआवाज कमी-जास्त करण्यासाठी फोनचे Volume controls उघडले आहेत."
+                    speak("Volume controls उघडले आहेत.")
+                    log("Opened system volume controls")
+                } catch (_: Exception) {
+                    openSystemSettings(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
+                }
+            }
             s.contains("flashlight") || s.contains("torch") || s.contains("टॉर्च") || s.contains("फ्लॅशलाइट") -> {
                 val turnOn = !(s.contains("बंद") || s.contains("off") || s.contains("बुझा"))
                 setFlashlight(turnOn)
