@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">J.A.R.V.I.S AI</string>
+    <string name="acc_desc">J.A.R.V.I.S can read screen content and perform actions only when you enable Accessibility.</string>
 </resources>
