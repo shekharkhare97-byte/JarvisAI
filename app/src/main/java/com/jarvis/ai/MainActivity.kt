@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -40,121 +41,462 @@ import kotlin.math.abs
 
 class MainActivity : Activity() {
     private lateinit var statusTv: TextView
-    private lateinit var apiInput: EditText
-    private lateinit var modelInput: EditText
+    private lateinit var workerUrlInput: EditText
+    private lateinit var appTokenInput: EditText
     private lateinit var cmdInput: EditText
+
+    private lateinit var networkTv: TextView
+    private lateinit var batteryTv: TextView
+    private lateinit var aiStatusTv: TextView
+    private lateinit var phoneStatusTv: TextView
+    private lateinit var voiceStatusTv: TextView
+    private lateinit var activityTv: TextView
+    private lateinit var clockTv: TextView
+    private var chatTts: TextToSpeech? = null
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            if (level >= 0 && scale > 0 && ::batteryTv.isInitialized) {
+                val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                val health = intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1
+                val healthText = when (health) {
+                    BatteryManager.BATTERY_HEALTH_GOOD -> "Health: Good"
+                    BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
+                    BatteryManager.BATTERY_HEALTH_DEAD -> "Health: Dead"
+                    BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+                    BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Health issue"
+                    else -> "Health: Unknown"
+                }
+                val powerText = when (status) {
+                    BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+                    BatteryManager.BATTERY_STATUS_FULL -> "Full"
+                    else -> "On battery"
+                }
+                batteryTv.text = "Battery ${level * 100 / scale}%  •  $powerText\n$healthText"
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.parseColor("#06111E")
+        window.navigationBarColor = Color.parseColor("#06111E")
         val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+        chatTts = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val isMr = prefs.getBoolean("mr_voice", true)
+                chatTts?.language = if (isMr) Locale("mr", "IN") else Locale("en", "IN")
+            }
+        }
+        if (prefs.getString("worker_url", "").isNullOrBlank()) {
+            prefs.edit().putString("worker_url", "https://jarvis-ai.shekharkhare97.workers.dev").apply()
+        }
 
+        val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B1120"))
-            setPadding(40, 60, 40, 40)
+            setPadding(22, 28, 22, 24)
+            setBackgroundColor(Color.parseColor("#06111E"))
+        }
+        scroll.addView(root)
+
+        fun label(text: String, size: Float = 14f, color: String = "#DDF7FF", bold: Boolean = false): TextView =
+            TextView(this).apply {
+                this.text = text
+                textSize = size
+                setTextColor(Color.parseColor(color))
+                if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+
+        fun panel(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 16, 18, 16)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#102238"))
+                setStroke(1, Color.parseColor("#15506A"))
+                cornerRadius = 24f
+            }
         }
 
-        val title = TextView(this).apply {
-            text = "🤖 J.A.R.V.I.S AI"
-            textSize = 26f
-            setTextColor(Color.parseColor("#00E5FF"))
+        fun addGap(height: Int = 12) {
+            root.addView(android.view.View(this), LinearLayout.LayoutParams(1, height))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(label("J.A.R.V.I.S", 25f, "#51DFFF", true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("● DASHBOARD READY", 11f, "#4ADE80", true))
+        root.addView(header)
+
+        statusTv = label("Initializing your AI command center…", 12f, "#9BB8CC").apply {
             gravity = Gravity.CENTER
+            setPadding(0, 7, 0, 4)
         }
-
-        statusTv = TextView(this).apply {
-            text = "Status: Ready"
-            textSize = 13f
-            setTextColor(Color.parseColor("#94A3B8"))
+        root.addView(statusTv)
+        clockTv = label("LIVE  •  " + java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(java.util.Date()), 12f, "#6EDCF5", true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 24)
+            setPadding(0, 4, 0, 14)
         }
+        root.addView(clockTv)
 
-        apiInput = EditText(this).apply {
-            hint = "Gemini API Key येथे पेस्ट करा..."
-            setText(prefs.getString("api_key", ""))
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 24, 24, 24)
-        }
+        val hero = panel().apply { gravity = Gravity.CENTER; setPadding(18, 18, 18, 20) }
+        hero.addView(AiFaceView(this), LinearLayout.LayoutParams(-1, 190))
+        hero.addView(label("काय करूया आज?", 23f, "#FFFFFF", true).apply { gravity = Gravity.CENTER; setPadding(0, 8, 0, 2) })
+        hero.addView(label("बोला... मी ऐकतोय !", 15f, "#A9D9EA").apply { gravity = Gravity.CENTER })
+        hero.addView(label("Hey Owner!", 17f, "#55DFFF", true).apply { gravity = Gravity.CENTER; setPadding(0, 10, 0, 2) })
+        hero.addView(label("मी तुमच्यासाठी तयार आहे...", 13f, "#D6EAF4").apply { gravity = Gravity.CENTER })
+        root.addView(hero)
 
-        modelInput = EditText(this).apply {
-            hint = "Model (e.g. gemini-3.8-flash)"
-            setText(prefs.getString("model_id", "gemini-3.8-flash"))
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 20, 24, 20)
-        }
+        addGap()
+        val liveRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val networkCard = panel()
+        networkCard.addView(label("◉  NETWORK", 11f, "#7ECDE2", true))
+        networkTv = label("Checking connection…", 15f, "#FFFFFF", true)
+        networkCard.addView(networkTv)
+        val batteryCard = panel()
+        batteryCard.addView(label("▰  BATTERY STATUS", 11f, "#7ECDE2", true))
+        batteryTv = label("Checking battery…", 15f, "#FFFFFF", true)
+        batteryCard.addView(batteryTv)
+        liveRow.addView(networkCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+        liveRow.addView(batteryCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 6 })
+        root.addView(liveRow)
 
-        val saveBtn = makeBtn("💾 API Key व Model सेव्ह करा", "#0284C7") {
-            prefs.edit()
-                .putString("api_key", apiInput.text.toString().trim())
-                .putString("model_id", modelInput.text.toString().trim().ifEmpty { "gemini-3.8-flash" })
-                .apply()
-            Toast.makeText(this, "Saved!", Toast.LENGTH_SHORT).show()
-        }
+        addGap()
+        val aiCard = panel()
+        aiCard.addView(label("✦  AI CONNECTION", 12f, "#7ECDE2", true))
+        aiStatusTv = label("Checking secure Gemini connection…", 17f, "#FBBF24", true)
+        aiCard.addView(aiStatusTv)
+        aiCard.addView(label("Smart AI Assistant  •  SECURE API  •  Key Protected", 11f, "#9BB8CC"))
+        root.addView(aiCard)
 
-        val permBtn = makeBtn("🔐 Mic, Call & Contacts परवानगी द्या", "#0F766E") {
-            requestAllPerms()
-        }
+        addGap()
+        val twoCards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val voiceCard = panel()
+        voiceCard.addView(label("🎙  VOICE ASSISTANT", 11f, "#7ECDE2", true))
+        voiceStatusTv = label(if (prefs.getBoolean("mr_voice", true)) "Marathi Ready" else "English Ready", 15f, "#FFFFFF", true)
+        voiceCard.addView(voiceStatusTv)
+        voiceCard.addView(label("मराठी, हिन्दी, English", 11f, "#9BB8CC"))
+        val phoneCard = panel()
+        phoneCard.addView(label("▣  PHONE CONTROL", 11f, "#7ECDE2", true))
+        phoneStatusTv = label(if (JarvisAccessibilityService.instance != null) "Accessibility Active" else "Accessibility Off", 14f, "#FFFFFF", true)
+        phoneCard.addView(phoneStatusTv)
+        phoneCard.addView(label("Calls, Apps, Camera", 11f, "#9BB8CC"))
+        twoCards.addView(voiceCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+        twoCards.addView(phoneCard, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 6 })
+        root.addView(twoCards)
 
-        val accBtn = makeBtn("⚙️ Accessibility Service चालू करा (महत्त्वाचे)", "#D97706") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
+        addGap()
+        val securityCard = panel()
+        securityCard.addView(label("⬡  SECURITY", 12f, "#7ECDE2", true))
+        securityCard.addView(label("Device security status", 16f, "#FFFFFF", true))
+        securityCard.addView(label("Sensitive-action PIN verification is not enabled yet", 11f, "#FBBF24"))
+        root.addView(securityCard)
 
+        addGap()
+        val logCard = panel()
+        logCard.addView(label("▤  ACTIVITY LOG", 12f, "#7ECDE2", true))
+        activityTv = label("Waiting for secure server check…", 13f, "#C7E4F0")
+        logCard.addView(activityTv)
+        root.addView(logCard)
+
+        addGap(16)
         cmdInput = EditText(this).apply {
-            hint = "उदा: Open WhatsApp and show status"
+            hint = "JARVIS ला काही विचारा किंवा Command लिहा..."
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(24, 24, 24, 24)
+            setHintTextColor(Color.parseColor("#83A9BC"))
+            textSize = 15f
+            setPadding(18, 16, 18, 16)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#0D1D2E"))
+                setStroke(1, Color.parseColor("#23718D"))
+                cornerRadius = 22f
+            }
+            minLines = 1
+            maxLines = 4
         }
+        root.addView(cmdInput, LinearLayout.LayoutParams(-1, -2))
 
-        val runCmdBtn = makeBtn("🚀 कमांड चालवा (Run Text Command)", "#16A34A") {
-            val txt = cmdInput.text.toString().trim()
-            val svc = JarvisAccessibilityService.instance
-            if (svc == null) {
-                Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
-            } else if (txt.isNotEmpty()) {
-                svc.executeGoal(txt)
+        val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val sendBtn = makeBtn("➤  SEND", "#087F9E") {
+            val text = cmdInput.text.toString().trim()
+            if (text.isNotEmpty()) {
+                val svc = JarvisAccessibilityService.instance
+                activityTv.text = "You: $text"
+                if (svc != null && svc.isPhoneActionCommand(text)) svc.executeGoal(text)
+                else sendChatMessage(text)
+                cmdInput.text.clear()
             }
         }
+        val micBtn = makeBtn("🎙  MIC", "#116B65") {
+            startChatVoiceInput()
+        }
+        actionRow.addView(sendBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+        actionRow.addView(micBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 6 })
+        root.addView(actionRow)
 
-        val micBtn = makeBtn("🎙️ बोला / Speak to JARVIS", "#00B4D8") {
-            val svc = JarvisAccessibilityService.instance
-            if (svc == null) {
-                Toast.makeText(this, "आधी Accessibility Service चालू करा!", Toast.LENGTH_LONG).show()
-            } else {
-                svc.listenAndExecute()
+        addGap()
+        val setupCard = panel()
+        setupCard.addView(label("DEVICE SETUP", 11f, "#7ECDE2", true))
+        setupCard.addView(makeBtn("🔐  Mic, Call & Contacts Permissions", "#155B65") { requestAllPerms() })
+        setupCard.addView(makeBtn("⚙  Enable Phone Control", "#79521A") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+        setupCard.addView(makeBtn("🌐  Voice Language: मराठी / हिन्दी / English", "#334B65") {
+            val next = when (prefs.getString("voice_language", "mr-IN")) {
+                "mr-IN" -> "hi-IN"
+                "hi-IN" -> "en-IN"
+                else -> "mr-IN"
             }
-        }
+            prefs.edit().putString("voice_language", next).putBoolean("mr_voice", next == "mr-IN").apply()
+            val label = when (next) { "mr-IN" -> "Marathi Ready"; "hi-IN" -> "Hindi Ready"; else -> "English Ready" }
+            val toast = when (next) { "mr-IN" -> "मराठी आवाज निवडला"; "hi-IN" -> "हिन्दी आवाज निवडला"; else -> "English voice selected" }
+            voiceStatusTv.text = label
+            chatTts?.language = when (next) { "mr-IN" -> Locale("mr", "IN"); "hi-IN" -> Locale("hi", "IN"); else -> Locale("en", "IN") }
+            Toast.makeText(this, toast, Toast.LENGTH_SHORT).show()
+        })
+        root.addView(setupCard)
 
-        val langSwitch = Button(this).apply {
-            val isMr = prefs.getBoolean("mr_voice", false)
-            text = if (isMr) "🌐 आवाज भाषा: मराठी (बदलण्यासाठी दाबा)" else "🌐 Voice Language: English-IN (Tap to Switch)"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#334155"))
-            setOnClickListener {
-                val next = !prefs.getBoolean("mr_voice", false)
-                prefs.edit().putBoolean("mr_voice", next).apply()
-                text = if (next) "🌐 आवाज भाषा: मराठी (बदलण्यासाठी दाबा)" else "🌐 Voice Language: English-IN (Tap to Switch)"
+        addGap(10)
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(4, 12, 4, 8)
+            background = GradientDrawable().apply { setColor(Color.parseColor("#0C1B2B")); cornerRadius = 20f }
+        }
+        val navItems = listOf("⌂\nHome", "🎙\nVoice", "▣\nDevices", "⬡\nSecurity", "⚙\nSettings")
+        navItems.forEachIndexed { index, name ->
+            val b = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 10f
+                setTextColor(Color.parseColor(if (index == 0) "#55DFFF" else "#B7D0DE"))
+                setPadding(3, 4, 3, 4)
+                setOnClickListener {
+                    when (index) {
+                        0 -> scroll.smoothScrollTo(0, 0)
+                        1 -> if (JarvisAccessibilityService.instance != null) JarvisAccessibilityService.instance?.listenAndExecute()
+                             else Toast.makeText(this@MainActivity, "Accessibility चालू करा", Toast.LENGTH_SHORT).show()
+                        2 -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        3 -> Toast.makeText(this@MainActivity, "Sensitive-action PIN protection is not enabled yet", Toast.LENGTH_LONG).show()
+                        4 -> scroll.smoothScrollTo(0, setupCard.top)
+                    }
+                }
             }
+            nav.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
         }
+        root.addView(nav)
 
-        listOf(title, statusTv, apiInput, modelInput, saveBtn, permBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.setMargins(0, 0, 0, 20)
-            root.addView(it, lp)
-        }
-
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(scroll)
+        refreshLiveStatus()
+        try { registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) } catch (_: Exception) {}
+        refreshAiStatus()
     }
 
+    private fun sendChatMessage(question: String) {
+        val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+        val workerUrl = prefs.getString("worker_url", "")?.trim().orEmpty()
+        val appToken = prefs.getString("app_token", "")?.trim().orEmpty()
+        if (workerUrl.isBlank() || appToken.isBlank()) {
+            activityTv.text = "AI not activated • Secure server credentials are missing"
+            Toast.makeText(this, "Secure AI server is not activated yet", Toast.LENGTH_LONG).show()
+            return
+        }
+        activityTv.text = "You: $question\nJARVIS is thinking…"
+        Thread {
+            val prompt = """
+                You are JARVIS, a helpful conversational phone assistant.
+                Reply to the user's actual message, never with a fixed acknowledgement.
+                Detect the message language. Reply in natural Marathi (Devanagari), Hindi, or English matching the user.
+                Answer ordinary questions clearly. Do not return JSON or claim phone actions were performed.
+                User message: $question
+            """.trimIndent()
+            val response = requestSecureAi(workerUrl, appToken, prompt)
+            runOnUiThread {
+                if (response.first) {
+                    activityTv.text = "JARVIS: ${response.second}"
+                    val language = prefs.getString("voice_language", if (prefs.getBoolean("mr_voice", true)) "mr-IN" else "en-IN")
+                    chatTts?.language = when (language) { "mr-IN" -> Locale("mr", "IN"); "hi-IN" -> Locale("hi", "IN"); else -> Locale("en", "IN") }
+                    chatTts?.speak(response.second, TextToSpeech.QUEUE_FLUSH, null, "jarvis_chat_reply")
+                } else {
+                    activityTv.text = "AI reply failed • ${response.second}"
+                    Toast.makeText(this, response.second, Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun requestSecureAi(workerUrl: String, appToken: String, prompt: String): Pair<Boolean, String> {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL("$workerUrl/api/generate").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer $appToken")
+                doOutput = true
+                connectTimeout = 20000
+                readTimeout = 90000
+            }
+            val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) return Pair(false, "Secure server HTTP $code")
+            val parts = JSONObject(raw).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            val answer = parts?.optJSONObject(0)?.optString("text").orEmpty()
+            if (answer.isBlank()) Pair(false, "Gemini returned an empty answer") else Pair(true, answer)
+        } catch (_: java.net.UnknownHostException) {
+            Pair(false, "Internet connection unavailable")
+        } catch (_: java.net.SocketTimeoutException) {
+            Pair(false, "Server connection timed out")
+        } catch (e: Exception) {
+            Pair(false, "AI connection failed: ${e.javaClass.simpleName}")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private var chatSpeechRecognizer: SpeechRecognizer? = null
+
+    private fun startChatVoiceInput() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 102)
+            Toast.makeText(this, "Microphone permission द्या आणि पुन्हा MIC दाबा", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "या फोनवर Speech Recognition उपलब्ध नाही", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            chatSpeechRecognizer?.destroy()
+            chatSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            chatSpeechRecognizer?.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { activityTv.text = "JARVIS: ऐकतोय… बोला." }
+                override fun onBeginningOfSpeech() { activityTv.text = "JARVIS: तुमचं बोलणं ऐकत आहे…" }
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { activityTv.text = "JARVIS: तुमचा प्रश्न समजून घेत आहे…" }
+                override fun onError(error: Int) {
+                    activityTv.text = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH -> "आवाज समजला नाही. पुन्हा प्रयत्न करा."
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "काही ऐकू आले नाही. MIC पुन्हा दाबा."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission आवश्यक आहे."
+                        else -> "Voice input error ($error). पुन्हा प्रयत्न करा."
+                    }
+                    chatSpeechRecognizer?.destroy()
+                    chatSpeechRecognizer = null
+                }
+                override fun onResults(results: Bundle?) {
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                    chatSpeechRecognizer?.destroy()
+                    chatSpeechRecognizer = null
+                    if (spoken.isNotBlank()) {
+                        cmdInput.setText(spoken)
+                        sendChatMessage(spoken)
+                    } else activityTv.text = "आवाज समजला नाही. पुन्हा MIC दाबा."
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                val selectedLanguage = getSharedPreferences("jarvis_prefs", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLanguage)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, selectedLanguage)
+                putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "मराठी, हिन्दी किंवा English मध्ये बोला")
+            }
+            chatSpeechRecognizer?.startListening(intent)
+        } catch (e: Exception) {
+            chatSpeechRecognizer?.destroy()
+            chatSpeechRecognizer = null
+            Toast.makeText(this, "Voice सुरू झाले नाही: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun refreshLiveStatus() {
+        if (::networkTv.isInitialized) {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val network = cm.activeNetwork
+            val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+            networkTv.text = when {
+                caps == null -> "Offline"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi Connected"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile Data"
+                else -> "Connected"
+            }
+        }
+        if (::phoneStatusTv.isInitialized) {
+            phoneStatusTv.text = if (JarvisAccessibilityService.instance != null) "Accessibility Active" else "Accessibility Off"
+        }
+        if (::statusTv.isInitialized) {
+            statusTv.text = if (JarvisAccessibilityService.instance != null) "JARVIS Active • Floating Assistant Ready" else "Dashboard Ready • Enable Accessibility for phone control"
+        }
+    }
+
+    private fun refreshAiStatus() {
+        if (!::aiStatusTv.isInitialized) return
+        aiStatusTv.text = "Checking secure AI gateway…"
+        aiStatusTv.setTextColor(Color.parseColor("#FBBF24"))
+        val workerUrl = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+            .getString("worker_url", "https://jarvis-ai.shekharkhare97.workers.dev")?.trim().orEmpty()
+        Thread {
+            var conn: HttpURLConnection? = null
+            val result = try {
+                conn = (URL(workerUrl + "/health").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    setRequestProperty("Cache-Control", "no-cache")
+                }
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) "Gateway HTTP " + code
+                else {
+                    val data = JSONObject(raw)
+                    val apiReady = data.optBoolean("apiKeyConfigured", false)
+                    val tokenReady = data.optBoolean("appTokenConfigured", false)
+                    when {
+                        apiReady && tokenReady -> "Gateway online • Gemini key and server authentication configured"
+                        !apiReady && !tokenReady -> "Gateway online • Gemini key and app authentication need setup"
+                        !apiReady -> "Gateway online • Gemini API key needs setup"
+                        else -> "Gateway online • App authentication needs setup"
+                    }
+                }
+            } catch (_: Exception) {
+                "Secure AI gateway is unreachable"
+            } finally {
+                conn?.disconnect()
+            }
+            runOnUiThread {
+                val ready = result.contains("Gemini key and server authentication configured")
+                aiStatusTv.text = result
+                aiStatusTv.setTextColor(Color.parseColor(if (ready) "#4ADE80" else "#FBBF24"))
+                activityTv.text = "Gateway health check • " + if (ready) "Server secrets configured" else "Setup or connection check required"
+            }
+        }.start()
+    }
     override fun onResume() {
         super.onResume()
-        val active = JarvisAccessibilityService.instance != null
-        statusTv.text = if (active) "✅ JARVIS Active & Floating Mic ON" else "⚠️ Accessibility Service बंद आहे"
+        if (::statusTv.isInitialized) refreshLiveStatus()
+        if (::aiStatusTv.isInitialized) refreshAiStatus()
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
+        chatSpeechRecognizer?.destroy()
+        chatSpeechRecognizer = null
+        chatTts?.shutdown()
+        chatTts = null
+        super.onDestroy()
     }
 
     private fun makeBtn(label: String, hex: String, onClick: () -> Unit): Button {
@@ -182,6 +524,41 @@ class MainActivity : Activity() {
         val missing = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 101)
         else Toast.makeText(this, "सर्व परवानग्या दिल्या आहेत!", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private class AiFaceView(context: Context) : android.view.View(context) {
+    private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val face = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 4f
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val rx = width.coerceAtMost(height).toFloat() * 0.27f
+        val ry = height * 0.43f
+        glow.color = Color.parseColor("#2437DDF5")
+        canvas.drawCircle(cx, cy, rx * 1.48f, glow)
+        face.color = Color.parseColor("#102D46")
+        canvas.drawOval(android.graphics.RectF(cx-rx, cy-ry, cx+rx, cy+ry), face)
+        line.color = Color.parseColor("#52DFFF")
+        canvas.drawOval(android.graphics.RectF(cx-rx, cy-ry, cx+rx, cy+ry), line)
+        line.color = Color.parseColor("#8DEBFF")
+        canvas.drawLine(cx-rx*0.52f, cy-ry*0.18f, cx-rx*0.12f, cy-ry*0.18f, line)
+        canvas.drawLine(cx+rx*0.12f, cy-ry*0.18f, cx+rx*0.52f, cy-ry*0.18f, line)
+        glow.color = Color.parseColor("#FF52DFFF")
+        canvas.drawCircle(cx-rx*0.32f, cy-ry*0.18f, rx*0.07f, glow)
+        canvas.drawCircle(cx+rx*0.32f, cy-ry*0.18f, rx*0.07f, glow)
+        line.color = Color.parseColor("#52DFFF")
+        canvas.drawLine(cx, cy-ry*0.02f, cx-rx*0.08f, cy+ry*0.22f, line)
+        canvas.drawLine(cx-rx*0.08f, cy+ry*0.22f, cx+rx*0.08f, cy+ry*0.22f, line)
+        canvas.drawArc(android.graphics.RectF(cx-rx*0.32f, cy+ry*0.28f, cx+rx*0.32f, cy+ry*0.55f), 15f, 150f, false, line)
+        glow.color = Color.parseColor("#6652DFFF")
+        canvas.drawCircle(cx, cy+ry*0.82f, rx*0.82f, glow)
     }
 }
 
@@ -349,9 +726,62 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     fun listenAndExecute() {
-        speak("Yes sir") {
-            startListening { heard -> executeGoal(heard) }
+        startListening { heard ->
+            if (isPhoneActionCommand(heard)) executeGoal(heard) else askJarvis(heard)
         }
+    }
+
+    fun isPhoneActionCommand(command: String): Boolean {
+        val q = command.lowercase(Locale.ROOT)
+        val actionWords = listOf(
+            "open ", "launch ", "tap ", "click ", "type ", "scroll ", "go back", "go home",
+            "call ", "uninstall ", "उघड", "उघडा", "चालू कर", "उघडून", "दाब", "क्लिक",
+            "लिही ", "टाइप", "टाईप", "मागे जा", "होमला जा", "कॉल कर", "फोन कर", "स्क्रोल"
+        )
+        return actionWords.any { q.contains(it) }
+    }
+
+    fun testAiConnection(onResult: (Boolean, String) -> Unit) {
+        Thread {
+            val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+            val workerUrl = prefs.getString("worker_url", "")?.trim().orEmpty()
+            val appToken = prefs.getString("app_token", "")?.trim().orEmpty()
+            val result = if (workerUrl.isBlank() || appToken.isBlank()) {
+                Pair(false, "URL OR APP TOKEN NOT SAVED")
+            } else {
+                val answer = callSecureWorker(workerUrl, appToken, "Reply with exactly: JARVIS connection OK")
+                if (answer.isNullOrBlank()) Pair(false, lastApiError)
+                else Pair(true, "AI ONLINE • AUTH OK • " + answer.trim().take(60))
+            }
+            mainHandler.post { onResult(result.first, result.second) }
+        }.start()
+    }
+
+    fun askJarvis(question: String) {
+        val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
+        val workerUrl = prefs.getString("worker_url", "")?.trim().orEmpty()
+        val appToken = prefs.getString("app_token", "")?.trim().orEmpty()
+        if (workerUrl.isBlank() || appToken.isBlank()) {
+            speak("कृपया आधी सुरक्षित सर्व्हर सेट करा")
+            return
+        }
+        speak("हो, ऐकतोय")
+        Thread {
+            val prompt = """
+                You are JARVIS, a helpful conversational phone assistant.
+                Reply directly to the user's actual message; never give a fixed response such as "Yes sir".
+                Detect the language of the user's message. If it is Marathi, reply naturally in Marathi using Devanagari.
+                If Hindi, reply in Hindi. If English, reply in English.
+                For ordinary questions, answer conversationally and clearly. Do not return JSON.
+                Do not claim to perform phone actions. If the user asks for a phone action, explain that command execution is handled separately.
+                User message: $question
+            """.trimIndent()
+            val answer = callSecureWorker(workerUrl, appToken, prompt)
+            mainHandler.post {
+                if (!answer.isNullOrBlank()) speak(answer)
+                else speak("माफ करा, AI कडून उत्तर मिळाले नाही. $lastApiError")
+            }
+        }.start()
     }
 
     private fun startListening(onResult: (String) -> Unit) {
@@ -404,9 +834,12 @@ class JarvisAccessibilityService : AccessibilityService() {
     private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
         if (step >= 10) { speak("Task stopped"); return }
         val prefs = getSharedPreferences("jarvis_prefs", MODE_PRIVATE)
-        val apiKey = prefs.getString("api_key", "") ?: ""
-        val modelId = prefs.getString("model_id", "gemini-3.8-flash")?.trim()?.ifEmpty { "gemini-3.8-flash" } ?: "gemini-3.8-flash"
-        if (apiKey.isEmpty()) { speak("Please save Gemini API key first"); return }
+        val workerUrl = prefs.getString("worker_url", "")?.trim().orEmpty()
+        val appToken = prefs.getString("app_token", "")?.trim().orEmpty()
+        if (workerUrl.isBlank() || appToken.isBlank()) {
+            speak("Please configure the secure server URL and app token first")
+            return
+        }
 
         val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
         val screenDesc = dumpScreenNodes(capturedNodes)
@@ -431,7 +864,7 @@ class JarvisAccessibilityService : AccessibilityService() {
             - Once goal is finished, return "done".
         """.trimIndent()
 
-        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run { speak("Gemini API error. $lastApiError"); return }
+        val jsonReply = callSecureWorker(workerUrl, appToken, prompt) ?: run { speak("Gemini API error. $lastApiError"); return }
         try {
             val clean = "{" + jsonReply.substringAfter("{").substringBeforeLast("}") + "}"
             val obj = JSONObject(clean)
@@ -488,53 +921,16 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
-        lastApiError = "No response from Gemini."
-        // Try the selected model first, then the supported low-latency Flash-Lite fallback.
-        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
-        for (m in models) {
-            for (attempt in 0..2) {
-                val res = callGemini(apiKey, m, prompt)
-                if (res != null) return res
-
-                val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
-                val retryable = lastApiError.startsWith("HTTP 503") ||
-                    lastApiError.startsWith("HTTP 502") ||
-                    lastApiError.startsWith("HTTP 504") ||
-                    lastApiError.startsWith("HTTP 500") ||
-                    lastApiError.startsWith("Connection timed out.")
-                if (modelMissing) break
-                if (!retryable) return null
-
-                if (attempt < 2) {
-                    try { Thread.sleep(2000L * (1 shl attempt)) } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        lastApiError = "Request cancelled."
-                        return null
-                    }
-                }
-            }
-            // If this model stayed overloaded or was not found, move to the fallback model.
-        }
-        if (lastApiError.startsWith("MODEL_NOT_FOUND:")) {
-            lastApiError = "No supported Gemini model responded. Check model availability in Google AI Studio."
-        } else {
-            lastApiError = "Gemini models are temporarily unavailable. Please try again later. Last error: $lastApiError"
-        }
-        return null
-    }
-
-    private fun callGemini(apiKey: String, model: String, prompt: String): String? {
+    private fun callSecureWorker(workerUrl: String, appToken: String, prompt: String): String? {
         var conn: HttpURLConnection? = null
         return try {
-            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            val url = URL("$workerUrl/api/generate")
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("x-goog-api-key", apiKey)
+                setRequestProperty("Authorization", "Bearer $appToken")
                 doOutput = true
-                // Allow slower mobile networks and Gemini response generation.
-                connectTimeout = 30000
+                connectTimeout = 20000
                 readTimeout = 90000
             }
             val body = JSONObject().apply {
@@ -547,23 +943,12 @@ class JarvisAccessibilityService : AccessibilityService() {
             val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
 
             if (code !in 200..299) {
-                val error = json.optJSONObject("error")
-                val status = error?.optString("status", "") ?: ""
-                val message = error?.optString("message", "") ?: ""
-                lastApiError = when {
-                    code == 401 || message.contains("API key", true) -> "Invalid API key. Check it in Google AI Studio and save it again."
-                    code == 403 -> "Access denied. Check API enablement and API-key restrictions."
-                    code == 429 -> {
-                        val detail = when {
-                            status.equals("RESOURCE_EXHAUSTED", true) -> "Google Gemini quota संपली आहे किंवा request limit पूर्ण झाली आहे."
-                            message.contains("per minute", true) -> "Gemini प्रति-मिनिट request limit पूर्ण झाली आहे."
-                            message.contains("per day", true) -> "Gemini आजची quota limit पूर्ण झाली आहे."
-                            else -> "Gemini quota किंवा rate limit पूर्ण झाली आहे."
-                        }
-                        "$detail Google AI Studio मधील Usage / Rate limits तपासा. $message".take(450)
-                    }
-                    code == 404 -> "MODEL_NOT_FOUND: $model"
-                    else -> "HTTP $code " + (if (status.isNotBlank()) status else message).take(180)
+                val error = json.optString("error", "Server request failed")
+                lastApiError = when (code) {
+                    401 -> "Server authentication failed. Check JARVIS_APP_TOKEN."
+                    429 -> "Server rate limit reached. Please wait and try again."
+                    502, 503, 504 -> "Gemini server is temporarily unavailable (HTTP $code). Try again later."
+                    else -> "Secure server HTTP $code: $error".take(300)
                 }
                 return null
             }
@@ -572,20 +957,20 @@ class JarvisAccessibilityService : AccessibilityService() {
             val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             val resultText = parts?.optJSONObject(0)?.optString("text")
             if (resultText.isNullOrBlank()) {
-                lastApiError = "Gemini returned no text. Check response or safety settings."
+                lastApiError = "Gemini returned no text. Check server logs or quota."
                 null
             } else {
                 lastApiError = ""
                 resultText
             }
-        } catch (e: java.net.UnknownHostException) {
+        } catch (_: java.net.UnknownHostException) {
             lastApiError = "No internet connection. Connect to Wi-Fi or mobile data."
             null
-        } catch (e: java.net.SocketTimeoutException) {
-            lastApiError = "Connection timed out. Try again."
+        } catch (_: java.net.SocketTimeoutException) {
+            lastApiError = "Secure server connection timed out. Try again."
             null
         } catch (e: Exception) {
-            lastApiError = "Connection failed: " + e.javaClass.simpleName
+            lastApiError = "Secure server connection failed: " + e.javaClass.simpleName
             null
         } finally {
             conn?.disconnect()
