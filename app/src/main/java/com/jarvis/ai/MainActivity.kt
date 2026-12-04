@@ -572,7 +572,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { status.text = "PROCESSING VOICE..." }
-            override fun onError(error: Int) { status.text = "SYSTEM ONLINE  •  READY"; log("Voice input error: $error") }
+            override fun onError(error: Int) {
+                status.text = "VOICE INPUT • TRY AGAIN"
+                val message = when (error) {
+                    SpeechRecognizer.ERROR_AUDIO -> "मायक्रोफोनमध्ये अडचण आली. Microphone permission तपासा."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "मायक्रोफोनची परवानगी द्या."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Voice recognition साठी इंटरनेट तपासा."
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "आवाज स्पष्ट ऐकू आला नाही. पुन्हा बोला."
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Voice service व्यस्त आहे. क्षणभराने पुन्हा प्रयत्न करा."
+                    else -> "Voice input सुरू झाले नाही. पुन्हा प्रयत्न करा."
+                }
+                aiResponse.text = "J.A.R.V.I.S • VOICE INPUT\n\n$message"
+                speak(message)
+                log("Voice input issue: $message (code $error)")
+            }
             override fun onResults(results: Bundle?) {
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 command.setText(spoken); runCommand(spoken)
