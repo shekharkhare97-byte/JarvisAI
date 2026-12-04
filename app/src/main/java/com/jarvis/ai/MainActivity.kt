@@ -72,7 +72,52 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun stopJarvisBackground() {\n        try {\n            val intent = Intent(this, JarvisKeepAliveService::class.java).apply { action = JarvisKeepAliveService.ACTION_STOP }\n            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)\n            speak("J.A.R.V.I.S background service बंद केले.")\n            log("Background service stopped by user")\n        } catch (e: Exception) {\n            Toast.makeText(this, "Background service बंद करता आले नाही.", Toast.LENGTH_SHORT).show()\n        }\n    }\n\n    private fun openBackgroundBatterySettings() {
+    private fun requestWakeWordPermissionIfNeeded() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startWakeWordService()
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7103)
+        }
+    }
+
+    private fun startWakeWordService() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            val intent = Intent(this, JarvisWakeWordService::class.java).apply {
+                action = JarvisWakeWordService.ACTION_START
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            log("Hey JARVIS wake-word listener requested")
+        } catch (e: Exception) {
+            log("Wake-word listener could not start: ${e.message ?: "unknown error"}")
+            Toast.makeText(this, "Hey JARVIS सुरू झाले नाही. App उघडून पुन्हा प्रयत्न करा.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun stopWakeWordService() {
+        try {
+            val intent = Intent(this, JarvisWakeWordService::class.java).apply {
+                action = JarvisWakeWordService.ACTION_STOP
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            speak("Hey JARVIS listening बंद केले.")
+        } catch (_: Exception) {
+            Toast.makeText(this, "Wake-word listener बंद करता आले नाही.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopJarvisBackground() {
+        try {
+            val intent = Intent(this, JarvisKeepAliveService::class.java).apply { action = JarvisKeepAliveService.ACTION_STOP }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            speak("J.A.R.V.I.S background service बंद केले.")
+            log("Background service stopped by user")
+        } catch (_: Exception) {
+            Toast.makeText(this, "Background service बंद करता आले नाही.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+\n    private fun openBackgroundBatterySettings() {
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                 val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
@@ -387,6 +432,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7103) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                startWakeWordService()
+                Toast.makeText(this, "Hey JARVIS background listening सुरू केले.", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, "Hey JARVIS साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
+            }
+        }
         if (requestCode == 91) {
             val requested = pendingTorchOn
             pendingTorchOn = null
@@ -931,7 +984,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Voice language / भाषा",
             "Change Gemini API Key",
             "Phone Control / Accessibility",
+            "Enable Hey JARVIS (background mic)",
+            "Disable Hey JARVIS",
             "Background running / Battery settings",
+            "Stop background service",
             "Test Gemini connection",
             "Stop speaking",
             "Stop listening"
@@ -950,14 +1006,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             speak("Accessibility Settings उघडता आले नाही.")
                         }
                     }
-                    3 -> openBackgroundBatterySettings()
-                    4 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
-                    5 -> {
+                    3 -> requestWakeWordPermissionIfNeeded()
+                    4 -> stopWakeWordService()
+                    5 -> openBackgroundBatterySettings()
+                    6 -> stopJarvisBackground()
+                    7 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
+                    8 -> {
                         tts?.stop()
                         status.text = "VOICE OUTPUT STOPPED"
                         log("Voice output stopped from Settings")
                     }
-                    7 -> stopListening()
+                    9 -> stopListening()
                 }
                 dialog.dismiss()
             }
