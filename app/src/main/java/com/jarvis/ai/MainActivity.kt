@@ -34,6 +34,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var battery: TextView
     private lateinit var network: TextView
     private lateinit var activityLog: TextView
+    private lateinit var aiResponse: TextView
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
     private var voiceLanguage = "mr-IN"
@@ -170,6 +171,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             background = rounded(panel, 14, Color.rgb(0, 145, 193))
         }
         page.addView(command, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        aiResponse = text("J.A.R.V.I.S चे उत्तर येथे दिसेल...", 14, Color.WHITE, false, Gravity.START).apply {
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(panel, 14, cyan)
+        }
+        page.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
         page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
         page.addView(actionButton("🌐  LANGUAGE / भाषा", false) { chooseVoiceLanguage() })
@@ -361,16 +367,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 runOnUiThread {
                     status.text = "GEMINI AI • RESPONSE READY"
                     log("Gemini replied successfully")
+                    aiResponse.text = answer
                     speak(answer)
-                    Toast.makeText(this, answer, Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 val message = e.message?.take(180) ?: "Network किंवा API error"
                 runOnUiThread {
                     status.text = "GEMINI CONNECTION ERROR"
                     log("Gemini request failed")
+                    aiResponse.text = "Gemini Error: $message"
                     speak("Gemini शी जोडताना अडचण आली. $message")
-                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 }
             } finally {
                 connection?.disconnect()
