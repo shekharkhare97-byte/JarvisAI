@@ -99,6 +99,26 @@ class MainActivity : Activity() {
             requestAllPerms()
         }
 
+        val wakeBtn = makeBtn("🎧 Hey JARVIS सतत ऐकणे सुरू / बंद", "#7C3AED") {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 102)
+            } else {
+                val running = getSharedPreferences("jarvis_prefs", MODE_PRIVATE).getBoolean("wake_enabled", false)
+                if (running) {
+                    stopService(Intent(this, JarvisWakeWordService::class.java))
+                    getSharedPreferences("jarvis_prefs", MODE_PRIVATE).edit().putBoolean("wake_enabled", false).apply()
+                    Toast.makeText(this, "Wake listening बंद केले", Toast.LENGTH_SHORT).show()
+                } else {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 103)
+                    }
+                    startForegroundService(Intent(this, JarvisWakeWordService::class.java))
+                    getSharedPreferences("jarvis_prefs", MODE_PRIVATE).edit().putBoolean("wake_enabled", true).apply()
+                    Toast.makeText(this, "JARVIS wake listening सुरू केले", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         val accBtn = makeBtn("⚙️ Accessibility Service चालू करा (महत्त्वाचे)", "#D97706") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -142,7 +162,7 @@ class MainActivity : Activity() {
             }
         }
 
-        listOf(title, statusTv, apiInput, modelInput, saveBtn, permBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
+        listOf(title, statusTv, apiInput, modelInput, saveBtn, permBtn, wakeBtn, accBtn, langSwitch, cmdInput, runCmdBtn, micBtn).forEach {
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.setMargins(0, 0, 0, 20)
             root.addView(it, lp)
