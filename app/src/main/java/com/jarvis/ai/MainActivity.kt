@@ -326,6 +326,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 status.text = "WAITING FOR PHOTO"
                 log("Waiting for a photo to analyze")
             }
+            s.contains("truecaller") || s.contains("ट्रूकॉलर") -> openPackage("com.truecaller")
+            s.startsWith("open app ") || s.startsWith("अॅप उघड ") || s.startsWith("app उघड ") -> {
+                val appName = q.substringAfter(" ").substringAfter(" ").trim()
+                if (!launchInstalledApp(appName)) speak("$appName नावाचे अॅप सापडले नाही.")
+            }
             s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
             s.contains("camera") || s.contains("कॅमेरा") || s.contains("फोटो काढ") || s.contains("फोटो काढ") -> {
                 try {
@@ -532,6 +537,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             speak("WhatsApp उपलब्ध नाही किंवा हा पर्याय समर्थित नाही.")
             log("WhatsApp not available for draft")
         }
+    }
+
+    private fun launchInstalledApp(requestedName: String): Boolean {
+        val query = requestedName.trim().lowercase(Locale.ROOT)
+        if (query.isBlank()) return false
+        val matches = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+            .mapNotNull { app ->
+                val label = packageManager.getApplicationLabel(app).toString()
+                val launch = packageManager.getLaunchIntentForPackage(app.packageName)
+                if (launch != null) Triple(label, app.packageName, launch) else null
+            }
+        val match = matches.firstOrNull { it.first.equals(query, true) }
+            ?: matches.firstOrNull { it.first.contains(query, true) }
+        if (match == null) return false
+        startActivity(match.third)
+        status.text = "APP OPENED • ${match.first.uppercase(Locale.ROOT)}"
+        log("Opened app: ${match.first}")
+        speak("${match.first} उघडले.")
+        return true
     }
 
     private fun openPackage(pkg: String) {
