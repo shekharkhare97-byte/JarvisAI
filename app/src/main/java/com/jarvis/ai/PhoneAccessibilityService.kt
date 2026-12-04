@@ -1,13 +1,37 @@
 package com.jarvis.ai
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.provider.ContactsContract
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityEvent
 
 class PhoneAccessibilityService : AccessibilityService() {
+    private var agentTts: TextToSpeech? = null
+    @Volatile private var lastApiError: String = ""
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
+        agentTts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val lang = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+                agentTts?.language = when (lang) { "hi-IN" -> Locale("hi", "IN"); "en-IN" -> Locale("en", "IN"); else -> Locale("mr", "IN") }
+            }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -26,8 +50,369 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onInterrupt() { if (active === this) active = null }
     override fun onDestroy() {
         if (active === this) active = null
+        agentTts?.shutdown()
         super.onDestroy()
     }
+
+    private fun speak(message: String) {
+        val lang = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+        agentTts?.language = when (lang) { "hi-IN" -> Locale("hi", "IN"); "en-IN" -> Locale("en", "IN"); else -> Locale("mr", "IN") }
+        agentTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis-agent-${System.currentTimeMillis()}")
+    }
+
+    fun executeGoal(goal: String) {
+        val low = goal.lowercase().trim()
+
+        // Handle explicit calls to spoken numeric phone numbers locally.
+        // If no digits were recognized, let Gemini resolve a saved contact name instead.
+        val numberMatch = Regex("""(?<!\d)\+?\d[\d\s().-]{7,}\d(?!\d)""").find(goal)
+        val asksToCallNumber = listOf(
+            "call", "phone", "dial", "फोन लाव", "फोन कर", "कॉल कर", "कॉल लाव",
+            "या नंबरवर", "या नंबरला", "या क्रमांकावर", "या क्रमांकाला",
+            "is number par call", "is number ko call", "number par phone"
+        ).any { low.contains(it) }
+        if (asksToCallNumber && numberMatch != null) {
+            val number = numberMatch.value.replace(Regex("""[\s().-]"""), "")
+            if (number.removePrefix("+").length in 10..13) {
+                callPhoneNumber(number)
+            } else {
+                speak("कृपया योग्य फोन नंबर पुन्हा सांगा")
+            }
+            return
+        }
+
+        val typePrefixes = listOf("type ", "type:", "लिही ", "लिहा ", "टाइप ", "टाईप ", "मजकूर लिही ", "मजकूर टाइप करा ")
+        val typePrefix = typePrefixes.firstOrNull { low.startsWith(it) }
+        if (typePrefix != null) {
+            val toType = goal.substring(typePrefix.length).trim()
+            if (toType.isNotEmpty()) {
+                if (typeIntoFocusedOrEditable(toType)) speak("Typed") else speak("No text box found")
+            } else speak("What should I type?")
+            return
+        }
+        if (low == "go home" || low == "home") {
+            performGlobalAction(GLOBAL_ACTION_HOME); return
+        }
+        if (low == "go back" || low == "back") {
+            performGlobalAction(GLOBAL_ACTION_BACK); return
+        }
+        Thread { runAgentLoop(goal, 0, mutableListOf()) }.start()
+    }
+
+    private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
+        if (step >= 10) { speak("Task stopped"); return }
+        if (financialAppActive) { speak("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे."); return }
+        val apiKey = ApiKeyVault.read(this).orEmpty()
+        val modelId = "gemini-3.5-flash-lite"
+        if (apiKey.isBlank()) { speak("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा."); return }
+
+        val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
+        val screenDesc = dumpScreenNodes(capturedNodes)
+        val appsList = if (step == 0) getInstalledAppNames() else ""
+
+        val prompt = """
+            You are JARVIS, an Android phone automation agent.
+            User Goal (may be in Marathi/Hindi/English): "$goal"
+            Step: $step
+            Previous Actions: $history
+            ${if (appsList.isNotEmpty()) "Installed Apps: $appsList" else ""}
+            Current Screen UI Elements:
+            $screenDesc
+
+            Return ONLY valid JSON with one action:
+            {"action": "open_app"|"click"|"type"|"scroll"|"scroll_back"|"back"|"home"|"call"|"uninstall"|"done", "target": "app name or contact", "nodeIndex": -1, "text": "text to type", "reply": "short spoken feedback"}
+            Rules:
+            - Understand Marathi, Hindi, and English commands, including natural mixed-language speech.
+            - For requests to open YouTube, use "open_app" with target "YouTube".
+            - For "Shorts", "short video", "shorts दाखव", or similar, open YouTube if needed, then locate and click the visible Shorts tab or search for the user's requested Shorts topic using the visible search field.
+            - For "next video", "पुढचा video", or "पुढचा short", use "scroll" on the active Shorts/video feed to move forward one item, then inspect the new screen.
+            - For "previous video", "मागचा video", or "मागचा short", use "scroll_back" on the active Shorts/video feed to move backward one item, then inspect the new screen.
+            - Do not claim a video changed unless the screen visibly changes; YouTube may use gesture-based feeds that do not expose accessibility scrolling, in which case explain the limitation.
+            - For requests such as "open ChatGPT and ask it [question]", first use "open_app" with target "ChatGPT".
+            - After opening an app, inspect the NEW screen UI on the next step; do not assume the old screen is still active.
+            - Find the message/search/editable field and use "type" with its exact nodeIndex and the complete requested text.
+            - If the user explicitly asked to ask/send/submit the message, then on the next step click the visible Send/Submit button. Do not send if the user only asked to draft or type.
+            - After sending, wait for the app response; inspect the screen again and scroll if needed. Read the visible response text and give the user a concise spoken summary in "reply".
+            - If a screen has no editable field or Send button, explain that instead of claiming success.
+            - To tap a button/tab/status/project on screen, use "click" with exact "nodeIndex" from UI Elements.
+            - To uninstall an app, use "uninstall" with app name, then click OK/Uninstall in next step only when the user explicitly requested uninstall.
+            - Never enter or submit banking credentials, PINs, passwords, or OTPs; never initiate payments, transfers, purchases, or financial approvals. Leave those actions to the user.
+            - Never claim an action succeeded unless the UI confirms it.
+            - Once goal is finished, return "done".
+        """.trimIndent()
+
+        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run { speak("Gemini API error. $lastApiError"); return }
+        try {
+            val clean = "{" + jsonReply.substringAfter("{").substringBeforeLast("}") + "}"
+            val obj = JSONObject(clean)
+            val action = obj.optString("action", "done")
+            val target = obj.optString("target", "")
+            val idx = obj.optInt("nodeIndex", -1)
+            val text = obj.optString("text", "")
+            val reply = obj.optString("reply", "")
+
+            history.add("$action($target,$idx)")
+
+            when (action) {
+                "open_app" -> {
+                    if (launchAppByName(target)) {
+                        Thread.sleep(2200)
+                        runAgentLoop(goal, step + 1, history)
+                    } else speak("App $target not found")
+                }
+                "click" -> {
+                    if (idx in capturedNodes.indices && clickNodeOrParent(capturedNodes[idx])) {
+                        Thread.sleep(1600)
+                        runAgentLoop(goal, step + 1, history)
+                    } else speak("Button not found")
+                }
+                "type" -> {
+                    val typed = if (idx in capturedNodes.indices) setNodeText(capturedNodes[idx], text)
+                    else typeIntoFocusedOrEditable(text)
+                    if (typed) {
+                        Thread.sleep(1000)
+                        runAgentLoop(goal, step + 1, history)
+                    } else speak("Could not type")
+                }
+                "scroll" -> {
+                    rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    Thread.sleep(1000)
+                    runAgentLoop(goal, step + 1, history)
+                }
+                "scroll_back" -> {
+                    rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                    Thread.sleep(1000)
+                    runAgentLoop(goal, step + 1, history)
+                }
+                "back" -> {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                    Thread.sleep(1000)
+                    runAgentLoop(goal, step + 1, history)
+                }
+                "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+                "call" -> callContactByName(target)
+                "uninstall" -> {
+                    uninstallAppByName(target)
+                    Thread.sleep(1500)
+                    runAgentLoop(goal, step + 1, history)
+                }
+                "done" -> if (reply.isNotEmpty()) speak(reply) else speak("Done sir")
+            }
+        } catch (_: Exception) {
+            speak("Could not understand step")
+        }
+    }
+
+    private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
+        lastApiError = "No response from Gemini."
+        // Try the selected model first, then the supported low-latency Flash-Lite fallback.
+        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
+        for (m in models) {
+            for (attempt in 0..2) {
+                val res = callGemini(apiKey, m, prompt)
+                if (res != null) return res
+
+                val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
+                val retryable = lastApiError.startsWith("HTTP 503") ||
+                    lastApiError.startsWith("HTTP 502") ||
+                    lastApiError.startsWith("HTTP 504") ||
+                    lastApiError.startsWith("HTTP 500") ||
+                    lastApiError.startsWith("Connection timed out.")
+                if (modelMissing) break
+                if (!retryable) return null
+
+                if (attempt < 2) {
+                    try { Thread.sleep(2000L * (1 shl attempt)) } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        lastApiError = "Request cancelled."
+                        return null
+                    }
+                }
+            }
+            // If this model stayed overloaded or was not found, move to the fallback model.
+        }
+        if (lastApiError.startsWith("MODEL_NOT_FOUND:")) {
+            lastApiError = "No supported Gemini model responded. Check model availability in Google AI Studio."
+        } else {
+            lastApiError = "Gemini models are temporarily unavailable. Please try again later. Last error: $lastApiError"
+        }
+        return null
+    }
+
+    private fun callGemini(apiKey: String, model: String, prompt: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("x-goog-api-key", apiKey)
+                doOutput = true
+                // Allow slower mobile networks and Gemini response generation.
+                connectTimeout = 30000
+                readTimeout = 90000
+            }
+            val body = JSONObject().apply {
+                put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
+
+            if (code !in 200..299) {
+                val error = json.optJSONObject("error")
+                val status = error?.optString("status", "") ?: ""
+                val message = error?.optString("message", "") ?: ""
+                lastApiError = when {
+                    code == 401 || message.contains("API key", true) -> "Invalid API key. Check it in Google AI Studio and save it again."
+                    code == 403 -> "Access denied. Check API enablement and API-key restrictions."
+                    code == 429 -> {
+                        val detail = when {
+                            status.equals("RESOURCE_EXHAUSTED", true) -> "Google Gemini quota संपली आहे किंवा request limit पूर्ण झाली आहे."
+                            message.contains("per minute", true) -> "Gemini प्रति-मिनिट request limit पूर्ण झाली आहे."
+                            message.contains("per day", true) -> "Gemini आजची quota limit पूर्ण झाली आहे."
+                            else -> "Gemini quota किंवा rate limit पूर्ण झाली आहे."
+                        }
+                        "$detail Google AI Studio मधील Usage / Rate limits तपासा. $message".take(450)
+                    }
+                    code == 404 -> "MODEL_NOT_FOUND: $model"
+                    else -> "HTTP $code " + (if (status.isNotBlank()) status else message).take(180)
+                }
+                return null
+            }
+
+            val candidates = json.optJSONArray("candidates")
+            val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            val resultText = parts?.optJSONObject(0)?.optString("text")
+            if (resultText.isNullOrBlank()) {
+                lastApiError = "Gemini returned no text. Check response or safety settings."
+                null
+            } else {
+                lastApiError = ""
+                resultText
+            }
+        } catch (e: java.net.UnknownHostException) {
+            lastApiError = "No internet connection. Connect to Wi-Fi or mobile data."
+            null
+        } catch (e: java.net.SocketTimeoutException) {
+            lastApiError = "Connection timed out. Try again."
+            null
+        } catch (e: Exception) {
+            lastApiError = "Connection failed: " + e.javaClass.simpleName
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun dumpScreenNodes(outNodes: MutableList<AccessibilityNodeInfo>): String {
+        val root = rootInActiveWindow ?: return "Empty screen"
+        val sb = StringBuilder()
+        fun walk(n: AccessibilityNodeInfo?) {
+            if (n == null || outNodes.size >= 60) return
+            val txt = n.text?.toString()?.trim() ?: ""
+            val desc = n.contentDescription?.toString()?.trim() ?: ""
+            if (txt.isNotEmpty() || desc.isNotEmpty() || n.isEditable || n.isClickable) {
+                val i = outNodes.size
+                outNodes.add(n)
+                sb.append("[$i] text=\"$txt\" desc=\"$desc\" click=${n.isClickable} edit=${n.isEditable}\n")
+            }
+            for (c in 0 until n.childCount) walk(n.getChild(c))
+        }
+        walk(root)
+        return sb.toString()
+    }
+
+    private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {
+        var cur: AccessibilityNodeInfo? = node
+        while (cur != null) {
+            if (cur.isClickable) return cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            cur = cur.parent
+        }
+        return false
+    }
+
+    private fun setNodeText(node: AccessibilityNodeInfo, text: String): Boolean {
+        node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+        return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    private fun typeIntoFocusedOrEditable(text: String): Boolean {
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        dumpScreenNodes(nodes)
+        val edit = nodes.firstOrNull { it.isFocused && it.isEditable } ?: nodes.firstOrNull { it.isEditable } ?: return false
+        return setNodeText(edit, text)
+    }
+
+    private fun getInstalledAppNames(): String {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return packageManager.queryIntentActivities(i, 0).take(50)
+            .joinToString(", ") { it.loadLabel(packageManager).toString() }
+    }
+
+    private fun launchAppByName(name: String): Boolean {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val match = packageManager.queryIntentActivities(i, 0).firstOrNull {
+            it.loadLabel(packageManager).toString().contains(name, ignoreCase = true)
+        } ?: return false
+        val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(launch)
+        return true
+    }
+
+    private fun uninstallAppByName(name: String) {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val match = packageManager.queryIntentActivities(i, 0).firstOrNull {
+            it.loadLabel(packageManager).toString().contains(name, ignoreCase = true)
+        } ?: return
+        val del = Intent(Intent.ACTION_DELETE, Uri.parse("package:${match.activityInfo.packageName}")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(del)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun callPhoneNumber(number: String) {
+        val uri = Uri.fromParts("tel", number, null)
+        try {
+            if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                startActivity(Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                speak("Calling $number")
+            } else {
+                // If direct-call permission was not granted, open the dialer without placing the call.
+                startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                speak("Dialer opened. Please tap call to continue.")
+            }
+        } catch (_: SecurityException) {
+            startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            speak("Dialer opened. Please tap call to continue.")
+        } catch (_: Exception) {
+            speak("Could not open phone dialer")
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun callContactByName(name: String) {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
+        contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+            arrayOf("%$name%"), null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                val num = c.getString(1)
+                val callIntent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$num")).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                startActivity(callIntent)
+                speak("Calling ${c.getString(0)}")
+            } else speak("Contact $name not found")
+        }
+    }
+
 
     companion object {
         @Volatile private var active: PhoneAccessibilityService? = null
@@ -44,6 +429,30 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "com.canarabank.mobility", "com.bob.bobworld"
             )
             return pkg in known || listOf("bank", "upi", "wallet", "phonepe", "paytm").any { pkg.contains(it) }
+        }
+
+        fun isAgentCommand(command: String): Boolean {
+            val s = command.lowercase()
+            return listOf(
+                "open ", "open app", "उघड", "खोलो", "launch ", "start app",
+                "chatgpt", "youtube", "shorts", "next video", "previous video",
+                "पुढचा व्हिडिओ", "मागचा व्हिडिओ", "पुढचा video", "मागचा video",
+                "type ", "type:", "लिही ", "लिहा ", "टाइप ", "टाईप ",
+                "click ", "tap ", "क्लिक करा", "दाबा",
+                "call ", "कॉल कर", "फोन लाव", "फोन कर", "dial ",
+                "scroll ", "स्क्रोल", "read screen", "स्क्रीन वाच",
+                "uninstall ", "काढून टाक"
+            ).any { s.contains(it) }
+        }
+
+        fun startAgent(goal: String): Boolean {
+            val service = active ?: return false
+            if (financialAppActive) {
+                service.speak("Banking किंवा payment app सुरक्षिततेसाठी उघडे आहे. कृपया तेथील कृती स्वतः करा.")
+                return true
+            }
+            Thread { service.executeGoal(goal) }.start()
+            return true
         }
 
         fun execute(command: String): String? {
