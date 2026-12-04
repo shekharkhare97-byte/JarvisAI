@@ -513,6 +513,16 @@ class PhoneAccessibilityService : AccessibilityService() {
             ).any { s.contains(it) }
         }
 
+        fun pauseVoiceForPhoneCall() {
+            val service = active ?: return
+            service.mainHandler.post {
+                try { service.commandRecognizer?.cancel() } catch (_: Exception) {}
+                try { service.commandRecognizer?.destroy() } catch (_: Exception) {}
+                service.commandRecognizer = null
+                service.agentTts?.stop()
+            }
+        }
+
         fun beginVoiceCommand(): Boolean {
             val service = active ?: return false
             if (financialAppActive) {
