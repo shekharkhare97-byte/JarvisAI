@@ -125,8 +125,19 @@ class JarvisWakeWordService : Service() {
                         normalized.contains("ए जार्विस") ||
                         normalized.contains("हे जार्विस")
                     if (wake) {
-                        updateNotification("Hey JARVIS ऐकले • App उघडण्यासाठी tap करा")
-                        handler.postDelayed({ updateNotification("ऐकत आहे • Hey JARVIS"); scheduleRestart(700L) }, 5000L)
+                        updateNotification("Hey JARVIS ऐकले • तुमची कमांड ऐकत आहे")
+                        recognizer?.destroy()
+                        recognizer = null
+                        listening = false
+                        val started = PhoneAccessibilityService.beginVoiceCommand()
+                        if (!started) {
+                            updateNotification("JARVIS Accessibility सुरू करा")
+                            return
+                        }
+                        handler.postDelayed({
+                            updateNotification("ऐकत आहे • Hey JARVIS")
+                            scheduleRestart(1200L)
+                        }, 15000L)
                     } else {
                         scheduleRestart(500L)
                     }
