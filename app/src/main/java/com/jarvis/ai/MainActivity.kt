@@ -99,7 +99,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (!prefs.getBoolean("wake_word_configured", false)) {
             requestWakeWordPermissionIfNeeded()
         } else if (prefs.getBoolean("wake_word_enabled", false)) {
-            startWakeWordService()
+            val needsCallPermissions =
+                checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED
+            if (needsCallPermissions) requestWakeWordPermissionIfNeeded() else startWakeWordService()
         }
     }
 
