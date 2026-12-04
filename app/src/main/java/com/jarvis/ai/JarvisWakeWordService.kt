@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -30,6 +31,7 @@ class JarvisWakeWordService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    private var cpuWakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -73,6 +75,7 @@ class JarvisWakeWordService : Service() {
         if (intent?.action == ACTION_STOP) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
             stopRecognition()
+            releaseCpuWakeLock()
             stopForeground(true)
             stopSelf()
             return START_NOT_STICKY
@@ -83,6 +86,15 @@ class JarvisWakeWordService : Service() {
         }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
         try {
+            // Keep the CPU running while the screen is off so the foreground
+            // microphone recognizer can continue during the lock screen.
+            if (cpuWakeLock == null) {
+                val power = getSystemService(POWER_SERVICE) as PowerManager
+                cpuWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JarvisAI:WakeWord").apply {
+                    setReferenceCounted(false)
+                    acquire(6L * 60L * 60L * 1000L)
+                }
+            }
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             } else {
@@ -187,8 +199,14 @@ class JarvisWakeWordService : Service() {
         listening = false
     }
 
+    private fun releaseCpuWakeLock() {
+        try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) {}
+        cpuWakeLock = null
+    }
+
     override fun onDestroy() {
         stopRecognition()
+        releaseCpuWakeLock()
         super.onDestroy()
     }
 
