@@ -387,9 +387,13 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
-        if (low.startsWith("type ") || low.startsWith("लिही ")) {
-            val toType = goal.substringAfter(" ")
-            if (typeIntoFocusedOrEditable(toType)) speak("Typed") else speak("No text box found")
+        val typePrefixes = listOf("type ", "type:", "लिही ", "लिहा ", "टाइप ", "टाईप ", "मजकूर लिही ", "मजकूर टाइप करा ")
+        val typePrefix = typePrefixes.firstOrNull { low.startsWith(it) }
+        if (typePrefix != null) {
+            val toType = goal.substring(typePrefix.length).trim()
+            if (toType.isNotEmpty()) {
+                if (typeIntoFocusedOrEditable(toType)) speak("Typed") else speak("No text box found")
+            } else speak("What should I type?")
             return
         }
         if (low == "go home" || low == "home") {
@@ -424,10 +428,17 @@ class JarvisAccessibilityService : AccessibilityService() {
             Return ONLY valid JSON with one action:
             {"action": "open_app"|"click"|"type"|"scroll"|"back"|"home"|"call"|"uninstall"|"done", "target": "app name or contact", "nodeIndex": -1, "text": "text to type", "reply": "short spoken feedback"}
             Rules:
-            - To open ChatGPT/WhatsApp/any app, use "open_app" with target app name.
+            - Understand Marathi, Hindi, and English commands, including natural mixed-language speech.
+            - For requests such as "open ChatGPT and ask it [question]", first use "open_app" with target "ChatGPT".
+            - After opening an app, inspect the NEW screen UI on the next step; do not assume the old screen is still active.
+            - Find the message/search/editable field and use "type" with its exact nodeIndex and the complete requested text.
+            - If the user explicitly asked to ask/send/submit the message, then on the next step click the visible Send/Submit button. Do not send if the user only asked to draft or type.
+            - After sending, wait for the app response; inspect the screen again and scroll if needed. Read the visible response text and give the user a concise spoken summary in "reply".
+            - If a screen has no editable field or Send button, explain that instead of claiming success.
             - To tap a button/tab/status/project on screen, use "click" with exact "nodeIndex" from UI Elements.
-            - To type in a chat/search box, use "type" with "nodeIndex" of editable node and "text". (After typing, next step click Send button).
-            - To uninstall an app, use "uninstall" with app name, then click OK/Uninstall in next step.
+            - To uninstall an app, use "uninstall" with app name, then click OK/Uninstall in next step only when the user explicitly requested uninstall.
+            - Never enter or submit banking credentials, PINs, passwords, or OTPs; never initiate payments, transfers, purchases, or financial approvals. Leave those actions to the user.
+            - Never claim an action succeeded unless the UI confirms it.
             - Once goal is finished, return "done".
         """.trimIndent()
 
