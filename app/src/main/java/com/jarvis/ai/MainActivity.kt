@@ -565,6 +565,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             s.contains("display settings") || s.contains("brightness settings") || s.contains("डिस्प्ले सेटिंग") || s.contains("ब्राइटनेस सेटिंग") -> {
                 openSystemSettings(android.provider.Settings.ACTION_DISPLAY_SETTINGS, "Display Settings")
             }
+            s.contains("location settings") || s.contains("gps settings") || s.contains("लोकेशन सेटिंग") || s.contains("जीपीएस सेटिंग") || s.contains("स्थान सेटिंग") -> {
+                openSystemSettings(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS, "Location / GPS Settings")
+            }
+            s.contains("nfc settings") || s.contains("एनएफसी सेटिंग") || s.contains("nfc चालू") || s.contains("nfc बंद") -> {
+                openSystemSettings(android.provider.Settings.ACTION_NFC_SETTINGS, "NFC Settings")
+            }
+            s.contains("app notification settings") || s.contains("notification settings") || s.contains("नोटिफिकेशन सेटिंग") || s.contains("सूचना सेटिंग") -> {
+                try {
+                    val intent = Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", packageName)
+                    startActivity(intent)
+                    status.text = "APP NOTIFICATION SETTINGS OPENED"
+                    aiResponse.text = "J.A.R.V.I.S • PHONE SETTINGS\\n\\nJ.A.R.V.I.S च्या notifications बदलण्यासाठी सेटिंग्ज उघडल्या आहेत."
+                    speak("J.A.R.V.I.S च्या notification settings उघडल्या आहेत.")
+                    log("Opened app notification settings")
+                } catch (_: Exception) {
+                    openSystemSettings(android.provider.Settings.ACTION_SETTINGS, "Phone Settings")
+                }
+            }
             s.contains("battery") || s.contains("बॅटरी") || s.contains("बैटरी") || s.contains("चार्ज किती") || s.contains("कितना चार्ज") -> {
                 val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
                 val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
