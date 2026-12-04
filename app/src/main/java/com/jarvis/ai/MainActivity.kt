@@ -323,7 +323,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             var connection: HttpURLConnection? = null
             try {
                 val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
-                connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                val conn = (endpoint.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
                     readTimeout = 45000
@@ -331,6 +331,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                     setRequestProperty("x-goog-api-key", apiKey)
                 }
+                connection = conn
                 val systemText = "You are J.A.R.V.I.S, a helpful Android voice assistant. Reply naturally and concisely in the same language as the user's message. Support Marathi, Hindi and English. Never claim you performed phone actions. For calls, payments, messages, contacts or sensitive actions, explain that the user must review and confirm in the native app. Do not ask for or handle OTPs, passwords, UPI PINs or payment PINs."
                 val request = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
@@ -338,9 +339,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
                     put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 700))
                 }
-                connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                conn.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 if (code !in 200..299) {
                     val detail = try { JSONObject(body).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
