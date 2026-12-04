@@ -182,6 +182,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
         page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
         page.addView(actionButton("🌐  LANGUAGE / भाषा", false) { chooseVoiceLanguage() })
+        page.addView(actionButton("🛡  ENABLE PHONE CONTROL", false) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                speak("Accessibility Settings उघडले. J.A.R.V.I.S AI सेवा सुरू करण्यासाठी ती निवडा.")
+                log("Opened Accessibility Settings; user must enable J.A.R.V.I.S manually")
+            } catch (_: Exception) {
+                speak("Accessibility Settings उघडता आले नाही.")
+            }
+        })
         battery = text("--", 12, Color.WHITE, true, Gravity.CENTER)
         network = text("--", 12, Color.WHITE, true, Gravity.CENTER)
         page.addView(LinearLayout(this).apply {
