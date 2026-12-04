@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
@@ -316,6 +319,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 } else speak("काय शोधायचे ते सांगा.")
             }
+            s.contains("फोटो समजाव") || s.contains("फोटो ओळख") || s.contains("photo analysis") || s.contains("photo samjun") || s.contains("image") -> {
+                val pick = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE) }
+                try { startActivityForResult(Intent.createChooser(pick, "J.A.R.V.I.S • फोटो निवडा"), 72) }
+                catch (_: Exception) { speak("फोटो निवडण्याचा पर्याय उपलब्ध नाही.") }
+                status.text = "WAITING FOR PHOTO"
+                log("Waiting for a photo to analyze")
+            }
             s.contains("youtube") || s.contains("यूट्यूब") -> openPackage("com.google.android.youtube")
             s.contains("camera") || s.contains("कॅमेरा") || s.contains("फोटो काढ") || s.contains("फोटो काढ") -> {
                 try {
@@ -348,7 +358,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
 
-    private fun askGemini(prompt: String) {
+    private fun askGemini(prompt: String, imageUri: Uri? = null) {
         val apiKey = ApiKeyVault.read(this)
         if (apiKey.isNullOrBlank()) {
             status.text = "GEMINI KEY REQUIRED"
@@ -371,10 +381,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 connection = conn
                 val systemText = "You are J.A.R.V.I.S, a helpful Android voice assistant. Reply naturally and concisely in the same language as the user's message. Support Marathi, Hindi and English. Never claim you performed phone actions. For calls, payments, messages, contacts or sensitive actions, explain that the user must review and confirm in the native app. Do not ask for or handle OTPs, passwords, UPI PINs or payment PINs."
+                val userParts = JSONArray().put(JSONObject().put("text", prompt))
+                if (imageUri != null) {
+                    val bitmap = contentResolver.openInputStream(imageUri).use { input -> BitmapFactory.decodeStream(input) }
+                        ?: throw Exception("फोटो वाचता आला नाही.")
+                    val scale = minOf(1f, 1280f / maxOf(bitmap.width, bitmap.height))
+                    val resized = if (scale < 1f) BitmapFactory.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
+                    val bytes = java.io.ByteArrayOutputStream().use { out -> resized.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out); out.toByteArray() }
+                    if (resized !== bitmap) resized.recycle()
+                    bitmap.recycle()
+                    userParts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))))
+                }
                 val request = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
-                    put("contents", JSONArray().put(JSONObject().put("role", "user")
-                        .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                    put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", userParts)))
                     put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 700))
                 }
                 conn.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
@@ -414,6 +434,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 connection?.disconnect()
             }
         }.start()
+    }
+
+    @Deprecated("Handled for Android photo picker result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 72 && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) {
+                aiResponse.text = "फोटो तपासत आहे..."
+                status.text = "GEMINI AI • ANALYZING PHOTO"
+                log("Photo selected; sending image for AI analysis")
+                askGemini("या फोटोचे निरीक्षण करून मराठीत समजावून सांगा. दिसणाऱ्या वस्तू, भाज्या/फळे असल्यास त्यांची नावे आणि स्थिती सांगा. जे स्पष्ट दिसत नाही त्याबद्दल अंदाज बांधू नका.", uri)
+            }
+        }
     }
 
     private fun chooseVoiceLanguage() {
