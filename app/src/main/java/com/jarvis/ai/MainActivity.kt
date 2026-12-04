@@ -475,7 +475,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speak("आवाज कमी केला.")
                 log("Lowered media volume")
             }
-            s.contains("mute") || s.contains("आवाज म्यूट") || s.contains("मूक करा") -> {
+            (s.contains("mute") && !s.contains("unmute")) || s.contains("आवाज म्यूट") || s.contains("मूक करा") -> {
                 val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                 audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, android.media.AudioManager.FLAG_SHOW_UI)
                 status.text = "MEDIA MUTED"
