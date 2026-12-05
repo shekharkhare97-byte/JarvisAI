@@ -41,6 +41,8 @@ class JarvisWakeWordService : Service() {
         private const val KEY_CONVERSATION = "conversation_mode_enabled"
         @Volatile private var runningInstance: JarvisWakeWordService? = null
 
+        fun isRunning(): Boolean = runningInstance != null
+
         // Called after a command finishes in hands-free conversation mode.
         fun resumeConversationAfterCommand() {
             runningInstance?.let { service ->
