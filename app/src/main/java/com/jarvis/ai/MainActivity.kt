@@ -85,6 +85,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     setOrbListening(true)
                     setOrbProcessing()
                     status.text = "JARVIS • कमांडवर काम सुरू"
+                    val finalText = intent.getStringExtra(JarvisWakeWordService.EXTRA_PARTIAL_TEXT).orEmpty().trim()
+                    if (finalText.isNotBlank()) {
+                        aiResponse.text = "J.A.R.V.I.S • विचार करत आहे...\n\n$finalText"
+                    }
                 }
                 JarvisWakeWordService.STATE_STOPPED -> {
                     setOrbListening(false)
