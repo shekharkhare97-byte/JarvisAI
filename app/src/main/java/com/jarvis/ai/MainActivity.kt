@@ -75,6 +75,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 JarvisWakeWordService.STATE_PROCESSING -> {
                     setOrbListening(true)
+                    setOrbProcessing()
                     status.text = "JARVIS • कमांडवर काम सुरू"
                 }
                 JarvisWakeWordService.STATE_STOPPED -> {
@@ -621,6 +622,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             bottomMargin = dp(8)
         })
         setContentView(root)
+    }
+
+    private fun setOrbProcessing() {
+        orbCaption?.text = "THINKING • ONE MOMENT"
+        orbCaption?.setTextColor(Color.rgb(111, 177, 235))
+        orbCore?.text = "✦\nJ"
+        orbCore?.setTextColor(Color.rgb(155, 225, 255))
     }
 
     private fun setOrbListening(active: Boolean) {
