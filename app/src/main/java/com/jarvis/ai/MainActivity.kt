@@ -738,8 +738,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         if (requestCode == 7103) {
             val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
-                .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", audioGranted).apply()
+            val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            val conversationMode = prefs.getBoolean("conversation_mode_enabled", false)
+            prefs.edit()
+                .putBoolean("wake_word_configured", true)
+                .putBoolean("wake_word_enabled", audioGranted && !conversationMode)
+                .apply()
             if (audioGranted) {
                 startWakeWordService()
                 Toast.makeText(this, "Hey JARVIS सुरू केले. आता Microphone foreground notification दिसेल.", Toast.LENGTH_LONG).show()
