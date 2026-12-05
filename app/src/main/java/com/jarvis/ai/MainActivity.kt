@@ -430,9 +430,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             else -> "Good evening,"
         }
         greetWords.addView(text(greetingText, 21, Color.rgb(185, 199, 226), true, Gravity.START))
-        greetWords.addView(text("dost", 34, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
+        greetWords.addView(text("How can I help?", 27, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
         greeting.addView(greetWords, LinearLayout.LayoutParams(0, dp(92), 1f))
-        val energy = text("✦  JARVIS\nONLINE", 14, ink, true, Gravity.CENTER).apply {
+        val energy = text("✦  JARVIS\nREADY", 14, ink, true, Gravity.CENTER).apply {
             background = cardBackground(25)
             elevation = dp(7).toFloat()
             setPadding(dp(18), dp(10), dp(18), dp(10))
@@ -457,12 +457,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "✧\nJ"
             textSize = 43f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(255, 203, 111))
+            setTextColor(Color.rgb(125, 205, 255))
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(0, 0, 0), Color.rgb(5, 8, 15), Color.rgb(13, 20, 34))).apply {
                 shape = GradientDrawable.OVAL
-                setStroke(dp(5), Color.rgb(232, 115, 153))
+                setStroke(dp(5), Color.rgb(65, 155, 255))
             }
             elevation = dp(12).toFloat()
             setOnClickListener { listen() }
@@ -498,7 +498,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val now = SimpleDateFormat("d", Locale.getDefault()).format(Date())
         val day = SimpleDateFormat("EEE, MMM", Locale.getDefault()).format(Date())
-        val weatherTile = infoTile("☀", "Mausam", "Ask JARVIS", "Tap for weather update").apply { setOnClickListener { runCommand("आजचे हवामान सांगा") } }; tiles.addView(weatherTile, LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
+        val weatherTile = infoTile("✦", "Quick Ask", "Ask JARVIS", "Tap to start voice").apply { setOnClickListener { listen() } }; tiles.addView(weatherTile, LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
         tiles.addView(infoTile("▣", "Aaj", now, day), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(3); rightMargin = dp(3); topMargin = dp(18) })
         tiles.addView(infoTile("✦", "Talk to JARVIS", "Ready", "Tap to start voice").apply { setOnClickListener { listen() } }, LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(6); topMargin = dp(18) })
         page.addView(tiles)
