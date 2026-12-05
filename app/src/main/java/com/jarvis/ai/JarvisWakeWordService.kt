@@ -32,6 +32,21 @@ class JarvisWakeWordService : Service() {
         private const val NOTIFICATION_ID = 7103
         private const val PREFS = "jarvis_settings"
         private const val KEY_ENABLED = "wake_word_enabled"
+        @Volatile private var runningInstance: JarvisWakeWordService? = null
+
+        // Called after the spoken command and any agent actions have completed.
+        fun resumeAfterCommand() {
+            runningInstance?.let { service ->
+                service.handler.post {
+                    if (!service.callInProgress &&
+                        service.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
+                    ) {
+                        service.updateNotification("ऐकत आहे • Hey JARVIS")
+                        service.scheduleRestart(1400L)
+                    }
+                }
+            }
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -99,6 +114,7 @@ class JarvisWakeWordService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        runningInstance = this
         callTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
@@ -228,12 +244,12 @@ class JarvisWakeWordService : Service() {
                         val started = PhoneAccessibilityService.beginVoiceCommand()
                         if (!started) {
                             updateNotification("JARVIS Accessibility सुरू करा")
+                            scheduleRestart(1800L)
                             return
                         }
-                        handler.postDelayed({
-                            updateNotification("ऐकत आहे • Hey JARVIS")
-                            scheduleRestart(1200L)
-                        }, 15000L)
+                        // Do not use a fixed 15-second timer here. A long-running
+                        // Gemini task must finish before the wake listener restarts.
+                        updateNotification("कमांडवर काम सुरू आहे")
                     } else {
                         scheduleRestart(500L)
                     }
@@ -281,6 +297,7 @@ class JarvisWakeWordService : Service() {
     }
 
     override fun onDestroy() {
+        if (runningInstance === this) runningInstance = null
         stopRecognition()
         releaseCpuWakeLock()
         if (phoneReceiverRegistered) {
