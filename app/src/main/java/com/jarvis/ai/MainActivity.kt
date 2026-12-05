@@ -59,6 +59,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var ringAnimator: ObjectAnimator? = null
     private var innerRingAnimator: ObjectAnimator? = null
     private var pulseAnimator: ObjectAnimator? = null
+    @Volatile private var geminiRequestInFlight = false
 
     private val bg = Color.rgb(2, 10, 23)
     private val panel = Color.rgb(5, 22, 42)
@@ -1361,6 +1362,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             showApiKeySetup()
             return
         }
+        if (geminiRequestInFlight) {
+            Toast.makeText(this, "JARVIS आधीच्या प्रश्नाचे उत्तर तयार करत आहे. कृपया थोडा थांबा.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        geminiRequestInFlight = true
         saveChatTurn("You", prompt + if (imageUri != null) "  [फोटो जोडला]" else "")
         status.text = "GEMINI AI • CONNECTING..."
         if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connecting..."; aiConnectionState.setTextColor(cyan) }
@@ -1508,6 +1514,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     saveChatTurn("JARVIS", "Gemini Error: $message")
                     speak("Gemini शी जोडताना अडचण आली. $message")
                 }
+            } finally {
+                geminiRequestInFlight = false
             }
         }.start()
     }
