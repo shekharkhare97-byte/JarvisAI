@@ -1670,10 +1670,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val voices = try {
             engine.voices.orEmpty().filter { it.locale.language == locale.language }
-                .sortedWith(compareByDescending<android.speech.tts.Voice> {
-                    val name = it.name.lowercase(Locale.ROOT)
-                    listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
-                }.thenBy { it.isNetworkConnectionRequired }.thenByDescending { it.quality })
+                // Prefer the best-quality installed voice; network voices can sound
+                // more natural than compact offline voices when the phone provides them.
+                .sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }
+                    .thenByDescending { it.isNetworkConnectionRequired }
+                    .thenBy { it.name })
         } catch (_: Exception) { emptyList() }
         if (voices.isEmpty()) {
             AlertDialog.Builder(this).setTitle("Installed voices")
@@ -1682,8 +1683,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val labels = voices.map {
-            val kind = if (listOf("female", "woman", "feminine", "sfg").any { tag -> it.name.lowercase(Locale.ROOT).contains(tag) }) " • feminine" else ""
-            "${it.name}$kind • ${if (it.isNetworkConnectionRequired) "online" else "offline"}"
+            val quality = when {
+                it.quality >= android.speech.tts.Voice.QUALITY_HIGH -> "high quality"
+                it.quality >= android.speech.tts.Voice.QUALITY_NORMAL -> "standard quality"
+                else -> "basic quality"
+            }
+            "${it.name} • $quality • ${if (it.isNetworkConnectionRequired) "online" else "offline"}"
         }.toTypedArray()
         val saved = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_name", null)
         val selected = voices.indexOfFirst { it.name == saved }.coerceAtLeast(0)
@@ -1693,8 +1698,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     engine.voice = voices[which]
                     getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                         .putString("voice_name", voices[which].name).apply()
-                    engine.setSpeechRate(0.91f)
-                    engine.setPitch(1.08f)
+                    engine.setSpeechRate(0.96f)
+                    engine.setPitch(1.0f)
                     status.text = "VOICE SELECTED"
                     log("Installed speech voice selected: ${voices[which].name}")
                     restartActiveVoiceListenerForSettingsChange()
@@ -2194,8 +2199,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .thenByDescending { it.quality }
         ).firstOrNull()
         if (selected != null) engine.voice = selected else engine.language = locale
-        engine.setSpeechRate(0.91f)
-        engine.setPitch(1.08f)
+        engine.setSpeechRate(0.96f)
+        engine.setPitch(1.0f)
     }
 
     private fun speak(value: String) {
