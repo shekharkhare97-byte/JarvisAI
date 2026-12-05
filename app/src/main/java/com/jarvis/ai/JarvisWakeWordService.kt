@@ -180,8 +180,8 @@ class JarvisWakeWordService : Service() {
                         .thenByDescending { it.quality }
                 ).firstOrNull()
                 if (voice != null) callTts?.voice = voice else callTts?.language = locale
-                callTts?.setSpeechRate(0.91f)
-                callTts?.setPitch(1.08f)
+                callTts?.setSpeechRate(0.96f)
+                callTts?.setPitch(1.0f)
                 callTts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     private fun resumeAfterNotice(id: String?) {
                         if (id == "jarvis-accessibility-required") {
@@ -234,8 +234,8 @@ class JarvisWakeWordService : Service() {
                     .thenByDescending { it.quality }
             ).firstOrNull()
             if (voice != null) engine.voice = voice else engine.language = locale
-            engine.setSpeechRate(0.91f)
-            engine.setPitch(1.08f)
+            engine.setSpeechRate(0.96f)
+            engine.setPitch(1.0f)
         } catch (_: Exception) {
             try { engine.language = locale } catch (_: Exception) {}
         }
