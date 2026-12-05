@@ -1275,6 +1275,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun openSettingsDialog() {
         val options = arrayOf(
             "Voice language / भाषा",
+            "Choose installed voice / आवाज निवडा",
             "Change Gemini API Key",
             "Phone Control / Accessibility",
             "Enable Hey JARVIS (background mic)",
@@ -1291,20 +1292,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setItems(options) { dialog, which ->
                 when (which) {
                     0 -> chooseVoiceLanguage()
-                    1 -> showApiKeySetup()
-                    2 -> showAccessibilityDisclosure()
-                    3 -> requestWakeWordPermissionIfNeeded()
-                    4 -> stopWakeWordService()
-                    5 -> openBackgroundBatterySettings()
-                    6 -> stopJarvisBackground()
-                    7 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
-                    8 -> {
+                    1 -> chooseInstalledVoice()
+                    2 -> showApiKeySetup()
+                    3 -> showAccessibilityDisclosure()
+                    4 -> requestWakeWordPermissionIfNeeded()
+                    5 -> stopWakeWordService()
+                    6 -> openBackgroundBatterySettings()
+                    7 -> stopJarvisBackground()
+                    8 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
+                    9 -> {
                         tts?.stop()
                         status.text = "VOICE OUTPUT STOPPED"
                         log("Voice output stopped from Settings")
                     }
-                    9 -> stopListening()
-                    10 -> configureMessageAnnouncements()
+                    10 -> stopListening()
+                    11 -> configureMessageAnnouncements()
                 }
                 dialog.dismiss()
             }
@@ -1345,6 +1347,54 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             .setNegativeButton("CANCEL", null)
             .show()
+    }
+
+    private fun chooseInstalledVoice() {
+        val engine = tts
+        if (engine == null) {
+            Toast.makeText(this, "Voice engine अजून तयार नाही.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val locale = when (voiceLanguage) {
+            "hi-IN" -> Locale("hi", "IN")
+            "en-IN" -> Locale("en", "IN")
+            else -> Locale("mr", "IN")
+        }
+        val voices = try {
+            engine.voices.orEmpty().filter { it.locale.language == locale.language }
+                .sortedWith(compareByDescending<android.speech.tts.Voice> {
+                    val name = it.name.lowercase(Locale.ROOT)
+                    listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
+                }.thenBy { it.isNetworkConnectionRequired }.thenByDescending { it.quality })
+        } catch (_: Exception) { emptyList() }
+        if (voices.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Installed voices")
+                .setMessage("या भाषेसाठी फोनमध्ये वेगळे voice packs उपलब्ध नाहीत. Android Settings → Text-to-speech output मध्ये voice install करा.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = voices.map {
+            val kind = if (listOf("female", "woman", "feminine", "sfg").any { tag -> it.name.lowercase(Locale.ROOT).contains(tag) }) " • feminine" else ""
+            "${it.name}$kind • ${if (it.isNetworkConnectionRequired) "online" else "offline"}"
+        }.toTypedArray()
+        val saved = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_name", null)
+        val selected = voices.indexOfFirst { it.name == saved }.coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("J.A.R.V.I.S • Choose voice")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                try {
+                    engine.voice = voices[which]
+                    getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                        .putString("voice_name", voices[which].name).apply()
+                    engine.setSpeechRate(0.91f)
+                    engine.setPitch(1.08f)
+                    status.text = "VOICE SELECTED"
+                    log("Installed speech voice selected: ${voices[which].name}")
+                    speak("नमस्कार! मी JARVIS आहे. आता माझा आवाज ऐका.")
+                } catch (_: Exception) {
+                    Toast.makeText(this, "हा आवाज निवडता आला नाही.", Toast.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+            }.setNegativeButton("CLOSE", null).show()
     }
 
     private fun chooseVoiceLanguage() {
