@@ -746,7 +746,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .apply()
             if (audioGranted) {
                 startWakeWordService()
-                Toast.makeText(this, "Hey JARVIS सुरू केले. आता Microphone foreground notification दिसेल.", Toast.LENGTH_LONG).show()
+                val startedMessage = if (conversationMode) {
+                    "Conversation Mode सुरू केले. आता Microphone foreground notification दिसेल."
+                } else {
+                    "Hey JARVIS सुरू केले. आता Microphone foreground notification दिसेल."
+                }
+                Toast.makeText(this, startedMessage, Toast.LENGTH_LONG).show()
             } else {
                 Toast.makeText(this, "Hey JARVIS साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
             }
