@@ -404,7 +404,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
         lastApiError = "No response from Gemini."
         // Try the selected model first, then the supported low-latency Flash-Lite fallback.
-        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
+        val models = listOf(primary, "gemini-3.8-flash").distinct()
         for (m in models) {
             for (attempt in 0..2) {
                 val res = callGemini(apiKey, m, prompt)
