@@ -36,8 +36,24 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
+        // Accessibility can connect after the wake-word service was recreated
+        // during an ongoing call. Initialize the safety gate from live phone state.
+        phoneCallActive = isPhoneCallCurrentlyActive()
         agentTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) configureAgentVoice()
+        }
+    }
+
+    private fun isPhoneCallCurrentlyActive(): Boolean {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            return false
+        }
+        return try {
+            val state = (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState
+            state != TelephonyManager.CALL_STATE_IDLE
+        } catch (_: Exception) {
+            // Fail closed: if call state cannot be read, don't start phone automation.
+            true
         }
     }
 
@@ -297,7 +313,12 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
-        if (phoneCallActive) return
+        // Check both the broadcast-driven flag and live telephony state. This
+        // closes the small race where Android delivers a call-state change late.
+        if (phoneCallActive || isPhoneCallCurrentlyActive()) {
+            phoneCallActive = true
+            return
+        }
         if (step >= 10) { speakAndResume("Task stopped"); return }
         if (financialAppActive) { speakAndResume("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे."); return }
         val apiKey = ApiKeyVault.read(this).orEmpty()
@@ -724,8 +745,10 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         fun pauseVoiceForPhoneCall() {
             val service = active ?: return
+            // Set the volatile gate immediately, before posting audio cleanup, so
+            // a background Gemini worker cannot execute a stale action in the gap.
+            service.phoneCallActive = true
             service.mainHandler.post {
-                service.phoneCallActive = true
                 try { service.commandRecognizer?.cancel() } catch (_: Exception) {}
                 try { service.commandRecognizer?.destroy() } catch (_: Exception) {}
                 service.commandRecognizer = null
