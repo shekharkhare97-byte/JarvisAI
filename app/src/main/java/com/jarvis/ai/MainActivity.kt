@@ -1716,7 +1716,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val available = try { engine.voices.orEmpty().filter { it.locale.language == locale.language } } catch (_: Exception) { emptyList() }
         val exactRegion = available.filter { it.locale.country.equals(locale.country, true) }
         val candidates = if (exactRegion.isNotEmpty()) exactRegion else available
-        val selected = candidates.sortedWith(
+        val preferredName = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_name", null)
+        val preferred = candidates.firstOrNull { it.name == preferredName }
+        val selected = preferred ?: candidates.sortedWith(
             compareByDescending<android.speech.tts.Voice> {
                 val n = it.name.lowercase(Locale.ROOT)
                 listOf("female", "woman", "feminine", "sfg").any { tag -> n.contains(tag) }
