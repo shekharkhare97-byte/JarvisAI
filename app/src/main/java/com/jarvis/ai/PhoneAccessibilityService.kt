@@ -336,21 +336,32 @@ class PhoneAccessibilityService : AccessibilityService() {
                     } else speak("Could not type")
                 }
                 "scroll" -> {
-                    rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                    Thread.sleep(1000)
-                    runAgentLoop(goal, step + 1, history)
+                    val moved = rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                    if (moved) {
+                        Thread.sleep(1000)
+                        runAgentLoop(goal, step + 1, history)
+                    } else speak("या स्क्रीनवर पुढे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
                 }
                 "scroll_back" -> {
-                    rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-                    Thread.sleep(1000)
-                    runAgentLoop(goal, step + 1, history)
+                    val moved = rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+                    if (moved) {
+                        Thread.sleep(1000)
+                        runAgentLoop(goal, step + 1, history)
+                    } else speak("या स्क्रीनवर मागे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
                 }
                 "back" -> {
-                    performGlobalAction(GLOBAL_ACTION_BACK)
-                    Thread.sleep(1000)
-                    runAgentLoop(goal, step + 1, history)
+                    val moved = performGlobalAction(GLOBAL_ACTION_BACK)
+                    if (moved) {
+                        Thread.sleep(1000)
+                        runAgentLoop(goal, step + 1, history)
+                    } else speak("Back कृती करता आली नाही.")
                 }
-                "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+                "home" -> {
+                    if (performGlobalAction(GLOBAL_ACTION_HOME)) {
+                        Thread.sleep(1000)
+                        runAgentLoop(goal, step + 1, history)
+                    } else speak("Home स्क्रीन उघडता आली नाही.")
+                }
                 "call" -> callContactByName(target)
                 "uninstall" -> {
                     uninstallAppByName(target)
