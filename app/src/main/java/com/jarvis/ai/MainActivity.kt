@@ -506,7 +506,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         0 -> scroll.smoothScrollTo(0, 0)
                         1 -> runCommand("camera open")
                         2 -> listen()
-                        3 -> openSettingsDialog()
+                        3 -> showMemoriesDialog()
                         4 -> {
                             command.requestFocus()
                             scroll.post { scroll.smoothScrollTo(0, chatRow.top) }
@@ -1602,6 +1602,49 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) { startActivity(launch); log("Opened $pkg") }
         else { speak("हे अॅप फोनमध्ये सापडले नाही."); log("$pkg not installed") }
+    }
+
+    private fun showMemoriesDialog() {
+        val prefs = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
+        val saved = prefs.getStringSet("notes", emptySet())?.toMutableList() ?: mutableListOf()
+        val input = EditText(this).apply {
+            hint = "आजची आठवण किंवा महत्त्वाची नोंद लिहा..."
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            minLines = 2
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 29, 40))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(65, 155, 255))
+            }
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+            addView(input, LinearLayout.LayoutParams(-1, -2))
+            val history = if (saved.isEmpty()) "अजून कोणतीही आठवण सेव्ह केलेली नाही." else saved.asReversed().joinToString("  •  ")
+            addView(text(history, 14, Color.rgb(220, 228, 242), false, Gravity.START).apply { setPadding(0, dp(16), 0, dp(8)) })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("✦  JARVIS • Yaadein")
+            .setView(content)
+            .setPositiveButton("Save memory", null)
+            .setNegativeButton("Close", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val note = input.text.toString().trim()
+                if (note.isNotEmpty()) {
+                    saved.add(note)
+                    prefs.edit().putStringSet("notes", saved.toSet()).apply()
+                    log("A memory was saved")
+                    speak("ही आठवण सेव्ह केली आहे.")
+                    dialog.dismiss()
+                } else input.error = "आठवण लिहा"
+            }
+        }
+        dialog.show()
     }
 
     private fun log(message: String) {
