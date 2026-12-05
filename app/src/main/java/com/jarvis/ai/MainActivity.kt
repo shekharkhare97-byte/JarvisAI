@@ -726,18 +726,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         if (requestCode == 7103) {
             val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            val phoneGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-            val answerGranted = checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
             getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                 .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", audioGranted).apply()
             if (audioGranted) {
                 startWakeWordService()
-                val message = when {
-                    phoneGranted && answerGranted -> "Hey JARVIS सुरू केले. Incoming call announcement आणि voice answer/end permission मिळाली."
-                    !phoneGranted -> "Hey JARVIS सुरू केले; incoming call ओळखण्यासाठी Phone permission द्या."
-                    else -> "Hey JARVIS सुरू झाले; voice ने call उचलण्यासाठी Answer calls permission द्या."
-                }
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Hey JARVIS सुरू केले. आता Microphone foreground notification दिसेल.", Toast.LENGTH_LONG).show()
             } else {
                 Toast.makeText(this, "Hey JARVIS साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
             }
