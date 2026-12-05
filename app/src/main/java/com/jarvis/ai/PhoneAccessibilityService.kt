@@ -31,6 +31,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private var commandRecognizer: SpeechRecognizer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var lastApiError: String = ""
+    @Volatile private var phoneCallActive: Boolean = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -296,6 +297,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
+        if (phoneCallActive) return
         if (step >= 10) { speakAndResume("Task stopped"); return }
         if (financialAppActive) { speakAndResume("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे."); return }
         val apiKey = ApiKeyVault.read(this).orEmpty()
@@ -355,6 +357,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             val text = obj.optString("text", "")
             val reply = obj.optString("reply", "")
 
+            // A phone call may begin while Gemini is responding. Do not execute
+            // the stale screen action after the call has taken audio focus.
+            if (phoneCallActive) return
             history.add("$action($target,$idx)")
 
             when (action) {
@@ -722,9 +727,16 @@ class PhoneAccessibilityService : AccessibilityService() {
             service.mainHandler.post {
                 try { service.commandRecognizer?.cancel() } catch (_: Exception) {}
                 try { service.commandRecognizer?.destroy() } catch (_: Exception) {}
+                service.phoneCallActive = true
+                try { service.commandRecognizer?.cancel() } catch (_: Exception) {}
+                try { service.commandRecognizer?.destroy() } catch (_: Exception) {}
                 service.commandRecognizer = null
                 service.agentTts?.stop()
             }
+        }
+
+        fun resumeVoiceAfterPhoneCall() {
+            active?.let { service -> service.mainHandler.post { service.phoneCallActive = false } }
         }
 
         fun beginVoiceCommand(): Boolean {
