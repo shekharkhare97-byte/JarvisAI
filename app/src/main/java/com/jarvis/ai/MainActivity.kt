@@ -1652,23 +1652,39 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         activityLog.text = "✓  $message\n✓  Last update: $time"
     }
 
+    private fun currentVoiceLocale(): Locale = when (voiceLanguage) {
+        "hi-IN" -> Locale("hi", "IN")
+        "en-IN" -> Locale("en", "IN")
+        else -> Locale("mr", "IN")
+    }
+
+    // Prefer a locally installed feminine-sounding voice when the speech engine exposes one.
+    // Voice names/gender are provider-defined, so always retain a language-matched fallback.
+    private fun configureJarvisVoice() {
+        val engine = tts ?: return
+        val locale = currentVoiceLocale()
+        val available = try { engine.voices.orEmpty().filter { it.locale.language == locale.language } } catch (_: Exception) { emptyList() }
+        val exactRegion = available.filter { it.locale.country.equals(locale.country, true) }
+        val candidates = if (exactRegion.isNotEmpty()) exactRegion else available
+        val selected = candidates.sortedWith(
+            compareByDescending<android.speech.tts.Voice> {
+                val n = it.name.lowercase(Locale.ROOT)
+                listOf("female", "woman", "feminine", "sfg").any { tag -> n.contains(tag) }
+            }.thenBy { it.isNetworkConnectionRequired }
+                .thenByDescending { it.quality }
+        ).firstOrNull()
+        if (selected != null) engine.voice = selected else engine.language = locale
+        engine.setSpeechRate(0.91f)
+        engine.setPitch(1.08f)
+    }
+
     private fun speak(value: String) {
-        val locale = when (voiceLanguage) { "hi-IN" -> Locale("hi", "IN"); "en-IN" -> Locale("en", "IN"); else -> Locale("mr", "IN") }
-        tts?.language = locale
-        // Use a slightly calmer, conversational delivery with the phone's installed TTS voice.
-        tts?.setSpeechRate(0.94f)
-        tts?.setPitch(1.04f)
+        configureJarvisVoice()
         tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
 
     override fun onInit(result: Int) {
-        if (result == TextToSpeech.SUCCESS) {
-            tts?.language = when (voiceLanguage) {
-                "hi-IN" -> Locale("hi", "IN")
-                "en-IN" -> Locale("en", "IN")
-                else -> Locale("mr", "IN")
-            }
-        }
+        if (result == TextToSpeech.SUCCESS) configureJarvisVoice()
     }
 
     private fun text(value: String, size: Int, color: Int, bold: Boolean, gravityValue: Int) = TextView(this).apply {
