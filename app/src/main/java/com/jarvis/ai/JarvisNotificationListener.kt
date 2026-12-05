@@ -1,0 +1,87 @@
+package com.jarvis.ai
+
+import android.app.Notification
+import android.content.Context
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+
+/**
+ * Announces visible SMS and WhatsApp notifications only after the user
+ * explicitly enables JARVIS in Android's Notification Access settings.
+ * Does not open apps, send replies, or bypass notification privacy settings.
+ */
+class JarvisNotificationListener : NotificationListenerService() {
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val announced = LinkedHashSet<String>()
+
+    override fun onCreate() {
+        super.onCreate()
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) applyVoiceLanguage()
+        }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        sbn ?: return
+        if (sbn.isOngoing || sbn.packageName == packageName) return
+        if (!isSupportedMessageApp(sbn.packageName)) return
+
+        val extras = sbn.notification?.extras ?: return
+        val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
+        if (body.isBlank() || body == "1 new message" || body == "New message") return
+
+        val key = "${sbn.key}:${sbn.postTime}"
+        synchronized(announced) {
+            if (!announced.add(key)) return
+            while (announced.size > 80) announced.remove(announced.first())
+        }
+
+        val prefs = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("announce_messages", true)) return
+        val language = prefs.getString("voice_language", "mr-IN") ?: "mr-IN"
+        val prefix = when (language) {
+            "hi-IN" -> "नया संदेश। ${sender.ifBlank { "अज्ञात प्रेषक" }} ने भेजा है।"
+            "en-IN" -> "New message from ${sender.ifBlank { "unknown sender" }}."
+            else -> "नवीन मेसेज. ${sender.ifBlank { "अनोळखी व्यक्ती" }} यांचा मेसेज."
+        }
+        val announcement = "$prefix $body"
+        if (ttsReady) {
+            applyVoiceLanguage()
+            tts?.speak(announcement, TextToSpeech.QUEUE_ADD, null, "jarvis-notification-${sbn.postTime}")
+        }
+    }
+
+    private fun isSupportedMessageApp(pkg: String): Boolean {
+        val p = pkg.lowercase(Locale.ROOT)
+        return p == "com.whatsapp" ||
+            p == "com.whatsapp.w4b" ||
+            p == "com.google.android.apps.messaging" ||
+            p == "com.android.messaging" ||
+            p == "com.samsung.android.messaging" ||
+            p == "com.android.mms"
+    }
+
+    private fun applyVoiceLanguage() {
+        val language = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
+            .getString("voice_language", "mr-IN") ?: "mr-IN"
+        val locale = when (language) {
+            "hi-IN" -> Locale("hi", "IN")
+            "en-IN" -> Locale("en", "IN")
+            else -> Locale("mr", "IN")
+        }
+        tts?.language = locale
+    }
+
+    override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+}
