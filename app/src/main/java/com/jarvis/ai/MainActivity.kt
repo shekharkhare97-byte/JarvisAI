@@ -342,7 +342,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER_VERTICAL
         }
         val greetWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        greetWords.addView(text("Good morning,", 21, Color.rgb(185, 199, 226), true, Gravity.START))
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val greetingText = when {
+            hour < 12 -> "Good morning,"
+            hour < 17 -> "Good afternoon,"
+            else -> "Good evening,"
+        }
+        greetWords.addView(text(greetingText, 21, Color.rgb(185, 199, 226), true, Gravity.START))
         greetWords.addView(text("dost", 34, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
         greeting.addView(greetWords, LinearLayout.LayoutParams(0, dp(92), 1f))
         val energy = text("⚡  1\nEnergy", 16, ink, true, Gravity.CENTER).apply {
@@ -524,7 +530,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         orbCore?.text = if (active) "◉\nJ" else "✧\nJ"
         orbRing?.alpha = if (active) 1f else 0.82f
         orbCore?.alpha = if (active) 1f else 0.92f
-        ringAnimator?.duration = if (active) 4200L else 16000L
+        ringAnimator?.let { animator ->
+            val nextDuration = if (active) 4200L else 16000L
+            if (animator.duration != nextDuration) {
+                animator.cancel()
+                animator.duration = nextDuration
+                animator.start()
+            }
+        }
         orbCore?.setTextColor(if (active) Color.rgb(105, 205, 255) else Color.rgb(255, 203, 111))
     }
 
