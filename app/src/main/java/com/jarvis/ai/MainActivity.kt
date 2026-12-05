@@ -402,10 +402,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         top.addView(menu, LinearLayout.LayoutParams(dp(58), dp(58)))
         menu.setOnClickListener { openSettingsDialog() }
-        top.addView(text("JARVIS", 30, ink, true, Gravity.CENTER_VERTICAL).apply {
+        val brandBlock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), 0, 0, 0)
-            letterSpacing = 0.02f
-        }, LinearLayout.LayoutParams(0, dp(58), 1f))
+            addView(text("JARVIS", 27, ink, true, Gravity.START).apply {
+                letterSpacing = 0.08f
+            })
+            addView(text("PERSONAL AI ASSISTANT", 9, Color.rgb(111, 177, 235), true, Gravity.START).apply {
+                letterSpacing = 0.16f
+                setPadding(0, dp(2), 0, 0)
+            })
+        }
+        top.addView(brandBlock, LinearLayout.LayoutParams(0, dp(58), 1f))
         val bell = TextView(this).apply {
             text = "🔔"
             textSize = 26f
@@ -431,6 +440,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         greetWords.addView(text(greetingText, 21, Color.rgb(185, 199, 226), true, Gravity.START))
         greetWords.addView(text("How can I help?", 27, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
+        greetWords.addView(text("Your voice-first AI companion", 12, Color.rgb(132, 151, 181), false, Gravity.START).apply {
+            setPadding(0, dp(6), 0, 0)
+        })
         greeting.addView(greetWords, LinearLayout.LayoutParams(0, dp(92), 1f))
         val energy = text("✦  JARVIS\nREADY", 14, ink, true, Gravity.CENTER).apply {
             background = cardBackground(25)
