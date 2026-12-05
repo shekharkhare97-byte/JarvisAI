@@ -57,6 +57,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var orbCore: TextView? = null
     private var orbCaption: TextView? = null
     private var ringAnimator: ObjectAnimator? = null
+    private var innerRingAnimator: ObjectAnimator? = null
     private var pulseAnimator: ObjectAnimator? = null
 
     private val bg = Color.rgb(2, 10, 23)
@@ -482,6 +483,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         orbArea.addView(outer, FrameLayout.LayoutParams(dp(244), dp(244), Gravity.CENTER))
         orbRing = outer
+        // A second, counter-rotating halo gives the central JARVIS core a
+        // layered energy-field effect while keeping the screen lightweight.
+        val innerRing = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(2), Color.rgb(35, 105, 168))
+            }
+            alpha = 0.72f
+        }
+        orbArea.addView(innerRing, FrameLayout.LayoutParams(dp(214), dp(214), Gravity.CENTER))
+        innerRingAnimator = ObjectAnimator.ofFloat(innerRing, View.ROTATION, 360f, 0f).apply {
+            duration = 11000L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.RESTART
+            start()
+        }
         val orb = TextView(this).apply {
             text = "✧\nJ"
             textSize = 43f
@@ -654,6 +672,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         orbCore?.alpha = if (active) 1f else 0.92f
         ringAnimator?.let { animator ->
             val nextDuration = if (active) 4200L else 16000L
+            if (animator.duration != nextDuration) {
+                animator.cancel()
+                animator.duration = nextDuration
+                animator.start()
+            }
+        }
+        innerRingAnimator?.let { animator ->
+            val nextDuration = if (active) 2800L else 11000L
             if (animator.duration != nextDuration) {
                 animator.cancel()
                 animator.duration = nextDuration
@@ -2128,6 +2154,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         recognizer?.destroy()
+        ringAnimator?.cancel()
+        innerRingAnimator?.cancel()
+        pulseAnimator?.cancel()
         tts?.shutdown()
         super.onDestroy()
     }
