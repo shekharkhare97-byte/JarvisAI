@@ -452,6 +452,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         status = text("●  SYSTEM ONLINE", 12, Color.rgb(77, 220, 154), true, Gravity.CENTER)
         page.addView(status, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(8) })
+        accessibilityStatus = text("●  Phone Control: Setup pending", 11, Color.rgb(83, 98, 133), true, Gravity.CENTER)
+        page.addView(accessibilityStatus, LinearLayout.LayoutParams(-1, dp(24)))
+        activityLog = text("JARVIS ready", 10, Color.rgb(83, 98, 133), false, Gravity.CENTER)
 
         battery = text("--", 12, ink, true, Gravity.CENTER)
         network = text("--", 12, ink, true, Gravity.CENTER)
