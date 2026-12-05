@@ -330,23 +330,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         top.addView(bell, LinearLayout.LayoutParams(dp(58), dp(58)))
         page.addView(top)
 
-        val freeCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(199, 218, 246))
-                cornerRadius = dp(25).toFloat()
-            }
-            setPadding(dp(18), dp(16), dp(16), dp(16))
-        }
-        freeCard.addView(text("🔒", 25, blue, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(42), dp(62)))
-        val freeWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        freeWords.addView(text("Free mode • JARVIS AI", 16, ink, true, Gravity.START))
-        freeWords.addView(text("Voice assistant and phone tools", 13, Color.rgb(70, 88, 125), false, Gravity.START).apply { setPadding(0, dp(5), 0, 0) })
-        freeCard.addView(freeWords, LinearLayout.LayoutParams(0, -2, 1f))
-        freeCard.addView(text("ACTIVE", 14, blue, true, Gravity.CENTER))
-        page.addView(freeCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
-
         val greeting = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
