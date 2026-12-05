@@ -121,6 +121,7 @@ class JarvisWakeWordService : Service() {
                     announcedRinging = false
                     if (callInProgress) {
                         callInProgress = false
+                        PhoneAccessibilityService.resumeVoiceAfterPhoneCall()
                         updateNotification("कॉल संपला • Hey JARVIS पुन्हा सुरू")
                         scheduleRestart(1200L)
                     }
