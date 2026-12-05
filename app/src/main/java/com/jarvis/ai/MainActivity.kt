@@ -558,10 +558,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         1 -> runCommand("camera open")
                         2 -> listen()
                         3 -> showMemoriesDialog()
-                        4 -> {
-                            command.requestFocus()
-                            scroll.post { scroll.smoothScrollTo(0, chatRow.top) }
-                        }
+                        4 -> showChatHistoryDialog()
                     }
                 }
             }
@@ -1188,6 +1185,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             showApiKeySetup()
             return
         }
+        saveChatTurn("You", prompt + if (imageUri != null) "  [फोटो जोडला]" else "")
         status.text = "GEMINI AI • CONNECTING..."
         if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connecting..."; aiConnectionState.setTextColor(cyan) }
         log("Connecting to Gemini; fallback enabled")
@@ -1267,6 +1265,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connected • Ready"; aiConnectionState.setTextColor(green) }
                     log("Gemini replied using $usedModel")
                     aiResponse.text = answer
+                    saveChatTurn("JARVIS", answer)
                     speak(answer)
                 }
             } catch (e: Exception) {
@@ -1279,6 +1278,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connection failed"; aiConnectionState.setTextColor(Color.rgb(255, 145, 110)) }
                     log("Gemini failed: $message")
                     aiResponse.text = "Gemini Error: $message"
+                    saveChatTurn("JARVIS", "Gemini Error: $message")
                     speak("Gemini शी जोडताना अडचण आली. $message")
                 }
             }
@@ -1703,6 +1703,77 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) { startActivity(launch); log("Opened $pkg") }
         else { speak("हे अॅप फोनमध्ये सापडले नाही."); log("$pkg not installed") }
+    }
+
+    private fun saveChatTurn(role: String, message: String) {
+        try {
+            val prefs = getSharedPreferences("jarvis_chat", MODE_PRIVATE)
+            val history = try { JSONArray(prefs.getString("history", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+            history.put(JSONObject().put("role", role).put("message", message).put("time", System.currentTimeMillis()))
+            val trimmed = JSONArray()
+            for (i in maxOf(0, history.length() - 40) until history.length()) trimmed.put(history.getJSONObject(i))
+            prefs.edit().putString("history", trimmed.toString()).apply()
+        } catch (_: Exception) {
+            log("Chat history could not be saved")
+        }
+    }
+
+    private fun showChatHistoryDialog() {
+        val prefs = getSharedPreferences("jarvis_chat", MODE_PRIVATE)
+        val history = try { JSONArray(prefs.getString("history", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        if (history.length() == 0) {
+            list.addView(text("अजून Chat history नाही. खालील chat box मधून JARVIS ला प्रश्न विचारा.", 14, Color.LTGRAY, false, Gravity.CENTER))
+        } else {
+            for (i in 0 until history.length()) {
+                val item = history.optJSONObject(i) ?: continue
+                val role = item.optString("role", "JARVIS")
+                val message = item.optString("message", "")
+                if (message.isBlank()) continue
+                val mine = role == "You"
+                val bubble = TextView(this).apply {
+                    text = (if (mine) "YOU" else "✦ JARVIS") + "\\n" + message
+                    textSize = 14f
+                    setTextColor(Color.rgb(238, 243, 255))
+                    setPadding(dp(14), dp(11), dp(14), dp(11))
+                    background = GradientDrawable().apply {
+                        setColor(if (mine) Color.rgb(19, 47, 76) else Color.rgb(25, 29, 42))
+                        cornerRadius = dp(16).toFloat()
+                        setStroke(dp(1), if (mine) Color.rgb(42, 119, 190) else Color.rgb(63, 75, 101))
+                    }
+                }
+                list.addView(bubble, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(9)
+                    leftMargin = if (mine) dp(30) else 0
+                    rightMargin = if (mine) 0 else dp(30)
+                })
+            }
+        }
+        scroll.addView(list)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("✦  JARVIS • Chat History")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Clear history", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                AlertDialog.Builder(this)
+                    .setMessage("संपूर्ण chat history पुसायची आहे?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear") { _, _ ->
+                        prefs.edit().remove("history").apply()
+                        dialog.dismiss()
+                        Toast.makeText(this, "Chat history clear केली.", Toast.LENGTH_SHORT).show()
+                    }
+                    .show()
+            }
+        }
+        dialog.show()
     }
 
     private fun showMemoriesDialog() {
