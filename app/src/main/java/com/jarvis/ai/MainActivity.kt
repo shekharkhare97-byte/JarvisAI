@@ -1562,6 +1562,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val options = arrayOf(
             "Voice language / भाषा",
             "Choose installed voice / आवाज निवडा",
+            "Install / manage natural voice packs",
             "Change Gemini API Key",
             "Phone Control / Accessibility",
             "Enable Hey JARVIS (background mic)",
@@ -1582,23 +1583,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 when (which) {
                     0 -> chooseVoiceLanguage()
                     1 -> chooseInstalledVoice()
-                    2 -> showApiKeySetup()
-                    3 -> showAccessibilityDisclosure()
-                    4 -> requestWakeWordPermissionIfNeeded()
-                    5 -> stopWakeWordService()
-                    6 -> openBackgroundBatterySettings()
-                    7 -> stopJarvisBackground()
-                    8 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
-                    9 -> {
+                    2 -> openTextToSpeechSettings()
+                    3 -> showApiKeySetup()
+                    4 -> showAccessibilityDisclosure()
+                    5 -> requestWakeWordPermissionIfNeeded()
+                    6 -> stopWakeWordService()
+                    7 -> openBackgroundBatterySettings()
+                    8 -> stopJarvisBackground()
+                    9 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
+                    10 -> {
                         tts?.stop()
                         status.text = "VOICE OUTPUT STOPPED"
                         log("Voice output stopped from Settings")
                     }
-                    10 -> stopListening()
-                    11 -> configureMessageAnnouncements()
-                    12 -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 7104)
-                    13 -> requestCallPhonePermission()
-                    14 -> requestPhoneCallSafetyPermission()
+                    11 -> stopListening()
+                    12 -> configureMessageAnnouncements()
+                    13 -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 7104)
+                    14 -> requestCallPhonePermission()
+                    15 -> requestPhoneCallSafetyPermission()
                 }
                 dialog.dismiss()
             }
@@ -1677,9 +1679,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .thenBy { it.name })
         } catch (_: Exception) { emptyList() }
         if (voices.isEmpty()) {
-            AlertDialog.Builder(this).setTitle("Installed voices")
-                .setMessage("या भाषेसाठी फोनमध्ये वेगळे voice packs उपलब्ध नाहीत. Android Settings → Text-to-speech output मध्ये voice install करा.")
-                .setPositiveButton("OK", null).show()
+            AlertDialog.Builder(this).setTitle("Natural voice packs")
+                .setMessage("या भाषेसाठी voice pack सापडला नाही. Android Text-to-speech settings उघडून उपलब्ध high-quality voice install करा; नंतर JARVIS मध्ये परत येऊन voice निवडा.")
+                .setPositiveButton("OPEN SETTINGS") { _, _ -> openTextToSpeechSettings() }
+                .setNegativeButton("CLOSE", null).show()
             return
         }
         val labels = voices.map {
@@ -1716,6 +1719,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }.setNegativeButton("CLOSE", null).show()
     }
 
+    private fun openTextToSpeechSettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_TTS_SETTINGS))
+            log("Opened Android Text-to-speech settings for voice pack management")
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Android Settings → Accessibility → Text-to-speech output उघडा.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun chooseVoiceLanguage() {
         val labels = arrayOf("मराठी", "हिंदी", "English")
         val codes = arrayOf("mr-IN", "hi-IN", "en-IN")
@@ -1725,11 +1741,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 voiceLanguage = codes[which]
                 getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit().putString("voice_language", voiceLanguage).apply()
-                tts?.language = when (voiceLanguage) {
-                    "hi-IN" -> Locale("hi", "IN")
-                    "en-IN" -> Locale("en", "IN")
-                    else -> Locale("mr", "IN")
-                }
+                configureJarvisVoice()
                 status.text = "VOICE LANGUAGE: ${labels[which].uppercase(Locale.ROOT)}"
                 log("Voice language changed to ${labels[which]}")
                 restartActiveVoiceListenerForSettingsChange()
@@ -2192,11 +2204,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val preferredName = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_name", null)
         val preferred = candidates.firstOrNull { it.name == preferredName }
         val selected = preferred ?: candidates.sortedWith(
-            compareByDescending<android.speech.tts.Voice> {
-                val n = it.name.lowercase(Locale.ROOT)
-                listOf("female", "woman", "feminine", "sfg").any { tag -> n.contains(tag) }
-            }.thenBy { it.isNetworkConnectionRequired }
-                .thenByDescending { it.quality }
+            compareByDescending<android.speech.tts.Voice> { it.quality }
+                .thenByDescending { it.isNetworkConnectionRequired }
+                .thenBy { it.name }
         ).firstOrNull()
         if (selected != null) engine.voice = selected else engine.language = locale
         engine.setSpeechRate(0.96f)
