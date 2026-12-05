@@ -1379,9 +1379,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     bitmap.recycle()
                     userParts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))))
                 }
+                // Reuse recent text turns so follow-up questions have conversational context.
+                // Image bytes are sent only for the current request; older turns remain text-only.
+                val recentContents = JSONArray()
+                val savedHistory = try {
+                    val historyText = getSharedPreferences("jarvis_chat", MODE_PRIVATE)
+                        .getString("history", "[]") ?: "[]"
+                    JSONArray(historyText)
+                } catch (_: Exception) {
+                    JSONArray()
+                }
+                val firstRecent = maxOf(0, savedHistory.length() - 12)
+                for (historyIndex in firstRecent until savedHistory.length()) {
+                    val turn = savedHistory.optJSONObject(historyIndex) ?: continue
+                    val savedRole = turn.optString("role", "")
+                    val savedMessage = turn.optString("message", "").trim()
+                    if (savedMessage.isBlank()) continue
+                    val geminiRole = when (savedRole) {
+                        "You" -> "user"
+                        "JARVIS" -> "model"
+                        else -> continue
+                    }
+                    // The current prompt is already in history; attach the image payload to its turn.
+                    val partsForTurn = if (historyIndex == savedHistory.length() - 1 && savedRole == "You") {
+                        userParts
+                    } else {
+                        JSONArray().put(JSONObject().put("text", savedMessage))
+                    }
+                    recentContents.put(JSONObject().put("role", geminiRole).put("parts", partsForTurn))
+                }
+                if (recentContents.length() == 0) {
+                    recentContents.put(JSONObject().put("role", "user").put("parts", userParts))
+                }
                 val requestBody = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
-                    put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", userParts)))
+                    put("contents", recentContents)
                     put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 500))
                 }.toString().toByteArray(Charsets.UTF_8)
 
