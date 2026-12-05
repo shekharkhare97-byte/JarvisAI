@@ -73,6 +73,7 @@ class JarvisKeepAliveService : Service() {
             // the wake-word/conversation preferences would still remain enabled.
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, false)
+                .putBoolean("background_disabled_by_user", true)
                 .putBoolean("wake_word_enabled", false)
                 .putBoolean("conversation_mode_enabled", false)
                 .apply()
