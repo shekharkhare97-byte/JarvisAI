@@ -139,7 +139,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onResume()
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
         if (prefs.getBoolean("wake_word_paused_for_finance", false) &&
-            prefs.getBoolean("wake_word_enabled", false)) {
+            (prefs.getBoolean("wake_word_enabled", false) ||
+                prefs.getBoolean("conversation_mode_enabled", false))) {
             prefs.edit().putBoolean("wake_word_paused_for_finance", false).apply()
             startWakeWordService()
             log("Hey JARVIS microphone resumed after leaving banking app")
@@ -159,7 +160,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
         if (!prefs.getBoolean("wake_word_configured", false)) {
             requestWakeWordPermissionIfNeeded()
-        } else if (prefs.getBoolean("wake_word_enabled", false)) {
+        } else if (prefs.getBoolean("wake_word_enabled", false) ||
+            prefs.getBoolean("conversation_mode_enabled", false)) {
             // Background voice listening needs microphone permission only.
             // Phone-state and answer-call permissions are requested separately
             // when the user enables call-control features.
@@ -183,8 +185,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun requestWakeWordPermissionIfNeeded() {
         val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (audioGranted) {
-            getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
-                .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", true).apply()
+            val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            val conversationMode = prefs.getBoolean("conversation_mode_enabled", false)
+            prefs.edit()
+                .putBoolean("wake_word_configured", true)
+                .putBoolean("wake_word_enabled", !conversationMode)
+                .apply()
             startWakeWordService()
         } else {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7103)
