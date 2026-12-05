@@ -478,6 +478,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 44) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                listen()
+            } else {
+                status.text = "MICROPHONE PERMISSION REQUIRED"
+                Toast.makeText(this, "Hands-free वापरण्यासाठी Microphone permission द्या.", Toast.LENGTH_LONG).show()
+            }
+        }
         if (requestCode == 7102) {
             resumeWakeWordIfConfigured()
         }
@@ -1440,6 +1448,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun speak(value: String) {
         val locale = when (voiceLanguage) { "hi-IN" -> Locale("hi", "IN"); "en-IN" -> Locale("en", "IN"); else -> Locale("mr", "IN") }
         tts?.language = locale
+        // Use a slightly calmer, conversational delivery with the phone's installed TTS voice.
+        tts?.setSpeechRate(0.94f)
+        tts?.setPitch(1.04f)
         tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
 
