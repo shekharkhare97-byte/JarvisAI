@@ -74,6 +74,15 @@ class JarvisWakeWordService : Service() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
+    // Keep wake-lock renewal independent from speech restart callbacks.
+    private val wakeLockHandler = Handler(Looper.getMainLooper())
+    private val wakeLockRenewal = object : Runnable {
+        override fun run() {
+            if (runningInstance !== this@JarvisWakeWordService) return
+            acquireCpuWakeLock()
+            wakeLockHandler.postDelayed(this, 5L * 60L * 60L * 1000L)
+        }
+    }
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
     private var consecutiveStartFailures = 0
@@ -255,13 +264,9 @@ class JarvisWakeWordService : Service() {
             // microphone recognizer can continue during the lock screen.
             // A timed wake lock can expire while this service remains alive.
             // Re-acquire it whenever a start/restart arrives after that timeout.
-            if (cpuWakeLock?.isHeld != true) {
-                val power = getSystemService(POWER_SERVICE) as PowerManager
-                cpuWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JarvisAI:WakeWord").apply {
-                    setReferenceCounted(false)
-                    acquire(6L * 60L * 60L * 1000L)
-                }
-            }
+            acquireCpuWakeLock()
+            wakeLockHandler.removeCallbacks(wakeLockRenewal)
+            wakeLockHandler.postDelayed(wakeLockRenewal, 5L * 60L * 60L * 1000L)
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             } else {
@@ -489,7 +494,22 @@ class JarvisWakeWordService : Service() {
         broadcastVoiceState(STATE_STOPPED)
     }
 
+    private fun acquireCpuWakeLock() {
+        try {
+            if (cpuWakeLock?.isHeld != true) {
+                val power = getSystemService(POWER_SERVICE) as PowerManager
+                cpuWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JarvisAI:WakeWord").apply {
+                    setReferenceCounted(false)
+                    acquire(6L * 60L * 60L * 1000L)
+                }
+            }
+        } catch (_: Exception) {
+            // Android may deny/restrict wake locks; the foreground service still runs.
+        }
+    }
+
     private fun releaseCpuWakeLock() {
+        wakeLockHandler.removeCallbacks(wakeLockRenewal)
         try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) {}
         cpuWakeLock = null
     }
