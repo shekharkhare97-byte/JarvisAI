@@ -157,7 +157,10 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun resumeWakeWordAfterCommand() {
-        JarvisWakeWordService.resumeAfterCommand()
+        val conversationMode = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            .getBoolean("conversation_mode_enabled", false)
+        if (conversationMode) JarvisWakeWordService.resumeConversationAfterCommand()
+        else JarvisWakeWordService.resumeAfterCommand()
     }
 
     private fun speak(message: String) {
