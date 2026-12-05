@@ -210,13 +210,21 @@ class PhoneAccessibilityService : AccessibilityService() {
                 .thenByDescending { it.quality }
         ).firstOrNull()
         if (preferred != null) engine.voice = preferred else engine.language = locale
-        engine.setSpeechRate(0.91f)
-        engine.setPitch(1.08f)
+        engine.setSpeechRate(0.96f)
+        engine.setPitch(1.0f)
     }
+
+    private fun cleanSpeechText(value: String): String = value
+        .replace(Regex("https?://\\\\S+"), " ")
+        .replace(Regex("(?m)^\\\\s{0,3}#{1,6}\\\\s*"), "")
+        .replace(Regex("[*_\\x60~]"), "")
+        .replace(Regex("(?m)^\\\\s*[-•]\\\\s+"), "")
+        .replace(Regex("\\\\s+"), " ")
+        .trim()
 
     private fun speak(message: String) {
         configureAgentVoice()
-        agentTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis-agent-${System.currentTimeMillis()}")
+        agentTts?.speak(cleanSpeechText(message), TextToSpeech.QUEUE_FLUSH, null, "jarvis-agent-${System.currentTimeMillis()}")
     }
 
     private fun speakThen(message: String, onFinished: () -> Unit) {
@@ -248,7 +256,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (id == utteranceId) finishOnce()
             }
         })
-        val result = engine.speak(message, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        val result = engine.speak(cleanSpeechText(message), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result == TextToSpeech.ERROR) mainHandler.postDelayed({ finishOnce() }, 1200L)
     }
 
