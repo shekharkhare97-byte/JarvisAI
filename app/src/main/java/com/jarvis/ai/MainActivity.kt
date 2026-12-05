@@ -2213,13 +2213,58 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         engine.setPitch(1.0f)
     }
 
+    private fun cleanSpeechText(value: String): String {
+        return value
+            .replace(Regex("https?://\\\\S+"), " ")
+            .replace(Regex("(?m)^\\\\s{0,3}#{1,6}\\\\s*"), "")
+            .replace(Regex("[*_`~]"), "")
+            .replace(Regex("(?m)^\\\\s*[-•]\\\\s+"), "")
+            .replace(Regex("\\\\s+"), " ")
+            .trim()
+    }
+
     private fun speak(value: String) {
+        val engine = tts ?: return
+        val spoken = cleanSpeechText(value)
+        if (spoken.isBlank()) return
         configureJarvisVoice()
-        tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+        val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+        if (result == TextToSpeech.ERROR) {
+            log("Speech output failed. Check the selected Android TTS engine and language voice pack.")
+            runOnUiThread { if (::status.isInitialized) status.text = "VOICE OUTPUT ERROR • CHECK TTS SETTINGS" }
+        }
     }
 
     override fun onInit(result: Int) {
-        if (result == TextToSpeech.SUCCESS) configureJarvisVoice()
+        if (result == TextToSpeech.SUCCESS) {
+            configureJarvisVoice()
+            tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread { if (::status.isInitialized && utteranceId == "jarvis") status.text = "JARVIS • SPEAKING" }
+                }
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::status.isInitialized && utteranceId == "jarvis") status.text = "JARVIS • READY"
+                    }
+                }
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::status.isInitialized && utteranceId == "jarvis") status.text = "VOICE OUTPUT ERROR"
+                    }
+                    log("Text-to-speech playback error")
+                }
+            })
+            val localeStatus = tts?.isLanguageAvailable(currentVoiceLocale()) ?: TextToSpeech.ERROR
+            if (localeStatus < TextToSpeech.LANG_AVAILABLE) {
+                runOnUiThread {
+                    if (::status.isInitialized) status.text = "VOICE PACK MISSING • INSTALL IN TTS SETTINGS"
+                }
+            }
+        } else {
+            runOnUiThread {
+                if (::status.isInitialized) status.text = "TTS ENGINE NOT READY • CHECK ANDROID SETTINGS"
+            }
+        }
     }
 
     private fun text(value: String, size: Int, color: Int, bold: Boolean, gravityValue: Int) = TextView(this).apply {
