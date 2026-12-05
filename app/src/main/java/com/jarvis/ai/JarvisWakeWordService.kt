@@ -39,7 +39,7 @@ class JarvisWakeWordService : Service() {
             runningInstance?.let { service ->
                 service.handler.post {
                     if (!service.callInProgress &&
-                        service.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
+                        service.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
                     ) {
                         service.updateNotification("ऐकत आहे • Hey JARVIS")
                         service.scheduleRestart(1400L)
