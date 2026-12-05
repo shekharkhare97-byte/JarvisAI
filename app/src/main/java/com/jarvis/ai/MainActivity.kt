@@ -1599,7 +1599,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     status.text = "VOICE SELECTED"
                     log("Installed speech voice selected: ${voices[which].name}")
                     restartActiveVoiceListenerForSettingsChange()
-                    speak("नमस्कार! मी JARVIS आहे. आता माझा आवाज ऐका.")
+                    val preview = when (voiceLanguage) {
+                        "hi-IN" -> "नमस्ते! मैं JARVIS हूँ। अब मेरी आवाज़ सुनिए।"
+                        "en-IN" -> "Hello! I am JARVIS. This is my selected voice."
+                        else -> "नमस्कार! मी JARVIS आहे. आता माझा आवाज ऐका."
+                    }
+                    speak(preview)
                 } catch (_: Exception) {
                     Toast.makeText(this, "हा आवाज निवडता आला नाही.", Toast.LENGTH_SHORT).show()
                 }
@@ -1624,6 +1629,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 status.text = "VOICE LANGUAGE: ${labels[which].uppercase(Locale.ROOT)}"
                 log("Voice language changed to ${labels[which]}")
                 restartActiveVoiceListenerForSettingsChange()
+                val languagePreview = when (voiceLanguage) {
+                    "hi-IN" -> "नमस्ते! अब मैं हिंदी में बात करूँगा।"
+                    "en-IN" -> "Hello! I will speak in English now."
+                    else -> "नमस्कार! आता मी मराठीत बोलेन."
+                }
+                speak(languagePreview)
                 dialog.dismiss()
             }
             .setNegativeButton("CANCEL", null)
