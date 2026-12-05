@@ -104,7 +104,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun handleWakeWordIntent(intent: Intent?) {
         if (intent?.getBooleanExtra("wake_word_opened", false) == true) {
             status.text = "HEY JARVIS DETECTED"
-            aiResponse.text = "J.A.R.V.I.S • WAKE WORD\\n\\nमी ऐकले! आता Mic बटण दाबून तुमची आज्ञा सांगा."
+            aiResponse.text = "J.A.R.V.I.S • WAKE WORD\\n\\nमी ऐकत आहे! आता तुमची आज्ञा थेट बोला. Mic बटण पुन्हा दाबण्याची गरज नाही."
             intent.removeExtra("wake_word_opened")
         }
     }
