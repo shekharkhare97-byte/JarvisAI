@@ -1598,6 +1598,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     engine.setPitch(1.08f)
                     status.text = "VOICE SELECTED"
                     log("Installed speech voice selected: ${voices[which].name}")
+                    restartActiveVoiceListenerForSettingsChange()
                     speak("नमस्कार! मी JARVIS आहे. आता माझा आवाज ऐका.")
                 } catch (_: Exception) {
                     Toast.makeText(this, "हा आवाज निवडता आला नाही.", Toast.LENGTH_SHORT).show()
