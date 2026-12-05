@@ -380,6 +380,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
         } catch (_: Exception) {
             speak("Could not understand step")
+        } finally {
+            capturedNodes.forEach { node ->
+                try { node.recycle() } catch (_: Exception) {}
+            }
         }
     }
 
@@ -496,12 +500,24 @@ class PhoneAccessibilityService : AccessibilityService() {
             val desc = n.contentDescription?.toString()?.trim() ?: ""
             if (txt.isNotEmpty() || desc.isNotEmpty() || n.isEditable || n.isClickable) {
                 val i = outNodes.size
-                outNodes.add(n)
+                outNodes.add(AccessibilityNodeInfo.obtain(n))
                 sb.append("[$i] text=\"$txt\" desc=\"$desc\" click=${n.isClickable} edit=${n.isEditable}\n")
             }
-            for (c in 0 until n.childCount) walk(n.getChild(c))
+            for (index in 0 until n.childCount) {
+                val child = n.getChild(index) ?: continue
+                try {
+                    walk(child)
+                } finally {
+                    child.recycle()
+                }
+                if (outNodes.size >= 60) break
+            }
         }
-        walk(root)
+        try {
+            walk(root)
+        } finally {
+            root.recycle()
+        }
         return sb.toString()
     }
 
