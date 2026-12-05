@@ -93,7 +93,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.navigationBarColor = bg
         tts = TextToSpeech(this, this)
         buildDashboard()
-        startJarvisKeepAlive()
+        // Respect the user's explicit Stop choice across app relaunches.
+        val backgroundPrefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        if (!backgroundPrefs.getBoolean("background_disabled_by_user", false)) {
+            startJarvisKeepAlive()
+        }
         requestNotificationPermissionIfNeeded()
         handleWakeWordIntent(intent)
         updateDeviceStatus()
@@ -208,6 +212,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         try {
             val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            // Explicitly enabling a voice mode re-enables background operation.
+            prefs.edit().putBoolean("background_disabled_by_user", false).apply()
             val conversationMode = prefs.getBoolean("conversation_mode_enabled", false)
             val intent = Intent(this, JarvisWakeWordService::class.java).apply {
                 action = if (conversationMode) {
