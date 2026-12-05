@@ -277,6 +277,11 @@ class JarvisWakeWordService : Service() {
                 }
             } catch (_: Exception) { false }
         } else false
+        if (callInProgress) {
+            // The service may be recreated mid-call, without a new phone-state
+            // broadcast. Keep Accessibility command capture paused as well.
+            PhoneAccessibilityService.pauseVoiceForPhoneCall()
+        }
         try {
             // Keep the CPU running while the screen is off while voice mode is enabled.
             // microphone recognizer can continue during the lock screen.
