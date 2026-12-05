@@ -105,6 +105,7 @@ class JarvisWakeWordService : Service() {
                         callInProgress = true
                         announcedRinging = true
                         stopRecognition()
+                        PhoneAccessibilityService.pauseVoiceForPhoneCall()
                         updateNotification("फोन येत आहे • JARVIS ऐकणे थांबवले")
                         callTts?.speak(callAnnouncement(), TextToSpeech.QUEUE_FLUSH, null, "jarvis-incoming-call")
                     }
