@@ -161,27 +161,7 @@ class JarvisWakeWordService : Service() {
         runningInstance = this
         callTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
-                val locale = when (lang) {
-                    "hi-IN" -> Locale("hi", "IN")
-                    "en-IN" -> Locale("en", "IN")
-                    else -> Locale("mr", "IN")
-                }
-                val available = try { callTts?.voices.orEmpty().filter { it.locale.language == locale.language } } catch (_: Exception) { emptyList() }
-                val regional = available.filter { it.locale.country.equals(locale.country, true) }
-                val candidates = if (regional.isNotEmpty()) regional else available
-                val preferredName = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_name", null)
-                val preferred = candidates.firstOrNull { it.name == preferredName }
-                val voice = preferred ?: candidates.sortedWith(
-                    compareByDescending<android.speech.tts.Voice> {
-                        val name = it.name.lowercase(Locale.ROOT)
-                        listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
-                    }.thenBy { it.isNetworkConnectionRequired }
-                        .thenByDescending { it.quality }
-                ).firstOrNull()
-                if (voice != null) callTts?.voice = voice else callTts?.language = locale
-                callTts?.setSpeechRate(0.96f)
-                callTts?.setPitch(1.0f)
+                applySavedCallVoiceSettings()
                 callTts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     private fun resumeAfterNotice(id: String?) {
                         if (id == "jarvis-accessibility-required") {
@@ -227,11 +207,9 @@ class JarvisWakeWordService : Service() {
             val preferredName = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_name", null)
             val preferred = candidates.firstOrNull { it.name == preferredName }
             val voice = preferred ?: candidates.sortedWith(
-                compareByDescending<android.speech.tts.Voice> {
-                    val name = it.name.lowercase(Locale.ROOT)
-                    listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
-                }.thenBy { it.isNetworkConnectionRequired }
-                    .thenByDescending { it.quality }
+                compareByDescending<android.speech.tts.Voice> { it.quality }
+                .thenBy { it.isNetworkConnectionRequired }
+                .thenBy { it.name }
             ).firstOrNull()
             if (voice != null) engine.voice = voice else engine.language = locale
             engine.setSpeechRate(0.96f)
