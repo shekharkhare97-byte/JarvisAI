@@ -220,39 +220,23 @@ class JarvisWakeWordService : Service() {
                     scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2500L else 1200L)
                 }
                 override fun onResults(results: Bundle?) {
-                    listening = false
-                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    val normalized = spoken.lowercase()
-                        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-                        .replace(Regex("\\s+"), " ")
-                        .trim()
-                    // Accept both the short wake word and the longer phrase in
-                    // English, Hindi and Marathi recognition results.
-                    val wakeWords = listOf(
-                        "jarvis", "जार्विस", "जर्विस", "जार्वीस",
-                        "hey jarvis", "हे जार्विस", "ए जार्विस", "हॅलो जार्विस"
-                    )
-                    val wake = wakeWords.any { phrase ->
-                        normalized == phrase || normalized.startsWith("$phrase ") ||
-                            normalized.endsWith(" $phrase") || normalized.contains(" $phrase ")
-                    }
-                    if (wake) {
-                        updateNotification("Hey JARVIS ऐकले • तुमची कमांड ऐकत आहे")
-                        recognizer?.destroy()
-                        recognizer = null
+                    // Older recognition providers return only a final result.
+                    if (Build.VERSION.SDK_INT < 33) {
                         listening = false
-                        val started = PhoneAccessibilityService.beginVoiceCommand()
-                        if (!started) {
-                            updateNotification("JARVIS Accessibility सुरू करा")
-                            scheduleRestart(1800L)
-                            return
-                        }
-                        // Do not use a fixed 15-second timer here. A long-running
-                        // Gemini task must finish before the wake listener restarts.
-                        updateNotification("कमांडवर काम सुरू आहे")
-                    } else {
+                        handleWakeWordResult(results)
                         scheduleRestart(500L)
+                    } else {
+                        // Segmented providers keep the same recognition session open.
+                        // onSegmentResults handles each phrase without tearing down the mic.
+                        listening = true
                     }
+                }
+                override fun onSegmentResults(segmentResults: Bundle) {
+                    handleWakeWordResult(segmentResults)
+                }
+                override fun onEndOfSegmentedSession() {
+                    listening = false
+                    scheduleRestart(700L)
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -264,6 +248,16 @@ class JarvisWakeWordService : Service() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                if (Build.VERSION.SDK_INT >= 33) {
+                    // Ask Android's speech provider for a long-lived segmented session.
+                    // Providers that do not implement this extra may ignore it; the
+                    // end/error callbacks below retain the normal restart fallback.
+                    putExtra(
+                        RecognizerIntent.EXTRA_SEGMENTED_SESSION,
+                        RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS
+                    )
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+                }
             }
             recognizer?.startListening(speechIntent)
             listening = true
@@ -271,6 +265,37 @@ class JarvisWakeWordService : Service() {
             listening = false
             scheduleRestart(2500L)
         }
+    }
+
+    private fun handleWakeWordResult(results: Bundle?) {
+        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+        val normalized = spoken.lowercase()
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        // Accept the wake phrase in English, Hindi and Marathi.
+        val wakeWords = listOf(
+            "jarvis", "जार्विस", "जर्विस", "जार्वीस",
+            "hey jarvis", "हे जार्विस", "ए जार्विस", "हॅलो जार्विस"
+        )
+        val wake = wakeWords.any { phrase ->
+            normalized == phrase || normalized.startsWith("$phrase ") ||
+                normalized.endsWith(" $phrase") || normalized.contains(" $phrase ")
+        }
+        if (!wake) return
+
+        updateNotification("Hey JARVIS ऐकले • तुमची कमांड ऐकत आहे")
+        try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
+        listening = false
+        val started = PhoneAccessibilityService.beginVoiceCommand()
+        if (!started) {
+            updateNotification("JARVIS Accessibility सुरू करा")
+            scheduleRestart(1800L)
+            return
+        }
+        // Wait for the full Gemini task before starting wake listening again.
+        updateNotification("कमांडवर काम सुरू आहे")
     }
 
     private fun updateNotification(message: String) {
