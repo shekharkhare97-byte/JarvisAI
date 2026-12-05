@@ -625,17 +625,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(5), dp(7), dp(5), dp(7))
         }
         val navItems = listOf("⌂\nHome", "◎\nScan", "🎙\nMic", "✿\nYaadein", "▣\nChat")
-        navItems.forEachIndexed { index, label ->
-            val selected = index == 0
-            val item = text(label, 14, if (selected) Color.rgb(20, 61, 113) else ink, true, Gravity.CENTER).apply {
-                setPadding(0, dp(8), 0, dp(8))
-                if (selected) {
-                    background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+        val navViews = mutableListOf<TextView>()
+        fun paintNavSelection(selectedIndex: Int) {
+            navViews.forEachIndexed { itemIndex, navItem ->
+                val selected = itemIndex == selectedIndex
+                navItem.setTextColor(if (selected) Color.rgb(20, 61, 113) else ink)
+                navItem.background = if (selected) {
+                    GradientDrawable(GradientDrawable.Orientation.TL_BR,
                         intArrayOf(Color.rgb(177, 215, 255), Color.rgb(104, 170, 242))).apply {
                         cornerRadius = dp(25).toFloat()
                     }
+                } else {
+                    null
                 }
+                navItem.isSelected = selected
+            }
+        }
+        navItems.forEachIndexed { index, label ->
+            val item = text(label, 14, ink, true, Gravity.CENTER).apply {
+                setPadding(0, dp(8), 0, dp(8))
+                contentDescription = label.substringAfter('\n')
+                isFocusable = true
                 setOnClickListener {
+                    paintNavSelection(index)
                     when (index) {
                         0 -> scroll.smoothScrollTo(0, 0)
                         1 -> openPhotoForScan()
@@ -645,8 +657,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 }
             }
+            navViews.add(item)
             nav.addView(item, LinearLayout.LayoutParams(0, dp(68), 1f))
         }
+        paintNavSelection(0)
 
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(-1, -2).apply {
