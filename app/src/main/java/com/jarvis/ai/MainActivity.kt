@@ -204,11 +204,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .putBoolean("wake_word_configured", true)
                 .putBoolean("wake_word_enabled", !conversationMode)
                 .apply()
+            startWakeWordService()
             if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-                prefs.edit().putBoolean("pending_call_safety_start", true).apply()
                 requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
-            } else {
-                startWakeWordService()
             }
         } else {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7103)
@@ -789,14 +787,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val message = if (granted) "Phone call safety permission मिळाली. कॉलदरम्यान JARVIS microphone pause करू शकेल." else "Phone state permission दिलेली नाही. कॉल सुरक्षिततेसाठी ही परवानगी आवश्यक आहे."
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             if (granted) speak("फोन कॉल सुरक्षितता परवानगी मिळाली.")
-            // If this permission was requested while enabling voice mode, start
-            // the listener only after the call-safety choice has been answered.
-            val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-            val shouldStartVoice = prefs.getBoolean("pending_call_safety_start", false)
-            prefs.edit().putBoolean("pending_call_safety_start", false).apply()
-            if (shouldStartVoice &&
-                checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                startWakeWordService()
+            // Phone-state access improves call-time microphone safety, but it
+            // is optional: denying it must not disable ordinary voice listening.
+            if (!granted) {
+                Toast.makeText(this, "JARVIS voice सुरू राहू शकतो; मात्र कॉलदरम्यान microphone आपोआप pause होणार नाही.", Toast.LENGTH_LONG).show()
             }
         }
         if (requestCode == 7104) {
@@ -814,11 +808,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .putBoolean("wake_word_enabled", audioGranted && !conversationMode)
                 .apply()
             if (audioGranted) {
+                startWakeWordService()
                 if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-                    prefs.edit().putBoolean("pending_call_safety_start", true).apply()
                     requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
-                } else {
-                    startWakeWordService()
                 }
                 val startedMessage = if (conversationMode) {
                     "Conversation Mode सुरू केले. आता Microphone foreground notification दिसेल."
