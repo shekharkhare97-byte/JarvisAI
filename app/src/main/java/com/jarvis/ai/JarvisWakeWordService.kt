@@ -269,8 +269,10 @@ class JarvisWakeWordService : Service() {
         callInProgress = if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED) {
             try {
-                (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState ==
-                    TelephonyManager.CALL_STATE_OFFHOOK
+                (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState.let { state ->
+                    state == TelephonyManager.CALL_STATE_OFFHOOK ||
+                        state == TelephonyManager.CALL_STATE_RINGING
+                }
             } catch (_: Exception) { false }
         } else false
         try {
