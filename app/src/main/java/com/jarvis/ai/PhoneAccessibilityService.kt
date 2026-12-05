@@ -353,6 +353,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     if (target != null && target !== root) target.recycle()
                     root?.recycle()
                     if (moved) {
+                        releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
                     } else speak("या स्क्रीनवर पुढे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
@@ -377,6 +378,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
                 "home" -> {
                     if (performGlobalAction(GLOBAL_ACTION_HOME)) {
+                        releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
                     } else speak("Home स्क्रीन उघडता आली नाही.")
