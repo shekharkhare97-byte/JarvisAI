@@ -327,7 +327,23 @@ class JarvisWakeWordService : Service() {
         return START_STICKY
     }
 
+    private fun isPhoneCallActiveNow(): Boolean {
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        return try {
+            val state = (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState
+            state != TelephonyManager.CALL_STATE_IDLE
+        } catch (_: Exception) {
+            // Fail safe: if phone state cannot be read, don't reopen the microphone.
+            true
+        }
+    }
+
     private fun beginRecognition() {
+        if (isPhoneCallActiveNow()) {
+            callInProgress = true
+            return
+        }
         if (listening || callInProgress) return
         val microphoneGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -567,6 +583,10 @@ class JarvisWakeWordService : Service() {
                 // A delayed retry may race with an incoming/outgoing phone call
                 // or a service teardown. Never reopen the microphone during a call.
                 if (runningInstance !== this || callInProgress) return@postDelayed
+                if (isPhoneCallActiveNow()) {
+                    callInProgress = true
+                    return@postDelayed
+                }
                 val latestPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
                 if (!latestPrefs.getBoolean(KEY_ENABLED, false) &&
                     !latestPrefs.getBoolean(KEY_CONVERSATION, false)) return@postDelayed
