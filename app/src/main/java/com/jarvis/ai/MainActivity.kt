@@ -205,6 +205,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .putBoolean("wake_word_enabled", !conversationMode)
                 .apply()
             if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+                prefs.edit().putBoolean("pending_call_safety_start", true).apply()
                 requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
             } else {
                 startWakeWordService()
@@ -791,7 +792,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             // If this permission was requested while enabling voice mode, start
             // the listener only after the call-safety choice has been answered.
             val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-            if (prefs.getBoolean("wake_word_configured", false) &&
+            val shouldStartVoice = prefs.getBoolean("pending_call_safety_start", false)
+            prefs.edit().putBoolean("pending_call_safety_start", false).apply()
+            if (shouldStartVoice &&
                 checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 startWakeWordService()
             }
@@ -812,6 +815,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .apply()
             if (audioGranted) {
                 if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+                    prefs.edit().putBoolean("pending_call_safety_start", true).apply()
                     requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
                 } else {
                     startWakeWordService()
