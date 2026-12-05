@@ -468,7 +468,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val now = SimpleDateFormat("d", Locale.getDefault()).format(Date())
         val day = SimpleDateFormat("EEE, MMM", Locale.getDefault()).format(Date())
-        tiles.addView(infoTile("☀", "Mausam", "--°", "Weather unavailable"), LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
+        val weatherTile = infoTile("☀", "Mausam", "Ask JARVIS", "Tap for weather update").apply { setOnClickListener { runCommand("आजचे हवामान सांगा") } }; tiles.addView(weatherTile, LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
         tiles.addView(infoTile("▣", "Aaj", now, day), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(3); rightMargin = dp(3); topMargin = dp(18) })
         tiles.addView(infoTile("♥", "Mood", "Namaskar", "Sab badhiya"), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(6); topMargin = dp(18) })
         page.addView(tiles)
