@@ -138,12 +138,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onResume() {
         super.onResume()
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-        if (prefs.getBoolean("wake_word_paused_for_finance", false) &&
-            (prefs.getBoolean("wake_word_enabled", false) ||
-                prefs.getBoolean("conversation_mode_enabled", false))) {
+        val voiceModeEnabled = prefs.getBoolean("wake_word_enabled", false) ||
+            prefs.getBoolean("conversation_mode_enabled", false)
+        if (prefs.getBoolean("wake_word_paused_for_finance", false) && voiceModeEnabled) {
             prefs.edit().putBoolean("wake_word_paused_for_finance", false).apply()
             startWakeWordService()
             log("Hey JARVIS microphone resumed after leaving banking app")
+        } else if (voiceModeEnabled &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+            !JarvisWakeWordService.isRunning()) {
+            // The user has returned to the visible app, so Android permits us
+            // to restore the microphone foreground service if it was killed.
+            startWakeWordService()
+            log("Voice foreground service restored while JARVIS is visible")
         }
         if (::battery.isInitialized && ::network.isInitialized && ::accessibilityStatus.isInitialized) {
             updateDeviceStatus()
