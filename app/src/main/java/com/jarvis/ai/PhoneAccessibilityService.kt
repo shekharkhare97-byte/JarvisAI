@@ -111,8 +111,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun startVoiceCommandCapture() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            speak("Microphone permission द्या.")
-            resumeWakeWordAfterCommand()
+            speakAndResume("Microphone permission द्या.")
             return
         }
         mainHandler.post {
@@ -135,16 +134,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                     override fun onError(error: Int) {
                         commandRecognizer?.destroy()
                         commandRecognizer = null
-                        speak("कमांड ऐकू आली नाही. पुन्हा Hey JARVIS म्हणा.")
-                        resumeWakeWordAfterCommand()
+                        speakAndResume("कमांड ऐकू आली नाही. पुन्हा Hey JARVIS म्हणा.")
                     }
                     override fun onResults(results: Bundle?) {
                         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         commandRecognizer?.destroy()
                         commandRecognizer = null
                         if (spoken.isBlank()) {
-                            speak("कमांड ऐकू आली नाही.")
-                            resumeWakeWordAfterCommand()
+                            speakAndResume("कमांड ऐकू आली नाही.")
                         } else executeGoal(spoken)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
@@ -154,8 +151,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {
                 commandRecognizer?.destroy()
                 commandRecognizer = null
-                speak("Voice command सुरू करता आली नाही.")
-                resumeWakeWordAfterCommand()
+                speakAndResume("Voice command सुरू करता आली नाही.")
             }
         }
     }
@@ -206,7 +202,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1200L)
             return
         }
-        val utteranceId = "jarvis-final-${System.currentTimeMillis()}"
+        val utteranceId = "jarvis-final-${System.nanoTime()}"
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             private fun finish() {
                 mainHandler.post { resumeWakeWordAfterCommand() }
