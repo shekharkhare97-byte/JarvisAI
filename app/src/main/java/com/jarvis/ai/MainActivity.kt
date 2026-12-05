@@ -194,8 +194,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun startWakeWordService() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         try {
+            val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            val conversationMode = prefs.getBoolean("conversation_mode_enabled", false)
             val intent = Intent(this, JarvisWakeWordService::class.java).apply {
-                action = JarvisWakeWordService.ACTION_START
+                action = if (conversationMode) {
+                    JarvisWakeWordService.ACTION_CONVERSATION_START
+                } else {
+                    JarvisWakeWordService.ACTION_START
+                }
             }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
             log("Hey JARVIS wake-word listener requested")
