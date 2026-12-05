@@ -1721,7 +1721,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openTextToSpeechSettings() {
         try {
-            startActivity(Intent(android.provider.Settings.ACTION_TTS_SETTINGS))
+            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
             log("Opened Android Text-to-speech settings for voice pack management")
         } catch (_: Exception) {
             try {
