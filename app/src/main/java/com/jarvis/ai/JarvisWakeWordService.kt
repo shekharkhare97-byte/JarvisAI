@@ -99,8 +99,13 @@ class JarvisWakeWordService : Service() {
             if (intent?.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
             when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
                 TelephonyManager.EXTRA_STATE_RINGING -> {
-                    if (!announcedRinging && !callInProgress) {
+                    if (!announcedRinging) {
+                        // Pause recognition as soon as the phone starts ringing so
+                        // the incoming-call announcement is never fed back to the mic.
+                        callInProgress = true
                         announcedRinging = true
+                        stopRecognition()
+                        updateNotification("फोन येत आहे • JARVIS ऐकणे थांबवले")
                         callTts?.speak(callAnnouncement(), TextToSpeech.QUEUE_FLUSH, null, "jarvis-incoming-call")
                     }
                 }
