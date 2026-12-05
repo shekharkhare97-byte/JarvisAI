@@ -282,7 +282,9 @@ class JarvisWakeWordService : Service() {
                         broadcastVoiceState(STATE_PROCESSING)
                         if (isConversationMode()) handleConversationResult(results)
                         else handleWakeWordResult(results)
-                        if (!commandInProgress && !isConversationMode()) scheduleRestart(500L)
+                        // If Android returns an empty result or no wake phrase, restart listening in either mode.
+                        // A valid conversation command sets commandInProgress and resumes after execution.
+                        if (!commandInProgress) scheduleRestart(700L)
                     } else {
                         listening = true
                     }
