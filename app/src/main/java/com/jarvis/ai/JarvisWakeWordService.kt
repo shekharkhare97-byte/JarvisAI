@@ -211,6 +211,36 @@ class JarvisWakeWordService : Service() {
         }
     }
 
+    private fun applySavedCallVoiceSettings() {
+        val engine = callTts ?: return
+        val lang = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("voice_language", "mr-IN") ?: "mr-IN"
+        val locale = when (lang) {
+            "hi-IN" -> Locale("hi", "IN")
+            "en-IN" -> Locale("en", "IN")
+            else -> Locale("mr", "IN")
+        }
+        try {
+            val available = engine.voices.orEmpty().filter { it.locale.language == locale.language }
+            val regional = available.filter { it.locale.country.equals(locale.country, true) }
+            val candidates = if (regional.isNotEmpty()) regional else available
+            val preferredName = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_name", null)
+            val preferred = candidates.firstOrNull { it.name == preferredName }
+            val voice = preferred ?: candidates.sortedWith(
+                compareByDescending<android.speech.tts.Voice> {
+                    val name = it.name.lowercase(Locale.ROOT)
+                    listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
+                }.thenBy { it.isNetworkConnectionRequired }
+                    .thenByDescending { it.quality }
+            ).firstOrNull()
+            if (voice != null) engine.voice = voice else engine.language = locale
+            engine.setSpeechRate(0.91f)
+            engine.setPitch(1.08f)
+        } catch (_: Exception) {
+            try { engine.language = locale } catch (_: Exception) {}
+        }
+    }
+
     private fun notification(message: String = "ऐकत आहे • Hey JARVIS") : Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -304,8 +334,9 @@ class JarvisWakeWordService : Service() {
         }
         if (intent?.action == ACTION_RESTART) {
             // Speech language or voice settings changed: discard the old
-            // recognizer session before creating one with current preferences.
+            // recognizer session and refresh the call-announcement voice too.
             stopRecognition()
+            applySavedCallVoiceSettings()
         }
         try {
             // Keep the CPU running while the screen is off while voice mode is enabled.
