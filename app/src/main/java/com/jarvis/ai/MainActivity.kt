@@ -1463,7 +1463,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                         val detail = try { JSONObject(body).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
                         val failure = Exception(detail?.takeIf { it.isNotBlank() } ?: "Gemini API error ($code)")
-                        if (index < models.lastIndex && (code == 429 || code == 500 || code == 502 || code == 503 || code == 504)) {
+                        // Try the alternate supported model if this project cannot access the first model (404),\n                        // or the first model is rate-limited / temporarily unavailable.\n                        if (index < models.lastIndex && (code == 404 || code == 429 || code == 500 || code == 502 || code == 503 || code == 504)) {
                             lastFailure = failure
                             continue
                         }
