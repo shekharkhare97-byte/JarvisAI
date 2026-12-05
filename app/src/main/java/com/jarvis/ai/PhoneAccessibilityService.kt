@@ -218,29 +218,34 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun speakThen(message: String, onFinished: () -> Unit) {
         configureAgentVoice()
         val engine = agentTts
+        // TTS engines can report an error and later deliver a completion callback.
+        // Gate the callback so wake listening is resumed at most once per reply.
+        val completionPosted = java.util.concurrent.atomic.AtomicBoolean(false)
+        val finishOnce = {
+            if (completionPosted.compareAndSet(false, true)) {
+                mainHandler.post(onFinished)
+            }
+        }
         if (engine == null) {
-            mainHandler.postDelayed(onFinished, 1200L)
+            mainHandler.postDelayed({ finishOnce() }, 1200L)
             return
         }
         val utteranceId = "jarvis-final-${System.nanoTime()}"
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            private fun finish() {
-                mainHandler.post(onFinished)
-            }
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) {
-                if (id == utteranceId) finish()
+                if (id == utteranceId) finishOnce()
             }
             @Deprecated("Deprecated in Java")
             override fun onError(id: String?) {
-                if (id == utteranceId) finish()
+                if (id == utteranceId) finishOnce()
             }
             override fun onError(id: String?, errorCode: Int) {
-                if (id == utteranceId) finish()
+                if (id == utteranceId) finishOnce()
             }
         })
         val result = engine.speak(message, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-        if (result == TextToSpeech.ERROR) mainHandler.postDelayed(onFinished, 1200L)
+        if (result == TextToSpeech.ERROR) mainHandler.postDelayed({ finishOnce() }, 1200L)
     }
 
     private fun speakAndResume(message: String) {
