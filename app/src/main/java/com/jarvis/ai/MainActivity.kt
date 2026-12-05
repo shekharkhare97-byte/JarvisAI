@@ -423,7 +423,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setHintTextColor(Color.rgb(137, 151, 185))
             setTextColor(ink)
             textSize = 16f
-            singleLine = true
+            setSingleLine(true)
             background = null
             setPadding(dp(8), 0, dp(4), 0)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
