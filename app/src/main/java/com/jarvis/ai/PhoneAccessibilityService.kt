@@ -316,9 +316,53 @@ class PhoneAccessibilityService : AccessibilityService() {
             speakAndResume("मागील स्क्रीन उघडली.")
             return
         }
-        Thread {
-            runAgentLoop(goal, 0, mutableListOf())
-        }.start()
+        if (isPhoneAutomationRequest(goal)) {
+            Thread {
+                runAgentLoop(goal, 0, mutableListOf())
+            }.start()
+        } else {
+            // Hands-free conversation must answer ordinary questions directly;
+            // only explicit device/app actions should enter the accessibility agent.
+            Thread {
+                val apiKey = ApiKeyVault.read(this).orEmpty()
+                if (apiKey.isBlank()) {
+                    speakAndResume("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा.")
+                    return@Thread
+                }
+                val prompt = """
+                    You are J.A.R.V.I.S, a natural voice assistant.
+                    Reply directly and concisely to the user's question in the same language
+                    (Marathi, Hindi, English, or mixed language).
+                    Do not attempt phone automation for ordinary questions.
+                    Never claim to have checked live information unless it is provided.
+                    Never request passwords, OTPs, UPI PINs, or payment credentials.
+                    User says: $goal
+                """.trimIndent()
+                val answer = callGeminiWithFallback(apiKey, "gemini-3.5-flash-lite", prompt)
+                if (answer.isNullOrBlank()) {
+                    speakAndResume("Gemini कडून उत्तर मिळाले नाही. $lastApiError")
+                } else {
+                    speakAndResume(answer)
+                }
+            }.start()
+        }
+    }
+
+    private fun isPhoneAutomationRequest(goal: String): Boolean {
+        val value = goal.lowercase(Locale.ROOT).trim()
+        val actionPhrases = listOf(
+            "open ", "open the ", "launch ", "start ", "close ", "switch to ",
+            "go to ", "go back", "go home", "call ", "dial ", "send ", "message ",
+            "text ", "type ", "scroll ", "tap ", "click ", "uninstall ",
+            "turn on ", "turn off ", "play ", "pause ",
+            "उघड", "उघडा", "उघडून", "चालू कर", "बंद कर", "कॉल कर", "फोन कर",
+            "फोन लाव", "कॉल लाव", "पाठव", "मेसेज कर", "संदेश पाठव", "टाइप",
+            "टाईप", "लिही", "लिहा", "स्क्रोल", "टॅप", "क्लिक", "मागे जा",
+            "होम स्क्रीन", "खोल", "चलाओ", "बंद करो", "कॉल करो", "फोन लगाओ",
+            "भेजो", "लिखो", "टाइप करो", "स्क्रोल करो", "टैप", "क्लिक करो",
+            "पीछे जाओ", "होम स्क्रीन"
+        )
+        return actionPhrases.any { value.startsWith(it) }
     }
 
     private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
