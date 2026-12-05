@@ -1212,6 +1212,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
         }
         recognizer = null
+        try {
+            startService(Intent(this, JarvisWakeWordService::class.java).apply {
+                action = JarvisWakeWordService.ACTION_STOP
+            })
+        } catch (_: Exception) {}
         status.text = "VOICE INPUT STOPPED"
         aiResponse.text = "J.A.R.V.I.S • VOICE INPUT\n\nऐकणे थांबवले आहे."
         log("Continuous voice listening stopped by user")
@@ -1221,12 +1226,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     // command, JARVIS runs it and automatically opens the next listening session.
     private fun listen() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 44); return
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 44)
+            return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { speak("या फोनवर voice recognition उपलब्ध नाही."); return }
-        continuousVoiceMode = true
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            speak("या फोनवर voice recognition उपलब्ध नाही.")
+            return
+        }
+        continuousVoiceMode = false
         voiceHandler.removeCallbacksAndMessages(null)
-        startContinuousVoiceRecognition()
+        try {
+            val serviceIntent = Intent(this, JarvisWakeWordService::class.java).apply {
+                action = JarvisWakeWordService.ACTION_CONVERSATION_START
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+            status.text = "HANDS-FREE • बोला, JARVIS ऐकत आहे"
+            aiResponse.text = "J.A.R.V.I.S • HANDS-FREE MODE\\n\\nआता एकदाच Mic सुरू केला आहे. प्रत्येक कमांडनंतर पुन्हा Mic दाबण्याची गरज नाही. थांबवण्यासाठी Settings मधील Stop listening वापरा."
+            log("Background hands-free conversation mode started")
+        } catch (_: Exception) {
+            speak("Hands-free microphone service सुरू करता आली नाही. पुन्हा प्रयत्न करा.")
+            status.text = "VOICE SERVICE COULD NOT START"
+        }
     }
 
     private fun startContinuousVoiceRecognition() {
