@@ -32,6 +32,7 @@ class JarvisWakeWordService : Service() {
         const val ACTION_RESTART = "com.jarvis.ai.action.RESTART"
         const val ACTION_VOICE_STATE = "com.jarvis.ai.action.VOICE_STATE"
         const val EXTRA_VOICE_STATE = "voice_state"
+        const val EXTRA_PARTIAL_TEXT = "partial_text"
         const val STATE_LISTENING = "listening"
         const val STATE_PROCESSING = "processing"
         const val STATE_STOPPED = "stopped"
@@ -466,7 +467,12 @@ class JarvisWakeWordService : Service() {
                     broadcastVoiceState(STATE_STOPPED)
                     if (!commandInProgress) scheduleRestart(700L)
                 }
-                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull().orEmpty().trim()
+                    if (partial.isNotBlank()) broadcastVoiceState(STATE_LISTENING, partial)
+                }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
             val language = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
@@ -586,8 +592,11 @@ class JarvisWakeWordService : Service() {
         updateNotification("कमांडवर काम सुरू आहे")
     }
 
-    private fun broadcastVoiceState(state: String) {
-        sendBroadcast(Intent(ACTION_VOICE_STATE).setPackage(packageName).putExtra(EXTRA_VOICE_STATE, state))
+    private fun broadcastVoiceState(state: String, partialText: String? = null) {
+        val update = Intent(ACTION_VOICE_STATE).setPackage(packageName)
+            .putExtra(EXTRA_VOICE_STATE, state)
+        if (!partialText.isNullOrBlank()) update.putExtra(EXTRA_PARTIAL_TEXT, partialText)
+        sendBroadcast(update)
     }
 
     private fun updateNotification(message: String) {
