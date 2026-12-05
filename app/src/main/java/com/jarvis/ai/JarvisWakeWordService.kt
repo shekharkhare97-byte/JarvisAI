@@ -76,6 +76,7 @@ class JarvisWakeWordService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    private var consecutiveStartFailures = 0
     private var segmentedResultSeen = false
     private var commandInProgress = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
@@ -305,7 +306,11 @@ class JarvisWakeWordService : Service() {
             recognizer?.destroy()
             recognizer = SpeechRecognizer.createSpeechRecognizer(this)
             recognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { listening = true; broadcastVoiceState(STATE_LISTENING) }
+                override fun onReadyForSpeech(params: Bundle?) {
+                    consecutiveStartFailures = 0
+                    listening = true
+                    broadcastVoiceState(STATE_LISTENING)
+                }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
@@ -374,7 +379,25 @@ class JarvisWakeWordService : Service() {
             listening = true
         } catch (_: Exception) {
             listening = false
-            scheduleRestart(2500L)
+            try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+            recognizer = null
+            consecutiveStartFailures++
+            if (consecutiveStartFailures <= 3) {
+                scheduleRestart(2500L)
+            } else {
+                // Stop cleanly after repeated provider/start failures instead of
+                // retrying forever with a foreground notification and wake lock.
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_ENABLED, false)
+                    .putBoolean(KEY_CONVERSATION, false)
+                    .apply()
+                handler.removeCallbacksAndMessages(null)
+                releaseCpuWakeLock()
+                broadcastVoiceState(STATE_STOPPED)
+                stopForeground(true)
+                stopSelf()
+                Toast.makeText(this, "Voice Recognition सुरू होत नाही. Speech सेवा तपासा आणि पुन्हा प्रयत्न करा.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
