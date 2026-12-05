@@ -247,11 +247,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun buildDashboard() {
-        val pageBg = Color.rgb(218, 231, 250)
-        val ink = Color.rgb(24, 35, 75)
+        val pageBg = Color.rgb(3, 4, 8)
+        val ink = Color.rgb(245, 247, 255)
         val blue = Color.rgb(65, 155, 255)
-        val pale = Color.rgb(238, 244, 255)
-        val white = Color.WHITE
+        val pale = Color.rgb(18, 22, 32)
+        val white = Color.rgb(18, 21, 30)
         window.statusBarColor = pageBg
         window.navigationBarColor = pageBg
         if (android.os.Build.VERSION.SDK_INT >= 23) {
@@ -282,7 +282,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 setPadding(dp(18), dp(16), dp(12), dp(14))
                 addView(text("$icon  $heading", 13, ink, true, Gravity.START))
                 addView(text(main, 25, ink, true, Gravity.START).apply { setPadding(0, dp(12), 0, dp(3)) })
-                addView(text(sub, 13, Color.rgb(83, 98, 133), false, Gravity.START))
+                addView(text(sub, 13, Color.rgb(160, 174, 198), false, Gravity.START))
             }
         }
 
@@ -335,7 +335,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER_VERTICAL
         }
         val greetWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        greetWords.addView(text("Good morning,", 21, Color.rgb(69, 83, 130), true, Gravity.START))
+        greetWords.addView(text("Good morning,", 21, Color.rgb(185, 199, 226), true, Gravity.START))
         greetWords.addView(text("dost", 34, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
         greeting.addView(greetWords, LinearLayout.LayoutParams(0, dp(92), 1f))
         val energy = text("⚡  1\nEnergy", 16, ink, true, Gravity.CENTER).apply {
@@ -352,8 +352,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val outer = TextView(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.rgb(224, 225, 246))
-                setStroke(dp(2), Color.rgb(242, 178, 199))
+                setColor(Color.rgb(22, 27, 39))
+                setStroke(dp(2), Color.rgb(54, 126, 220))
             }
             elevation = dp(8).toFloat()
         }
@@ -365,7 +365,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(Color.rgb(255, 203, 111))
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(17, 12, 31), Color.rgb(3, 5, 16), Color.rgb(33, 17, 42))).apply {
+                intArrayOf(Color.rgb(0, 0, 0), Color.rgb(5, 8, 15), Color.rgb(13, 20, 34))).apply {
                 shape = GradientDrawable.OVAL
                 setStroke(dp(5), Color.rgb(232, 115, 153))
             }
@@ -393,17 +393,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
-                setColor(Color.rgb(232, 240, 255))
+                setColor(Color.rgb(19, 24, 35))
                 cornerRadius = dp(40).toFloat()
-                setStroke(dp(1), Color.rgb(206, 220, 245))
+                setStroke(dp(1), Color.rgb(46, 62, 88))
             }
             elevation = dp(5).toFloat()
             setPadding(dp(14), dp(4), dp(6), dp(4))
         }
-        chatRow.addView(text("♧", 22, Color.rgb(87, 105, 153), false, Gravity.CENTER), LinearLayout.LayoutParams(dp(32), dp(54)))
+        chatRow.addView(text("♧", 22, Color.rgb(150, 174, 210), false, Gravity.CENTER), LinearLayout.LayoutParams(dp(32), dp(54)))
         command = EditText(this).apply {
             hint = "JARVIS se kuch bhi poochho..."
-            setHintTextColor(Color.rgb(137, 151, 185))
+            setHintTextColor(Color.rgb(130, 145, 172))
             setTextColor(ink)
             textSize = 16f
             setSingleLine(true)
@@ -435,9 +435,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         status = text("●  SYSTEM ONLINE", 12, Color.rgb(77, 220, 154), true, Gravity.CENTER)
         page.addView(status, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(8) })
-        accessibilityStatus = text("●  Phone Control: Setup pending", 11, Color.rgb(83, 98, 133), true, Gravity.CENTER)
+        accessibilityStatus = text("●  Phone Control: Setup pending", 11, Color.rgb(160, 174, 198), true, Gravity.CENTER)
         page.addView(accessibilityStatus, LinearLayout.LayoutParams(-1, dp(24)))
-        activityLog = text("JARVIS ready", 10, Color.rgb(83, 98, 133), false, Gravity.CENTER)
+        activityLog = text("JARVIS ready", 10, Color.rgb(160, 174, 198), false, Gravity.CENTER)
 
         battery = text("--", 12, ink, true, Gravity.CENTER)
         network = text("--", 12, ink, true, Gravity.CENTER)
