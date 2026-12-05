@@ -705,6 +705,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         pulseAnimator = null
         orbCore?.scaleX = 1f
         orbCore?.scaleY = 1f
+        orbCore?.text = if (active) "◉\nJ" else "✧\nJ"
+        orbCaption?.text = if (active) "JARVIS IS LISTENING" else "READY WHEN YOU ARE"
+        orbCaption?.setTextColor(Color.rgb(111, 177, 235))
+        orbRing?.alpha = if (active) 1f else 0.82f
+        orbCore?.alpha = if (active) 1f else 0.92f
+        ringAnimator?.let { animator ->
+            val nextDuration = if (active) 4200L else 16000L
+            if (animator.duration != nextDuration) {
+                animator.cancel()
+                animator.duration = nextDuration
+                animator.start()
+            }
+        }
+        innerRingAnimator?.let { animator ->
+            val nextDuration = if (active) 2800L else 11000L
+            if (animator.duration != nextDuration) {
+                animator.cancel()
+                animator.duration = nextDuration
+                animator.start()
+            }
+        }
+        orbCore?.setTextColor(Color.rgb(105, 205, 255))
+    }
+
     private fun infoCard(icon: String, heading: String, detail: String, state: String, accent: Int): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
