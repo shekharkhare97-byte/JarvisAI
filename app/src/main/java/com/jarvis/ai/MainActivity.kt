@@ -75,8 +75,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     setOrbListening(true)
                     status.text = "HANDS-FREE • JARVIS ऐकत आहे"
                     val partialText = intent.getStringExtra(JarvisWakeWordService.EXTRA_PARTIAL_TEXT).orEmpty().trim()
-                    if (partialText.isNotBlank()) {
-                        aiResponse.text = "J.A.R.V.I.S • ऐकत आहे...\n\n$partialText"
+                    aiResponse.text = if (partialText.isNotBlank()) {
+                        "J.A.R.V.I.S • ऐकत आहे...\n\n$partialText"
+                    } else {
+                        "J.A.R.V.I.S • ऐकत आहे...\n\nतुमचे बोलणे सुरू करा."
                     }
                 }
                 JarvisWakeWordService.STATE_PROCESSING -> {
