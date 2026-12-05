@@ -71,10 +71,14 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
     override fun onInterrupt() {
-        // Android may interrupt accessibility feedback temporarily. The service
-        // can remain connected, so keep the active instance available for JARVIS
-        // voice commands; clear it only when onDestroy() is called.
-        try { commandRecognizer?.cancel() } catch (_: Exception) {}
+        // Android may interrupt accessibility feedback temporarily. Keep the
+        // service instance, but fully release the one-shot command recognizer.
+        // Do not resume the wake mic here: an agent task or phone call may still
+        // be active, and its normal completion path owns safe recovery.
+        val interruptedRecognizer = commandRecognizer
+        commandRecognizer = null
+        try { interruptedRecognizer?.cancel() } catch (_: Exception) {}
+        try { interruptedRecognizer?.destroy() } catch (_: Exception) {}
         try { agentTts?.stop() } catch (_: Exception) {}
     }
     override fun onDestroy() {
