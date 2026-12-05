@@ -240,7 +240,9 @@ class JarvisWakeWordService : Service() {
         try {
             // Keep the CPU running while the screen is off so the foreground
             // microphone recognizer can continue during the lock screen.
-            if (cpuWakeLock == null) {
+            // A timed wake lock can expire while this service remains alive.
+            // Re-acquire it whenever a start/restart arrives after that timeout.
+            if (cpuWakeLock?.isHeld != true) {
                 val power = getSystemService(POWER_SERVICE) as PowerManager
                 cpuWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JarvisAI:WakeWord").apply {
                     setReferenceCounted(false)
