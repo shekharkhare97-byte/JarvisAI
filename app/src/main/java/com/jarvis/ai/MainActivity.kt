@@ -247,136 +247,263 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun buildDashboard() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), dp(16)) }
+        val pageBg = Color.rgb(218, 231, 250)
+        val ink = Color.rgb(24, 35, 75)
+        val blue = Color.rgb(61, 139, 218)
+        val pale = Color.rgb(238, 244, 255)
+        val white = Color.WHITE
+        window.statusBarColor = pageBg
+        window.navigationBarColor = pageBg
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+
+        fun cardBackground(radius: Int = 24) = GradientDrawable().apply {
+            setColor(white)
+            cornerRadius = dp(radius).toFloat()
+        }
+        fun pill(value: String, icon: String, click: () -> Unit): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                background = cardBackground(28)
+                elevation = dp(7).toFloat()
+                setPadding(dp(10), dp(12), dp(10), dp(12))
+                addView(text(icon, 20, blue, true, Gravity.CENTER))
+                addView(text(value, 16, ink, true, Gravity.CENTER).apply { setPadding(dp(8), 0, 0, 0) })
+                setOnClickListener { click() }
+            }
+        }
+        fun infoTile(icon: String, heading: String, main: String, sub: String): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = cardBackground(30)
+                elevation = dp(8).toFloat()
+                setPadding(dp(18), dp(16), dp(12), dp(14))
+                addView(text("$icon  $heading", 13, ink, true, Gravity.START))
+                addView(text(main, 25, ink, true, Gravity.START).apply { setPadding(0, dp(12), 0, dp(3)) })
+                addView(text(sub, 13, Color.rgb(83, 98, 133), false, Gravity.START))
+            }
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(pageBg)
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(18))
+        }
         scroll.addView(page)
 
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(text("☰", 29, cyan, false, Gravity.CENTER), LinearLayout.LayoutParams(dp(42), dp(52)))
-        top.addView(text("J.A.R.V.I.S", 31, Color.WHITE, true, Gravity.CENTER).apply {
-            letterSpacing = 0.16f
-            setShadowLayer(dp(12).toFloat(), 0f, 0f, cyan)
-        }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        top.addView(text("⚙", 29, Color.WHITE, false, Gravity.CENTER).apply { setOnClickListener { openSettingsDialog() } }, LinearLayout.LayoutParams(dp(42), dp(52)))
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val menu = TextView(this).apply {
+            text = "☰"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            background = cardBackground(60)
+            elevation = dp(7).toFloat()
+        }
+        top.addView(menu, LinearLayout.LayoutParams(dp(58), dp(58)))
+        menu.setOnClickListener { openSettingsDialog() }
+        top.addView(text("JARVIS", 30, ink, true, Gravity.CENTER_VERTICAL).apply {
+            setPadding(dp(18), 0, 0, 0)
+            letterSpacing = 0.02f
+        }, LinearLayout.LayoutParams(0, dp(58), 1f))
+        val bell = TextView(this).apply {
+            text = "♧"
+            textSize = 26f
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            background = cardBackground(60)
+            elevation = dp(7).toFloat()
+            setOnClickListener { Toast.makeText(this@MainActivity, "JARVIS notifications", Toast.LENGTH_SHORT).show() }
+        }
+        top.addView(bell, LinearLayout.LayoutParams(dp(58), dp(58)))
         page.addView(top)
 
-        val online = text("●  SYSTEM ONLINE", 17, green, true, Gravity.CENTER)
-        status = online
-        online.setShadowLayer(dp(8).toFloat(), 0f, 0f, green)
-        page.addView(online, LinearLayout.LayoutParams(-1, dp(36)))
-        page.addView(lineAccent())
+        val freeCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(199, 218, 246))
+                cornerRadius = dp(25).toFloat()
+            }
+            setPadding(dp(18), dp(16), dp(16), dp(16))
+        }
+        freeCard.addView(text("🔒", 25, blue, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(42), dp(62)))
+        val freeWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        freeWords.addView(text("Free mode • JARVIS AI", 16, ink, true, Gravity.START))
+        freeWords.addView(text("Voice assistant and phone tools", 13, Color.rgb(70, 88, 125), false, Gravity.START).apply { setPadding(0, dp(5), 0, 0) })
+        freeCard.addView(freeWords, LinearLayout.LayoutParams(0, -2, 1f))
+        freeCard.addView(text("ACTIVE", 14, blue, true, Gravity.CENTER))
+        page.addView(freeCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
 
-        val speech = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(4)) }
-        speech.addView(speechBubble("काय\nकरूया आज?"), LinearLayout.LayoutParams(dp(104), dp(76)))
-        val mic = TextView(this).apply {
-            text = "🎙"
-            textSize = 54f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(5, 66, 105), Color.rgb(3, 20, 52), Color.rgb(0, 124, 174))).apply {
+        val greeting = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val greetWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        greetWords.addView(text("Good morning,", 21, Color.rgb(69, 83, 130), true, Gravity.START))
+        greetWords.addView(text("dost", 34, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
+        greeting.addView(greetWords, LinearLayout.LayoutParams(0, dp(92), 1f))
+        val energy = text("⚡  1\nEnergy", 16, ink, true, Gravity.CENTER).apply {
+            background = cardBackground(25)
+            elevation = dp(7).toFloat()
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+        }
+        greeting.addView(energy)
+        page.addView(greeting, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
+
+        val orbArea = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dp(360))
+        }
+        val outer = TextView(this).apply {
+            background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setStroke(dp(4), cyan)
+                setColor(Color.rgb(224, 225, 246))
+                setStroke(dp(2), Color.rgb(242, 178, 199))
             }
-            setShadowLayer(dp(18).toFloat(), 0f, 0f, cyan)
-            setOnClickListener {
-                listen()
-            }
+            elevation = dp(8).toFloat()
         }
-        speech.addView(mic, LinearLayout.LayoutParams(0, dp(154), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
-        speech.addView(speechBubble("बोला...\nमी ऐकतोय!"), LinearLayout.LayoutParams(dp(104), dp(76)))
-        page.addView(speech)
-        page.addView(text("〰  ▁▂▅▇▅▂▁  〰  ▁▃▆█▆▃▁  〰", 19, cyan, true, Gravity.CENTER).apply {
-            setShadowLayer(dp(8).toFloat(), 0f, 0f, cyan)
-        })
-        page.addView(text("Hey Owner!", 23, Color.WHITE, true, Gravity.CENTER).apply { setPadding(0, dp(12), 0, 0) })
-        page.addView(text("मी तुमच्यासाठी तयार आहे...", 18, Color.WHITE, false, Gravity.CENTER).apply { setPadding(0, dp(2), 0, dp(20)) })
-        page.addView(lineAccent())
-
-        val grid1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        grid1.addView(infoCard("🌐", "AI CONNECTION", "Gemini / AI engine", "Connection pending", cyan), LinearLayout.LayoutParams(0, dp(126), 1f).apply { rightMargin = dp(6) })
-        grid1.addView(infoCard("♙", "SECURE API", "Encrypted on this phone", "Key protected locally", cyan), LinearLayout.LayoutParams(0, dp(126), 1f).apply { leftMargin = dp(6) })
-        page.addView(grid1)
-        val grid2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        grid2.addView(infoCard("🎙", "VOICE ASSISTANT", "Marathi • Hindi • English", "Voice input available", Color.rgb(174, 83, 255)), LinearLayout.LayoutParams(0, dp(126), 1f).apply { rightMargin = dp(6); topMargin = dp(12) })
-        grid2.addView(infoCard("☎", "PHONE CONTROL", "Calls • Apps • Camera", "Permissions required", green), LinearLayout.LayoutParams(0, dp(126), 1f).apply { leftMargin = dp(6); topMargin = dp(12) })
-        page.addView(grid2)
-
-        page.addView(securityCard(), LinearLayout.LayoutParams(-1, dp(116)).apply { topMargin = dp(14) })
-        val log = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 18, Color.rgb(0, 145, 193))
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-        }
-        val logHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        logHeader.addView(text("▤  Activity Log", 16, cyan, true, Gravity.START), LinearLayout.LayoutParams(0, dp(30), 1f))
-        logHeader.addView(text("● Live", 13, green, true, Gravity.CENTER).apply {
-            background = rounded(Color.rgb(9, 65, 36), 24, green); setPadding(dp(12), dp(5), dp(12), dp(5))
-        })
-        log.addView(logHeader)
-        activityLog = text("✓  App initialized\n✓  Device status checked", 13, Color.WHITE, false, Gravity.START)
-        log.addView(activityLog)
-        page.addView(log, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-
-        page.addView(text("COMMAND INPUT", 11, cyan, true, Gravity.START).apply { setPadding(dp(4), dp(18), 0, dp(6)) })
-        command = EditText(this).apply {
-            hint = "इथे कमांड टाइप करा..."
-            setHintTextColor(muted); setTextColor(Color.WHITE); textSize = 15f
-            setPadding(dp(14), dp(12), dp(14), dp(12)); minLines = 2
-            background = rounded(panel, 14, Color.rgb(0, 145, 193))
-        }
-        page.addView(command, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        aiResponse = text("J.A.R.V.I.S चे उत्तर येथे दिसेल...", 14, Color.WHITE, false, Gravity.START).apply {
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(panel, 14, cyan)
-        }
-        page.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-        page.addView(actionButton("RUN COMMAND", true) { runCommand(command.text.toString()) })
-        page.addView(actionButton("🔌  TEST GEMINI CONNECTION", false) { askGemini("Reply with exactly: J.A.R.V.I.S connection successful.") })
-        page.addView(actionButton("🎙  VOICE INPUT", false) { listen() })
-        page.addView(actionButton("⏹  STOP LISTENING", false) { stopListening() })
-        page.addView(actionButton("⏹  STOP SPEAKING", false) {
-            tts?.stop()
-            status.text = "VOICE OUTPUT STOPPED"
-            log("Voice output stopped by user")
-        })
-        page.addView(actionButton("🌐  LANGUAGE / भाषा", false) { chooseVoiceLanguage() })
-        page.addView(actionButton("🔑  CHANGE GEMINI API KEY", false) { showApiKeySetup() })
-        page.addView(actionButton("🛡  ENABLE PHONE CONTROL", false) {
-            showAccessibilityDisclosure()
-        })
-        battery = text("--", 12, Color.WHITE, true, Gravity.CENTER)
-        network = text("--", 12, Color.WHITE, true, Gravity.CENTER)
-        page.addView(LinearLayout(this).apply {
+        orbArea.addView(outer, FrameLayout.LayoutParams(dp(244), dp(244), Gravity.CENTER))
+        val orb = TextView(this).apply {
+            text = "✧\nJ"
+            textSize = 43f
             gravity = Gravity.CENTER
-            addView(text("Battery  ", 12, muted, false, Gravity.CENTER))
-            addView(battery, LinearLayout.LayoutParams(-2, -2))
-            addView(text("     Network  ", 12, muted, false, Gravity.CENTER))
-            addView(network, LinearLayout.LayoutParams(-2, -2))
-        }, LinearLayout.LayoutParams(-1, dp(36)))
+            setTextColor(Color.rgb(255, 203, 111))
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(17, 12, 31), Color.rgb(3, 5, 16), Color.rgb(33, 17, 42))).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(5), Color.rgb(232, 115, 153))
+            }
+            elevation = dp(12).toFloat()
+            setOnClickListener { listen() }
+        }
+        orbArea.addView(orb, FrameLayout.LayoutParams(dp(184), dp(184), Gravity.CENTER))
+        page.addView(orbArea)
 
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        quick.addView(pill("Gaane", "♫") { runCommand("गाणी लावा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { rightMargin = dp(6) })
+        quick.addView(pill("Padhai", "▤") { runCommand("अभ्यासासाठी मदत करा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
+        quick.addView(pill("Journal", "✎") { runCommand("माझे journal उघडा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { leftMargin = dp(6) })
+        page.addView(quick)
+
+        val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val now = SimpleDateFormat("d", Locale.getDefault()).format(Date())
+        val day = SimpleDateFormat("EEE, MMM", Locale.getDefault()).format(Date())
+        tiles.addView(infoTile("☀", "Mausam", "--°", "Weather unavailable"), LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
+        tiles.addView(infoTile("▣", "Aaj", now, day), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(3); rightMargin = dp(3); topMargin = dp(18) })
+        tiles.addView(infoTile("♥", "Mood", "Namaskar", "Sab badhiya"), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(6); topMargin = dp(18) })
+        page.addView(tiles)
+
+        val chatRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(232, 240, 255))
+                cornerRadius = dp(40).toFloat()
+                setStroke(dp(1), Color.rgb(206, 220, 245))
+            }
+            elevation = dp(5).toFloat()
+            setPadding(dp(14), dp(4), dp(6), dp(4))
+        }
+        chatRow.addView(text("♧", 22, Color.rgb(87, 105, 153), false, Gravity.CENTER), LinearLayout.LayoutParams(dp(32), dp(54)))
+        command = EditText(this).apply {
+            hint = "JARVIS se kuch bhi poochho..."
+            setHintTextColor(Color.rgb(137, 151, 185))
+            setTextColor(ink)
+            textSize = 16f
+            singleLine = true
+            background = null
+            setPadding(dp(8), 0, dp(4), 0)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+            setOnEditorActionListener { _, _, _ ->
+                runCommand(text.toString())
+                true
+            }
+        }
+        chatRow.addView(command, LinearLayout.LayoutParams(0, dp(54), 1f))
+        val send = TextView(this).apply {
+            text = "➤"
+            textSize = 24f
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            background = cardBackground(50)
+            elevation = dp(5).toFloat()
+            setOnClickListener { runCommand(command.text.toString()) }
+        }
+        chatRow.addView(send, LinearLayout.LayoutParams(dp(54), dp(54)))
+        page.addView(chatRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
+
+        aiResponse = text("JARVIS ka jawab yahan dikhega...", 14, ink, false, Gravity.START).apply {
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = cardBackground(18)
+        }
+        page.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        status = text("●  SYSTEM ONLINE", 12, Color.rgb(47, 139, 105), true, Gravity.CENTER)
+        page.addView(status, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(8) })
+
+        battery = text("--", 12, ink, true, Gravity.CENTER)
+        network = text("--", 12, ink, true, Gravity.CENTER)
+        val deviceLine = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            addView(text("Battery  ", 12, Color.rgb(83, 98, 133), false, Gravity.CENTER))
+            addView(battery)
+            addView(text("     Network  ", 12, Color.rgb(83, 98, 133), false, Gravity.CENTER))
+            addView(network)
+        }
+        page.addView(deviceLine, LinearLayout.LayoutParams(-1, dp(34)))
+
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = rounded(Color.rgb(3, 17, 34), 15, cyan)
-            setPadding(dp(2), dp(5), dp(2), dp(5))
+            gravity = Gravity.CENTER
+            background = cardBackground(38)
+            elevation = dp(12).toFloat()
+            setPadding(dp(5), dp(7), dp(5), dp(7))
         }
-        listOf("⌂\nHome", "🎙\nVoice", "▦\nDevices", "♢\nSecurity", "⚙\nSettings").forEachIndexed { index, label ->
-            val item = text(label, 13, if (index == 0) cyan else Color.WHITE, index == 0, Gravity.CENTER)
-            item.setPadding(0, dp(5), 0, dp(5))
-            item.setOnClickListener {
-                when (index) {
-                    0 -> scroll.smoothScrollTo(0, 0)
-                    1 -> listen()
-                    2 -> { status.text = "DEVICE CENTER"; scroll.smoothScrollTo(0, dp(520)) }
-                    3 -> { status.text = "SECURITY CENTER"; scroll.smoothScrollTo(0, dp(650)) }
-                    4 -> openSettingsDialog()
+        val navItems = listOf("⌂\nHome", "◎\nScan", "🎙\nMic", "✿\nYaadein", "▣\nChat")
+        navItems.forEachIndexed { index, label ->
+            val selected = index == 0
+            val item = text(label, 14, if (selected) Color.rgb(20, 61, 113) else ink, true, Gravity.CENTER).apply {
+                setPadding(0, dp(8), 0, dp(8))
+                if (selected) {
+                    background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(Color.rgb(177, 215, 255), Color.rgb(104, 170, 242))).apply {
+                        cornerRadius = dp(25).toFloat()
+                    }
+                }
+                setOnClickListener {
+                    when (index) {
+                        0 -> scroll.smoothScrollTo(0, 0)
+                        1 -> runCommand("camera open")
+                        2 -> listen()
+                        3 -> openSettingsDialog()
+                        4 -> {
+                            command.requestFocus()
+                            scroll.post { scroll.smoothScrollTo(0, chatRow.top) }
+                        }
+                    }
                 }
             }
-            nav.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f))
+            nav.addView(item, LinearLayout.LayoutParams(0, dp(68), 1f))
         }
-        root.addView(nav, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(8); rightMargin = dp(8); bottomMargin = dp(5) })
+
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(nav, LinearLayout.LayoutParams(-1, -2).apply {
+            leftMargin = dp(12)
+            rightMargin = dp(12)
+            bottomMargin = dp(8)
+        })
         setContentView(root)
     }
 
