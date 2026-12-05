@@ -204,7 +204,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .putBoolean("wake_word_configured", true)
                 .putBoolean("wake_word_enabled", !conversationMode)
                 .apply()
-            startWakeWordService()
+            if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
+            } else {
+                startWakeWordService()
+            }
         } else {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7103)
         }
@@ -784,6 +788,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val message = if (granted) "Phone call safety permission मिळाली. कॉलदरम्यान JARVIS microphone pause करू शकेल." else "Phone state permission दिलेली नाही. कॉल सुरक्षिततेसाठी ही परवानगी आवश्यक आहे."
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             if (granted) speak("फोन कॉल सुरक्षितता परवानगी मिळाली.")
+            // If this permission was requested while enabling voice mode, start
+            // the listener only after the call-safety choice has been answered.
+            val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            if (prefs.getBoolean("wake_word_configured", false) &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                startWakeWordService()
+            }
         }
         if (requestCode == 7104) {
             val granted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
@@ -800,7 +811,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .putBoolean("wake_word_enabled", audioGranted && !conversationMode)
                 .apply()
             if (audioGranted) {
-                startWakeWordService()
+                if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
+                } else {
+                    startWakeWordService()
+                }
                 val startedMessage = if (conversationMode) {
                     "Conversation Mode सुरू केले. आता Microphone foreground notification दिसेल."
                 } else {
