@@ -514,6 +514,12 @@ class JarvisWakeWordService : Service() {
         if (prefs.getBoolean(KEY_ENABLED, false) || prefs.getBoolean(KEY_CONVERSATION, false)) {
             handler.removeCallbacksAndMessages(null)
             handler.postDelayed({
+                // A delayed retry may race with an incoming/outgoing phone call
+                // or a service teardown. Never reopen the microphone during a call.
+                if (runningInstance !== this || callInProgress) return@postDelayed
+                val latestPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                if (!latestPrefs.getBoolean(KEY_ENABLED, false) &&
+                    !latestPrefs.getBoolean(KEY_CONVERSATION, false)) return@postDelayed
                 commandInProgress = false
                 beginRecognition()
             }, delay)
