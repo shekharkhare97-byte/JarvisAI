@@ -1390,6 +1390,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     JSONArray()
                 }
                 val firstRecent = maxOf(0, savedHistory.length() - 12)
+                var pendingRole: String? = null
+                var pendingParts = JSONArray()
+                fun flushPendingTurn() {
+                    val roleToWrite = pendingRole ?: return
+                    if (pendingParts.length() > 0) {
+                        recentContents.put(JSONObject().put("role", roleToWrite).put("parts", pendingParts))
+                    }
+                    pendingRole = null
+                    pendingParts = JSONArray()
+                }
                 for (historyIndex in firstRecent until savedHistory.length()) {
                     val turn = savedHistory.optJSONObject(historyIndex) ?: continue
                     val savedRole = turn.optString("role", "")
@@ -1400,14 +1410,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         "JARVIS" -> "model"
                         else -> continue
                     }
-                    // The current prompt is already in history; attach the image payload to its turn.
+                    // Gemini conversation history must begin with a user turn.
+                    if (recentContents.length() == 0 && pendingRole == null && geminiRole != "user") continue
+                    // Merge adjacent turns with the same role into one valid content entry.
+                    if (pendingRole != null && pendingRole != geminiRole) flushPendingTurn()
+                    if (pendingRole == null) pendingRole = geminiRole
+                    // The current prompt is already saved; attach its image payload only to this turn.
                     val partsForTurn = if (historyIndex == savedHistory.length() - 1 && savedRole == "You") {
                         userParts
                     } else {
                         JSONArray().put(JSONObject().put("text", savedMessage))
                     }
-                    recentContents.put(JSONObject().put("role", geminiRole).put("parts", partsForTurn))
+                    for (partIndex in 0 until partsForTurn.length()) {
+                        pendingParts.put(partsForTurn.getJSONObject(partIndex))
+                    }
                 }
+                flushPendingTurn()
                 if (recentContents.length() == 0) {
                     recentContents.put(JSONObject().put("role", "user").put("parts", userParts))
                 }
