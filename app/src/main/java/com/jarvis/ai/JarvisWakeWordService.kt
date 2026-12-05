@@ -217,7 +217,11 @@ class JarvisWakeWordService : Service() {
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() { listening = false }
+                override fun onEndOfSpeech() {
+                    // On API 33+ a segmented session remains active between speech segments.
+                    // Do not mark it stopped until onEndOfSegmentedSession/onError arrives.
+                    if (Build.VERSION.SDK_INT < 33) listening = false
+                }
                 override fun onError(error: Int) {
                     listening = false
                     scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2500L else 1200L)
@@ -258,9 +262,12 @@ class JarvisWakeWordService : Service() {
                     // end/error callbacks below retain the normal restart fallback.
                     putExtra(
                         RecognizerIntent.EXTRA_SEGMENTED_SESSION,
-                        RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS
+                        RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS
                     )
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+                    // Keep a single recognizer session alive across normal pauses.
+                    // The previous 1200 ms complete-silence limit ended the session
+                    // after each pause, forcing Android to reopen the microphone.
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000)
                 }
             }
             segmentedResultSeen = false
