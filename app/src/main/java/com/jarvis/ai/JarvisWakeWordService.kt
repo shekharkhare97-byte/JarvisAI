@@ -514,6 +514,10 @@ class JarvisWakeWordService : Service() {
     }
 
     private fun handleWakeWordResult(results: Bundle?) {
+        // Segmented speech providers can deliver more than one result for the
+        // same utterance. Once a wake phrase has started command handling,
+        // ignore later segments so JARVIS does not open duplicate command mics.
+        if (commandInProgress) return
         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
         val normalized = spoken.lowercase()
             .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
