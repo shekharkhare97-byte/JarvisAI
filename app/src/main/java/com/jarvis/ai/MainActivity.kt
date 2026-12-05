@@ -495,7 +495,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(8), 0, dp(4), 0)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
             setOnEditorActionListener { _, _, _ ->
-                runCommand(text.toString())
+                submitTypedCommand()
                 true
             }
         }
@@ -507,7 +507,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(ink)
             background = cardBackground(50)
             elevation = dp(5).toFloat()
-            setOnClickListener { runCommand(command.text.toString()) }
+            setOnClickListener { submitTypedCommand() }
         }
         chatRow.addView(send, LinearLayout.LayoutParams(dp(54), dp(54)))
         page.addView(chatRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
@@ -759,6 +759,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun submitTypedCommand() {
+        val message = command.text.toString().trim()
+        if (message.isEmpty()) {
+            Toast.makeText(this, "कमांड टाइप करा किंवा बोला.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        command.setText("")
+        val keyboard = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        keyboard.hideSoftInputFromWindow(command.windowToken, 0)
+        runCommand(message)
+    }
     private fun runCommand(raw: String) {
         val q = raw.trim()
         if (q.isEmpty()) { Toast.makeText(this, "कमांड टाइप करा किंवा बोला.", Toast.LENGTH_SHORT).show(); return }
