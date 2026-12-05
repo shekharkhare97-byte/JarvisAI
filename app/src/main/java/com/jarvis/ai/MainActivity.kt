@@ -2215,11 +2215,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun cleanSpeechText(value: String): String {
         return value
-            .replace(Regex("https?://\\\\S+"), " ")
-            .replace(Regex("(?m)^\\\\s{0,3}#{1,6}\\\\s*"), "")
+            .replace(Regex("https?://\\S+"), " ")
+            .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
             .replace(Regex("[*_`~]"), "")
-            .replace(Regex("(?m)^\\\\s*[-•]\\\\s+"), "")
-            .replace(Regex("\\\\s+"), " ")
+            .replace(Regex("(?m)^\\s*[-•]\\s+"), "")
+            .replace(Regex("\\s+"), " ")
             .trim()
     }
 
