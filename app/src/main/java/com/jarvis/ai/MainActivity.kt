@@ -696,12 +696,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 repeatMode = ValueAnimator.REVERSE
                 start()
             }
-            ObjectAnimator.ofFloat(core, "scaleY", 0.94f, 1.08f).apply {
-                duration = 520L
-                repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.REVERSE
-                start()
-            }
+
         }
     }
 
