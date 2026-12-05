@@ -673,37 +673,43 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun setOrbProcessing() {
+        pulseAnimator?.cancel()
+        pulseAnimator = null
+        orbCore?.scaleX = 1f
+        orbCore?.scaleY = 1f
         orbCaption?.text = "THINKING • ONE MOMENT"
         orbCaption?.setTextColor(Color.rgb(111, 177, 235))
         orbCore?.text = "✦\nJ"
         orbCore?.setTextColor(Color.rgb(155, 225, 255))
     }
 
-    private fun setOrbListening(active: Boolean) {
-        orbCore?.text = if (active) "◉\nJ" else "✧\nJ"
-        orbCaption?.text = if (active) "JARVIS IS LISTENING" else "READY WHEN YOU ARE"
-        orbCaption?.setTextColor(Color.rgb(111, 177, 235))
-        orbRing?.alpha = if (active) 1f else 0.82f
-        orbCore?.alpha = if (active) 1f else 0.92f
-        ringAnimator?.let { animator ->
-            val nextDuration = if (active) 4200L else 16000L
-            if (animator.duration != nextDuration) {
-                animator.cancel()
-                animator.duration = nextDuration
-                animator.start()
+    private fun setOrbSpeaking() {
+        pulseAnimator?.cancel()
+        orbCaption?.text = "JARVIS IS SPEAKING"
+        orbCaption?.setTextColor(Color.rgb(49, 244, 94))
+        orbCore?.text = "◖\nJ"
+        orbCore?.setTextColor(Color.rgb(49, 244, 94))
+        orbCore?.let { core ->
+            pulseAnimator = ObjectAnimator.ofFloat(core, "scaleX", 0.94f, 1.08f).apply {
+                duration = 520L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                start()
+            }
+            ObjectAnimator.ofFloat(core, "scaleY", 0.94f, 1.08f).apply {
+                duration = 520L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                start()
             }
         }
-        innerRingAnimator?.let { animator ->
-            val nextDuration = if (active) 2800L else 11000L
-            if (animator.duration != nextDuration) {
-                animator.cancel()
-                animator.duration = nextDuration
-                animator.start()
-            }
-        }
-        orbCore?.setTextColor(Color.rgb(105, 205, 255))
     }
 
+    private fun setOrbListening(active: Boolean) {
+        pulseAnimator?.cancel()
+        pulseAnimator = null
+        orbCore?.scaleX = 1f
+        orbCore?.scaleY = 1f
     private fun infoCard(icon: String, heading: String, detail: String, state: String, accent: Int): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -2240,16 +2246,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             configureJarvisVoice()
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
-                    runOnUiThread { if (::status.isInitialized && utteranceId == "jarvis") status.text = "JARVIS • SPEAKING" }
+                    if (utteranceId == "jarvis") runOnUiThread {
+                        if (::status.isInitialized) status.text = "JARVIS • SPEAKING"
+                        setOrbSpeaking()
+                    }
                 }
                 override fun onDone(utteranceId: String?) {
-                    runOnUiThread {
-                        if (::status.isInitialized && utteranceId == "jarvis") status.text = "JARVIS • READY"
+                    if (utteranceId == "jarvis") runOnUiThread {
+                        if (::status.isInitialized) status.text = "JARVIS • READY"
+                        setOrbListening(false)
                     }
                 }
                 override fun onError(utteranceId: String?) {
-                    runOnUiThread {
-                        if (::status.isInitialized && utteranceId == "jarvis") status.text = "VOICE OUTPUT ERROR"
+                    if (utteranceId == "jarvis") runOnUiThread {
+                        if (::status.isInitialized) status.text = "VOICE OUTPUT ERROR"
+                        setOrbListening(false)
                     }
                     log("Text-to-speech playback error")
                 }
