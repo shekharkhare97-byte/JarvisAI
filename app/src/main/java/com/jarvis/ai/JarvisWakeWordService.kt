@@ -29,6 +29,11 @@ class JarvisWakeWordService : Service() {
         const val ACTION_START = "com.jarvis.ai.action.WAKE_START"
         const val ACTION_STOP = "com.jarvis.ai.action.WAKE_STOP"
         const val ACTION_CONVERSATION_START = "com.jarvis.ai.action.CONVERSATION_START"
+        const val ACTION_VOICE_STATE = "com.jarvis.ai.action.VOICE_STATE"
+        const val EXTRA_VOICE_STATE = "voice_state"
+        const val STATE_LISTENING = "listening"
+        const val STATE_PROCESSING = "processing"
+        const val STATE_STOPPED = "stopped"
         private const val CHANNEL_ID = "jarvis_wake_word"
         private const val NOTIFICATION_ID = 7103
         private const val PREFS = "jarvis_settings"
@@ -255,7 +260,7 @@ class JarvisWakeWordService : Service() {
             recognizer?.destroy()
             recognizer = SpeechRecognizer.createSpeechRecognizer(this)
             recognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { listening = true }
+                override fun onReadyForSpeech(params: Bundle?) { listening = true; broadcastVoiceState(STATE_LISTENING) }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
@@ -266,6 +271,7 @@ class JarvisWakeWordService : Service() {
                 }
                 override fun onError(error: Int) {
                     listening = false
+                    broadcastVoiceState(STATE_STOPPED)
                     scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2500L else 1200L)
                 }
                 override fun onResults(results: Bundle?) {
@@ -273,6 +279,7 @@ class JarvisWakeWordService : Service() {
                     // segmented phrases during a long-lived session.
                     if (Build.VERSION.SDK_INT < 33 || !segmentedResultSeen) {
                         listening = false
+                        broadcastVoiceState(STATE_PROCESSING)
                         if (isConversationMode()) handleConversationResult(results)
                         else handleWakeWordResult(results)
                         if (!commandInProgress && !isConversationMode()) scheduleRestart(500L)
@@ -282,11 +289,13 @@ class JarvisWakeWordService : Service() {
                 }
                 override fun onSegmentResults(segmentResults: Bundle) {
                     segmentedResultSeen = true
+                    broadcastVoiceState(STATE_PROCESSING)
                     if (isConversationMode()) handleConversationResult(segmentResults)
                     else handleWakeWordResult(segmentResults)
                 }
                 override fun onEndOfSegmentedSession() {
                     listening = false
+                    broadcastVoiceState(STATE_STOPPED)
                     if (!commandInProgress) scheduleRestart(700L)
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
@@ -332,6 +341,7 @@ class JarvisWakeWordService : Service() {
         commandInProgress = true
         listening = false
         updateNotification("कमांडवर काम सुरू • संभाषण सुरूच")
+        broadcastVoiceState(STATE_PROCESSING)
         val started = PhoneAccessibilityService.startAgent(spoken)
         if (!started) {
             callTts?.speak(
@@ -362,6 +372,7 @@ class JarvisWakeWordService : Service() {
 
         commandInProgress = true
         updateNotification("Hey JARVIS ऐकले • तुमची कमांड ऐकत आहे")
+        broadcastVoiceState(STATE_PROCESSING)
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         listening = false
@@ -374,6 +385,10 @@ class JarvisWakeWordService : Service() {
         }
         // Wait for the full Gemini task before starting wake listening again.
         updateNotification("कमांडवर काम सुरू आहे")
+    }
+
+    private fun broadcastVoiceState(state: String) {
+        sendBroadcast(Intent(ACTION_VOICE_STATE).setPackage(packageName).putExtra(EXTRA_VOICE_STATE, state))
     }
 
     private fun updateNotification(message: String) {
@@ -396,6 +411,7 @@ class JarvisWakeWordService : Service() {
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         listening = false
+        broadcastVoiceState(STATE_STOPPED)
     }
 
     private fun releaseCpuWakeLock() {
