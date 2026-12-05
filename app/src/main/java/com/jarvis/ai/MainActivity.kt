@@ -786,6 +786,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ?.replace(Regex("\\s+(करा|कर)$"), "")
             ?.trim().orEmpty()
         val cleanNumber = number.trim()
+        var accessibilityResult: String? = null
         when {
             s.contains("timer") || s.contains("टायमर") || s.contains("टायमर लाव") || s.contains("टाइमर") -> {
                 val amount = Regex("(\\d+)").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 1
@@ -1038,11 +1039,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speak(answer)
                 log("Answered using this phone's local date and time")
             }
-            accessibilityResult != null -> {
+            PhoneAccessibilityService.isAgentCommand(q) &&
+                (PhoneAccessibilityService.execute(q).also { accessibilityResult = it } != null) -> {
+                val result = accessibilityResult.orEmpty()
                 status.text = "PHONE CONTROL ACTION"
-                aiResponse.text = "J.A.R.V.I.S • PHONE CONTROL\n\n$accessibilityResult"
-                speak(accessibilityResult)
-                log(accessibilityResult)
+                aiResponse.text = "J.A.R.V.I.S • PHONE CONTROL\n\n$result"
+                speak(result)
+                log(result)
             }
             saveContact && cleanNumber.length >= 7 && contactName.isNotBlank() -> {
                 val intent = Intent(Intent.ACTION_INSERT).apply {
