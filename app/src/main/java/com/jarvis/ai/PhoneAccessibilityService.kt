@@ -199,6 +199,36 @@ class PhoneAccessibilityService : AccessibilityService() {
         agentTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis-agent-${System.currentTimeMillis()}")
     }
 
+    private fun speakAndResume(message: String) {
+        configureAgentVoice()
+        val engine = agentTts
+        if (engine == null) {
+            mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1200L)
+            return
+        }
+        val utteranceId = "jarvis-final-${System.currentTimeMillis()}"
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            private fun finish() {
+                mainHandler.post { resumeWakeWordAfterCommand() }
+            }
+            override fun onStart(id: String?) {}
+            override fun onDone(id: String?) {
+                if (id == utteranceId) finish()
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(id: String?) {
+                if (id == utteranceId) finish()
+            }
+            override fun onError(id: String?, errorCode: Int) {
+                if (id == utteranceId) finish()
+            }
+        })
+        val result = engine.speak(message, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        if (result == TextToSpeech.ERROR) {
+            mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1200L)
+        }
+    }
+
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
 
@@ -213,7 +243,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         ).any { low.contains(it) }
         if (asksAnswer || asksEndCall) {
             controlPhoneCall(asksAnswer)
-            mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1800L)
+            speakAndResume(if (asksAnswer) "फोन उचलण्याची विनंती केली." else "कॉल बंद करण्याची विनंती केली.")
             return
         }
 
@@ -229,10 +259,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             val number = numberMatch.value.replace(Regex("""[\s().-]"""), "")
             if (number.removePrefix("+").length in 10..13) {
                 callPhoneNumber(number)
-                mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1800L)
+                speakAndResume("फोन लावण्याची विनंती केली.")
             } else {
-                speak("कृपया योग्य फोन नंबर पुन्हा सांगा")
-                resumeWakeWordAfterCommand()
+                speakAndResume("कृपया योग्य फोन नंबर पुन्हा सांगा")
             }
             return
         }
@@ -244,35 +273,30 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (toType.isNotEmpty()) {
                 if (typeIntoFocusedOrEditable(toType)) speak("Typed") else speak("No text box found")
             } else speak("What should I type?")
-            mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1500L)
+            speakAndResume(if (toType.isNotEmpty()) "मजकूर लिहिण्याची कृती पूर्ण झाली." else "काय लिहायचे ते सांगा.")
             return
         }
         if (low == "go home" || low == "home") {
             performGlobalAction(GLOBAL_ACTION_HOME)
-            resumeWakeWordAfterCommand()
+            speakAndResume("Home स्क्रीन उघडली.")
             return
         }
         if (low == "go back" || low == "back") {
             performGlobalAction(GLOBAL_ACTION_BACK)
-            resumeWakeWordAfterCommand()
+            speakAndResume("मागील स्क्रीन उघडली.")
             return
         }
         Thread {
-            try {
-                runAgentLoop(goal, 0, mutableListOf())
-            } finally {
-                // Every Gemini success/error/early-exit path returns here.
-                resumeWakeWordAfterCommand()
-            }
+            runAgentLoop(goal, 0, mutableListOf())
         }.start()
     }
 
     private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
-        if (step >= 10) { speak("Task stopped"); return }
-        if (financialAppActive) { speak("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे."); return }
+        if (step >= 10) { speakAndResume("Task stopped"); return }
+        if (financialAppActive) { speakAndResume("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे."); return }
         val apiKey = ApiKeyVault.read(this).orEmpty()
         val modelId = "gemini-3.5-flash-lite"
-        if (apiKey.isBlank()) { speak("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा."); return }
+        if (apiKey.isBlank()) { speakAndResume("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा."); return }
 
         val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
         fun releaseCapturedNodes() {
@@ -315,7 +339,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run {
             releaseCapturedNodes()
-            speak("Gemini API error. $lastApiError")
+            speakAndResume("Gemini API error. $lastApiError")
             return
         }
         try {
@@ -335,14 +359,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                         releaseCapturedNodes()
                         Thread.sleep(2200)
                         runAgentLoop(goal, step + 1, history)
-                    } else speak("App $target not found")
+                    } else speakAndResume("App $target not found")
                 }
                 "click" -> {
                     if (idx in capturedNodes.indices && clickNodeOrParent(capturedNodes[idx])) {
                         releaseCapturedNodes()
                         Thread.sleep(1600)
                         runAgentLoop(goal, step + 1, history)
-                    } else speak("Button not found")
+                    } else speakAndResume("Button not found")
                 }
                 "type" -> {
                     val typed = if (idx in capturedNodes.indices) setNodeText(capturedNodes[idx], text)
@@ -351,7 +375,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                         releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
-                    } else speak("Could not type")
+                    } else speakAndResume("Could not type")
                 }
                 "scroll" -> {
                     val root = rootInActiveWindow
@@ -363,7 +387,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                         releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
-                    } else speak("या स्क्रीनवर पुढे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
+                    } else speakAndResume("या स्क्रीनवर पुढे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
                 }
                 "scroll_back" -> {
                     val root = rootInActiveWindow
@@ -375,7 +399,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                         releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
-                    } else speak("या स्क्रीनवर मागे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
+                    } else speakAndResume("या स्क्रीनवर मागे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
                 }
                 "back" -> {
                     val moved = performGlobalAction(GLOBAL_ACTION_BACK)
@@ -383,14 +407,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                         releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
-                    } else speak("Back कृती करता आली नाही.")
+                    } else speakAndResume("Back कृती करता आली नाही.")
                 }
                 "home" -> {
                     if (performGlobalAction(GLOBAL_ACTION_HOME)) {
                         releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
-                    } else speak("Home स्क्रीन उघडता आली नाही.")
+                    } else speakAndResume("Home स्क्रीन उघडता आली नाही.")
                 }
                 "call" -> callContactByName(target)
                 "uninstall" -> {
@@ -399,10 +423,10 @@ class PhoneAccessibilityService : AccessibilityService() {
                     Thread.sleep(1500)
                     runAgentLoop(goal, step + 1, history)
                 }
-                "done" -> if (reply.isNotEmpty()) speak(reply) else speak("Done sir")
+                "done" -> if (reply.isNotEmpty()) speakAndResume(reply) else speakAndResume("Done sir")
             }
         } catch (_: Exception) {
-            speak("Could not understand step")
+            speakAndResume("Could not understand step")
         } finally {
             releaseCapturedNodes()
         }
