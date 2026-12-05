@@ -1622,10 +1622,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 status.text = "VOICE LANGUAGE: ${labels[which].uppercase(Locale.ROOT)}"
                 log("Voice language changed to ${labels[which]}")
+                restartActiveVoiceListenerForSettingsChange()
                 dialog.dismiss()
             }
             .setNegativeButton("CANCEL", null)
             .show()
+    }
+
+    private fun restartActiveVoiceListenerForSettingsChange() {
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        val voiceModeEnabled = prefs.getBoolean("wake_word_enabled", false) ||
+            prefs.getBoolean("conversation_mode_enabled", false)
+        if (!voiceModeEnabled || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            val intent = Intent(this, JarvisWakeWordService::class.java).apply {
+                action = JarvisWakeWordService.ACTION_RESTART
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            Toast.makeText(this, "Voice language बदलली. JARVIS नवीन भाषेत ऐकण्यासाठी तयार होत आहे.", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Voice listener पुन्हा सुरू करता आला नाही. JARVIS उघडे ठेवून पुन्हा प्रयत्न करा.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun stopListening() {
