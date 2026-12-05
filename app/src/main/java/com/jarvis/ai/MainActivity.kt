@@ -160,10 +160,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (!prefs.getBoolean("wake_word_configured", false)) {
             requestWakeWordPermissionIfNeeded()
         } else if (prefs.getBoolean("wake_word_enabled", false)) {
-            val needsCallPermissions =
-                checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED ||
-                checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED
-            if (needsCallPermissions) requestWakeWordPermissionIfNeeded() else startWakeWordService()
+            // Background voice listening needs microphone permission only.
+            // Phone-state and answer-call permissions are requested separately
+            // when the user enables call-control features.
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                startWakeWordService()
+            } else {
+                requestWakeWordPermissionIfNeeded()
+            }
         }
     }
 
@@ -178,18 +182,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun requestWakeWordPermissionIfNeeded() {
         val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        val phoneGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-        val answerGranted = checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
-        if (audioGranted && phoneGranted && answerGranted) {
+        if (audioGranted) {
             getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                 .putBoolean("wake_word_configured", true).putBoolean("wake_word_enabled", true).apply()
             startWakeWordService()
         } else {
-            val missing = mutableListOf<String>()
-            if (!audioGranted) missing.add(Manifest.permission.RECORD_AUDIO)
-            if (!phoneGranted) missing.add(Manifest.permission.READ_PHONE_STATE)
-            if (!answerGranted) missing.add(Manifest.permission.ANSWER_PHONE_CALLS)
-            requestPermissions(missing.toTypedArray(), 7103)
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7103)
         }
     }
 
