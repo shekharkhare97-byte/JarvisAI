@@ -523,9 +523,17 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {
         var cur: AccessibilityNodeInfo? = node
+        var ownsCur = false
         while (cur != null) {
-            if (cur.isClickable) return cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            cur = cur.parent
+            if (cur.isClickable) {
+                val clicked = cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                if (ownsCur) cur.recycle()
+                return clicked
+            }
+            val parent = cur.parent
+            if (ownsCur) cur.recycle()
+            cur = parent
+            ownsCur = true
         }
         return false
     }
