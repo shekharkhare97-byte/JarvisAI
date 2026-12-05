@@ -132,13 +132,16 @@ class PhoneAccessibilityService : AccessibilityService() {
                         commandRecognizer?.destroy()
                         commandRecognizer = null
                         speak("कमांड ऐकू आली नाही. पुन्हा Hey JARVIS म्हणा.")
+                        resumeWakeWordAfterCommand()
                     }
                     override fun onResults(results: Bundle?) {
                         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         commandRecognizer?.destroy()
                         commandRecognizer = null
-                        if (spoken.isBlank()) speak("कमांड ऐकू आली नाही.")
-                        else executeGoal(spoken)
+                        if (spoken.isBlank()) {
+                            speak("कमांड ऐकू आली नाही.")
+                            resumeWakeWordAfterCommand()
+                        } else executeGoal(spoken)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
                     override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -148,8 +151,13 @@ class PhoneAccessibilityService : AccessibilityService() {
                 commandRecognizer?.destroy()
                 commandRecognizer = null
                 speak("Voice command सुरू करता आली नाही.")
+                resumeWakeWordAfterCommand()
             }
         }
+    }
+
+    private fun resumeWakeWordAfterCommand() {
+        JarvisWakeWordService.resumeAfterCommand()
     }
 
     private fun speak(message: String) {
@@ -172,6 +180,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         ).any { low.contains(it) }
         if (asksAnswer || asksEndCall) {
             controlPhoneCall(asksAnswer)
+            mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1800L)
             return
         }
 
@@ -187,8 +196,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             val number = numberMatch.value.replace(Regex("""[\s().-]"""), "")
             if (number.removePrefix("+").length in 10..13) {
                 callPhoneNumber(number)
+                mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1800L)
             } else {
                 speak("कृपया योग्य फोन नंबर पुन्हा सांगा")
+                resumeWakeWordAfterCommand()
             }
             return
         }
@@ -200,15 +211,27 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (toType.isNotEmpty()) {
                 if (typeIntoFocusedOrEditable(toType)) speak("Typed") else speak("No text box found")
             } else speak("What should I type?")
+            mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1500L)
             return
         }
         if (low == "go home" || low == "home") {
-            performGlobalAction(GLOBAL_ACTION_HOME); return
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            resumeWakeWordAfterCommand()
+            return
         }
         if (low == "go back" || low == "back") {
-            performGlobalAction(GLOBAL_ACTION_BACK); return
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            resumeWakeWordAfterCommand()
+            return
         }
-        Thread { runAgentLoop(goal, 0, mutableListOf()) }.start()
+        Thread {
+            try {
+                runAgentLoop(goal, 0, mutableListOf())
+            } finally {
+                // Every Gemini success/error/early-exit path returns here.
+                resumeWakeWordAfterCommand()
+            }
+        }.start()
     }
 
     private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
