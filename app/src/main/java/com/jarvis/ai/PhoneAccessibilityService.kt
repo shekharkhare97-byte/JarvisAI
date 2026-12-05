@@ -112,6 +112,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun startVoiceCommandCapture() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             speak("Microphone permission द्या.")
+            resumeWakeWordAfterCommand()
             return
         }
         mainHandler.post {
@@ -702,6 +703,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             val service = active ?: return false
             if (financialAppActive) {
                 service.speak("Banking किंवा payment app मध्ये voice automation थांबवले आहे.")
+                service.mainHandler.postDelayed({ service.resumeWakeWordAfterCommand() }, 1800L)
                 return true
             }
             service.speak("हो, सांगा.")
@@ -713,6 +715,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             val service = active ?: return false
             if (financialAppActive) {
                 service.speak("Banking किंवा payment app सुरक्षिततेसाठी उघडे आहे. कृपया तेथील कृती स्वतः करा.")
+                service.mainHandler.postDelayed({ service.resumeWakeWordAfterCommand() }, 1800L)
                 return true
             }
             Thread { service.executeGoal(goal) }.start()
