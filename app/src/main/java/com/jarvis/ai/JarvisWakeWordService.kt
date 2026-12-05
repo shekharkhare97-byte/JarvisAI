@@ -326,6 +326,23 @@ class JarvisWakeWordService : Service() {
                 }
                 override fun onError(error: Int) {
                     listening = false
+                    if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        // Permission may be revoked while the microphone service is active.
+                        // Do not retry forever or keep a foreground mic notification alive.
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean(KEY_ENABLED, false)
+                            .putBoolean(KEY_CONVERSATION, false)
+                            .apply()
+                        handler.removeCallbacksAndMessages(null)
+                        try { recognizer?.destroy() } catch (_: Exception) {}
+                        recognizer = null
+                        releaseCpuWakeLock()
+                        broadcastVoiceState(STATE_STOPPED)
+                        stopForeground(true)
+                        stopSelf()
+                        return
+                    }
                     broadcastVoiceState(STATE_STOPPED)
                     scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2500L else 1200L)
                 }
