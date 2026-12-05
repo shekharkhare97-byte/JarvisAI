@@ -725,8 +725,6 @@ class PhoneAccessibilityService : AccessibilityService() {
         fun pauseVoiceForPhoneCall() {
             val service = active ?: return
             service.mainHandler.post {
-                try { service.commandRecognizer?.cancel() } catch (_: Exception) {}
-                try { service.commandRecognizer?.destroy() } catch (_: Exception) {}
                 service.phoneCallActive = true
                 try { service.commandRecognizer?.cancel() } catch (_: Exception) {}
                 try { service.commandRecognizer?.destroy() } catch (_: Exception) {}
