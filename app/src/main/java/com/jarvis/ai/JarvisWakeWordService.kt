@@ -79,7 +79,7 @@ class JarvisWakeWordService : Service() {
     private val wakeLockRenewal = object : Runnable {
         override fun run() {
             if (runningInstance !== this@JarvisWakeWordService) return
-            acquireCpuWakeLock()
+            renewCpuWakeLock()
             wakeLockHandler.postDelayed(this, 5L * 60L * 60L * 1000L)
         }
     }
@@ -506,6 +506,14 @@ class JarvisWakeWordService : Service() {
         } catch (_: Exception) {
             // Android may deny/restrict wake locks; the foreground service still runs.
         }
+    }
+
+    private fun renewCpuWakeLock() {
+        // Releasing and reacquiring resets the timed lease. Merely checking isHeld
+        // would leave the original six-hour timeout unchanged.
+        try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) {}
+        cpuWakeLock = null
+        acquireCpuWakeLock()
     }
 
     private fun releaseCpuWakeLock() {
