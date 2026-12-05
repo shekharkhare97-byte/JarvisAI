@@ -343,8 +343,25 @@ class JarvisWakeWordService : Service() {
                         stopSelf()
                         return
                     }
+                    // Back off on provider/network failures instead of repeatedly
+                    // hammering Android's speech service. Silence/no-match remains quick.
+                    val retryDelay = when (error) {
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 2500L
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                        SpeechRecognizer.ERROR_SERVER -> 8000L
+                        else -> {
+                            if (Build.VERSION.SDK_INT >= 31 &&
+                                (error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS ||
+                                 error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) 15000L
+                            else 1200L
+                        }
+                    }
+                    if (retryDelay >= 8000L) {
+                        updateNotification("Voice सेवा तात्पुरती उपलब्ध नाही • पुन्हा प्रयत्न सुरू")
+                    }
                     broadcastVoiceState(STATE_STOPPED)
-                    scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2500L else 1200L)
+                    scheduleRestart(retryDelay)
                 }
                 override fun onResults(results: Bundle?) {
                     // Older providers return one final phrase; API 33+ may also return
