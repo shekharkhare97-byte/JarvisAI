@@ -43,7 +43,7 @@ class JarvisNotificationListener : NotificationListenerService() {
         }
 
         val prefs = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("announce_messages", true)) return
+        if (!prefs.getBoolean("announce_messages", false)) return
         val language = prefs.getString("voice_language", "mr-IN") ?: "mr-IN"
         val prefix = when (language) {
             "hi-IN" -> "नया संदेश। ${sender.ifBlank { "अज्ञात प्रेषक" }} ने भेजा है।"
