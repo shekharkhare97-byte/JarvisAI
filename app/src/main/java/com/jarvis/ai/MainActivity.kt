@@ -714,6 +714,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 7102) {
             resumeWakeWordIfConfigured()
         }
+        if (requestCode == 7104) {
+            val granted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+            val message = if (granted) "Contacts permission मिळाली. आता JARVIS संपर्क शोधून Dialer उघडू शकतो." else "Contacts permission दिलेली नाही."
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            if (granted) speak("संपर्क परवानगी मिळाली.")
+        }
         if (requestCode == 7103) {
             val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val phoneGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
@@ -1365,7 +1371,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Test Gemini connection",
             "Stop speaking",
             "Stop listening",
-            "Read SMS / WhatsApp messages aloud"
+            "Read SMS / WhatsApp messages aloud",
+            "Grant Contacts permission / संपर्क परवानगी"
         )
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Settings")
@@ -1387,6 +1394,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     10 -> stopListening()
                     11 -> configureMessageAnnouncements()
+                    12 -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 7104)
                 }
                 dialog.dismiss()
             }
