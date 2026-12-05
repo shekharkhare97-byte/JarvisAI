@@ -779,6 +779,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             if (granted) speak("कॉल करण्याची परवानगी मिळाली.")
         }
+        if (requestCode == 7106) {
+            val granted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+            val message = if (granted) "Phone call safety permission मिळाली. कॉलदरम्यान JARVIS microphone pause करू शकेल." else "Phone state permission दिलेली नाही. कॉल सुरक्षिततेसाठी ही परवानगी आवश्यक आहे."
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            if (granted) speak("फोन कॉल सुरक्षितता परवानगी मिळाली.")
+        }
         if (requestCode == 7104) {
             val granted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
             val message = if (granted) "Contacts permission मिळाली. आता JARVIS संपर्क शोधून Dialer उघडू शकतो." else "Contacts permission दिलेली नाही."
@@ -1440,7 +1446,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Stop listening",
             "Read SMS / WhatsApp messages aloud",
             "Grant Contacts permission / संपर्क परवानगी",
-            "Allow JARVIS to place calls / कॉल करण्याची परवानगी"
+            "Allow JARVIS to place calls / कॉल करण्याची परवानगी",
+            "Phone call safety permission / कॉल सुरक्षितता परवानगी"
         )
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Settings")
@@ -1464,6 +1471,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     11 -> configureMessageAnnouncements()
                     12 -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 7104)
                     13 -> requestCallPhonePermission()
+                    14 -> requestPhoneCallSafetyPermission()
                 }
                 dialog.dismiss()
             }
@@ -1476,6 +1484,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             Toast.makeText(this, "JARVIS ला call करण्याची परवानगी आधीच आहे.", Toast.LENGTH_SHORT).show()
         } else {
             requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), 7105)
+        }
+    }
+
+    private fun requestPhoneCallSafetyPermission() {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Phone call safety permission आधीच दिलेली आहे.", Toast.LENGTH_SHORT).show()
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
         }
     }
 
