@@ -155,7 +155,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val intent = Intent(this, JarvisWakeWordService::class.java).apply {
                 action = JarvisWakeWordService.ACTION_STOP
             }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            startService(intent)
             speak("Hey JARVIS listening बंद केले.")
         } catch (_: Exception) {
             Toast.makeText(this, "Wake-word listener बंद करता आले नाही.", Toast.LENGTH_SHORT).show()
@@ -281,10 +281,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             setShadowLayer(dp(18).toFloat(), 0f, 0f, cyan)
             setOnClickListener {
-                startWakeWordService()
-                status.text = "HANDS-FREE MODE • SAY HEY JARVIS"
-                aiResponse.text = "J.A.R.V.I.S • HANDS-FREE MODE\\n\\nएकदा Mic सुरू केले आहे. आता App मधून बाहेर गेलात तरी Notification मध्ये सेवा सुरू असल्यास \\\"Hey JARVIS\\\" म्हणा आणि मग तुमची कमांड सांगा. थांबवण्यासाठी Notification मधील Stop mic वापरा."
-                Toast.makeText(this@MainActivity, "Hands-free mode सुरू केले. आता Hey JARVIS म्हणा.", Toast.LENGTH_LONG).show()
+                listen()
             }
         }
         speech.addView(mic, LinearLayout.LayoutParams(0, dp(154), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
