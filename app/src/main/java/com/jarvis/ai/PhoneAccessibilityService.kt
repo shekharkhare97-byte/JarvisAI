@@ -734,6 +734,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     } else {
                         val target = findClickableText(root, targetText)
                         val ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                        target?.recycle()
                         root?.recycle()
                         if (ok) "$targetText वर क्लिक केले." else "$targetText हा पर्याय सापडला नाही."
                     }
@@ -743,6 +744,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     val root = service.rootInActiveWindow
                     val field = findFocusedEditable(root) ?: findEditable(root)
                     if (field?.isPassword == true) {
+                        field.recycle()
                         root?.recycle()
                         "सुरक्षिततेसाठी Password किंवा PIN फील्डमध्ये J.A.R.V.I.S मजकूर टाइप करणार नाही. कृपया स्वतः टाइप करा."
                     } else {
@@ -750,6 +752,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                         }
                         val ok = field?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true
+                        field?.recycle()
                         root?.recycle()
                         if (ok) "मजकूर टाइप केला." else "टेक्स्ट फील्ड निवडलेले नाही."
                     }
@@ -787,13 +790,18 @@ class PhoneAccessibilityService : AccessibilityService() {
             val text = node.text?.toString().orEmpty()
             val desc = node.contentDescription?.toString().orEmpty()
             val matches = text.contains(target, true) || desc.contains(target, true)
-            if (matches && node.isClickable) return node
+            if (matches && node.isClickable) return AccessibilityNodeInfo.obtain(node)
             if (matches) {
                 val clickableParent = node.parent
-                if (clickableParent?.isClickable == true) return clickableParent
+                if (clickableParent != null) {
+                    val result = if (clickableParent.isClickable) AccessibilityNodeInfo.obtain(clickableParent) else null
+                    clickableParent.recycle()
+                    if (result != null) return result
+                }
             }
             for (i in 0 until node.childCount) {
-                val found = findClickableText(node.getChild(i), target)
+                val child = node.getChild(i) ?: continue
+                val found = try { findClickableText(child, target) } finally { child.recycle() }
                 if (found != null) return found
             }
             return null
@@ -801,9 +809,10 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         private fun findFocusedEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
             if (node == null) return null
-            if (node.isFocused && node.isEditable) return node
+            if (node.isFocused && node.isEditable) return AccessibilityNodeInfo.obtain(node)
             for (i in 0 until node.childCount) {
-                val found = findFocusedEditable(node.getChild(i))
+                val child = node.getChild(i) ?: continue
+                val found = try { findFocusedEditable(child) } finally { child.recycle() }
                 if (found != null) return found
             }
             return null
@@ -811,9 +820,10 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         private fun findEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
             if (node == null) return null
-            if (node.isEditable) return node
+            if (node.isEditable) return AccessibilityNodeInfo.obtain(node)
             for (i in 0 until node.childCount) {
-                val found = findEditable(node.getChild(i))
+                val child = node.getChild(i) ?: continue
+                val found = try { findEditable(child) } finally { child.recycle() }
                 if (found != null) return found
             }
             return null
@@ -823,7 +833,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (node == null || out.length > 900 || node.isPassword) return
             node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.append(it).append(' ') }
             node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.append(it).append(' ') }
-            for (i in 0 until node.childCount) collectText(node.getChild(i), out)
+            for (i in 0 until node.childCount) {
+                if (out.length > 900) break
+                val child = node.getChild(i) ?: continue
+                try { collectText(child, out) } finally { child.recycle() }
+            }
         }
     }
 }
