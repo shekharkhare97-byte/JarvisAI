@@ -55,6 +55,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingTorchOn: Boolean? = null
     private var orbRing: View? = null
     private var orbCore: TextView? = null
+    private var orbCaption: TextView? = null
     private var ringAnimator: ObjectAnimator? = null
     private var pulseAnimator: ObjectAnimator? = null
 
@@ -481,6 +482,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         orbArea.addView(orb, FrameLayout.LayoutParams(dp(184), dp(184), Gravity.CENTER))
         orbCore = orb
+        orbCaption = text("READY WHEN YOU ARE", 10, Color.rgb(111, 177, 235), true, Gravity.CENTER).apply {
+            letterSpacing = 0.18f
+        }
+        orbArea.addView(orbCaption, FrameLayout.LayoutParams(-1, dp(28), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(12)
+        })
         ringAnimator = ObjectAnimator.ofFloat(outer, View.ROTATION, 0f, 360f).apply {
             duration = 16000L
             repeatCount = ValueAnimator.INFINITE
@@ -618,6 +625,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun setOrbListening(active: Boolean) {
         orbCore?.text = if (active) "◉\nJ" else "✧\nJ"
+        orbCaption?.text = if (active) "JARVIS IS LISTENING" else "READY WHEN YOU ARE"
+        orbCaption?.setTextColor(Color.rgb(111, 177, 235))
         orbRing?.alpha = if (active) 1f else 0.82f
         orbCore?.alpha = if (active) 1f else 0.92f
         ringAnimator?.let { animator ->
@@ -628,7 +637,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 animator.start()
             }
         }
-        orbCore?.setTextColor(if (active) Color.rgb(105, 205, 255) else Color.rgb(255, 203, 111))
+        orbCore?.setTextColor(Color.rgb(105, 205, 255))
     }
 
     private fun infoCard(icon: String, heading: String, detail: String, state: String, accent: Int): LinearLayout {
