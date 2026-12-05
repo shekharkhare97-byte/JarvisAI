@@ -247,11 +247,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun buildDashboard() {
-        val pageBg = Color.rgb(218, 231, 250)
-        val ink = Color.rgb(24, 35, 75)
-        val blue = Color.rgb(61, 139, 218)
-        val pale = Color.rgb(238, 244, 255)
-        val white = Color.WHITE
+        val pageBg = Color.rgb(3, 4, 8)
+        val ink = Color.rgb(245, 247, 255)
+        val blue = Color.rgb(65, 155, 255)
+        val pale = Color.rgb(18, 22, 32)
+        val white = Color.rgb(18, 21, 30)
         window.statusBarColor = pageBg
         window.navigationBarColor = pageBg
         if (android.os.Build.VERSION.SDK_INT >= 23) {
@@ -282,7 +282,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 setPadding(dp(18), dp(16), dp(12), dp(14))
                 addView(text("$icon  $heading", 13, ink, true, Gravity.START))
                 addView(text(main, 25, ink, true, Gravity.START).apply { setPadding(0, dp(12), 0, dp(3)) })
-                addView(text(sub, 13, Color.rgb(83, 98, 133), false, Gravity.START))
+                addView(text(sub, 13, Color.rgb(160, 174, 198), false, Gravity.START))
             }
         }
 
@@ -334,7 +334,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
-                setColor(Color.rgb(199, 218, 246))
+                setColor(Color.rgb(23, 31, 47))
                 cornerRadius = dp(25).toFloat()
             }
             setPadding(dp(18), dp(16), dp(16), dp(16))
@@ -342,7 +342,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         freeCard.addView(text("🔒", 25, blue, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(42), dp(62)))
         val freeWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         freeWords.addView(text("Free mode • JARVIS AI", 16, ink, true, Gravity.START))
-        freeWords.addView(text("Voice assistant and phone tools", 13, Color.rgb(70, 88, 125), false, Gravity.START).apply { setPadding(0, dp(5), 0, 0) })
+        freeWords.addView(text("Voice assistant and phone tools", 13, Color.rgb(170, 184, 210), false, Gravity.START).apply { setPadding(0, dp(5), 0, 0) })
         freeCard.addView(freeWords, LinearLayout.LayoutParams(0, -2, 1f))
         freeCard.addView(text("ACTIVE", 14, blue, true, Gravity.CENTER))
         page.addView(freeCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
@@ -352,7 +352,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER_VERTICAL
         }
         val greetWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        greetWords.addView(text("Good morning,", 21, Color.rgb(69, 83, 130), true, Gravity.START))
+        greetWords.addView(text("Good morning,", 21, Color.rgb(185, 199, 226), true, Gravity.START))
         greetWords.addView(text("dost", 34, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
         greeting.addView(greetWords, LinearLayout.LayoutParams(0, dp(92), 1f))
         val energy = text("⚡  1\nEnergy", 16, ink, true, Gravity.CENTER).apply {
@@ -369,8 +369,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val outer = TextView(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.rgb(224, 225, 246))
-                setStroke(dp(2), Color.rgb(242, 178, 199))
+                setColor(Color.rgb(22, 27, 39))
+                setStroke(dp(2), Color.rgb(54, 126, 220))
             }
             elevation = dp(8).toFloat()
         }
@@ -382,7 +382,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(Color.rgb(255, 203, 111))
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(17, 12, 31), Color.rgb(3, 5, 16), Color.rgb(33, 17, 42))).apply {
+                intArrayOf(Color.rgb(0, 0, 0), Color.rgb(5, 8, 15), Color.rgb(13, 20, 34))).apply {
                 shape = GradientDrawable.OVAL
                 setStroke(dp(5), Color.rgb(232, 115, 153))
             }
@@ -410,17 +410,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
-                setColor(Color.rgb(232, 240, 255))
+                setColor(Color.rgb(19, 24, 35))
                 cornerRadius = dp(40).toFloat()
-                setStroke(dp(1), Color.rgb(206, 220, 245))
+                setStroke(dp(1), Color.rgb(46, 62, 88))
             }
             elevation = dp(5).toFloat()
             setPadding(dp(14), dp(4), dp(6), dp(4))
         }
-        chatRow.addView(text("♧", 22, Color.rgb(87, 105, 153), false, Gravity.CENTER), LinearLayout.LayoutParams(dp(32), dp(54)))
+        chatRow.addView(text("♧", 22, Color.rgb(150, 174, 210), false, Gravity.CENTER), LinearLayout.LayoutParams(dp(32), dp(54)))
         command = EditText(this).apply {
             hint = "JARVIS se kuch bhi poochho..."
-            setHintTextColor(Color.rgb(137, 151, 185))
+            setHintTextColor(Color.rgb(130, 145, 172))
             setTextColor(ink)
             textSize = 16f
             singleLine = true
@@ -450,16 +450,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             background = cardBackground(18)
         }
         page.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        status = text("●  SYSTEM ONLINE", 12, Color.rgb(47, 139, 105), true, Gravity.CENTER)
+        status = text("●  SYSTEM ONLINE", 12, Color.rgb(77, 220, 154), true, Gravity.CENTER)
         page.addView(status, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(8) })
 
         battery = text("--", 12, ink, true, Gravity.CENTER)
         network = text("--", 12, ink, true, Gravity.CENTER)
         val deviceLine = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            addView(text("Battery  ", 12, Color.rgb(83, 98, 133), false, Gravity.CENTER))
+            addView(text("Battery  ", 12, Color.rgb(160, 174, 198), false, Gravity.CENTER))
             addView(battery)
-            addView(text("     Network  ", 12, Color.rgb(83, 98, 133), false, Gravity.CENTER))
+            addView(text("     Network  ", 12, Color.rgb(160, 174, 198), false, Gravity.CENTER))
             addView(network)
         }
         page.addView(deviceLine, LinearLayout.LayoutParams(-1, dp(34)))
