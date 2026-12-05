@@ -37,8 +37,30 @@ class PhoneAccessibilityService : AccessibilityService() {
         active = this
         agentTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val lang = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
-                agentTts?.language = when (lang) { "hi-IN" -> Locale("hi", "IN"); "en-IN" -> Locale("en", "IN"); else -> Locale("mr", "IN") }
+                val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+                val lang = prefs.getString("voice_language", "mr-IN") ?: "mr-IN"
+                val locale = when (lang) {
+                    "hi-IN" -> Locale("hi", "IN")
+                    "en-IN" -> Locale("en", "IN")
+                    else -> Locale("mr", "IN")
+                }
+                val voices = try {
+                    agentTts?.voices.orEmpty().filter { it.locale.language == locale.language }
+                } catch (_: Exception) { emptyList() }
+                val regional = voices.filter { it.locale.country.equals(locale.country, true) }
+                val candidates = if (regional.isNotEmpty()) regional else voices
+                val selectedName = prefs.getString("voice_name", null)
+                val selected = candidates.firstOrNull { it.name == selectedName }
+                val preferred = selected ?: candidates.sortedWith(
+                    compareByDescending<android.speech.tts.Voice> {
+                        val name = it.name.lowercase(Locale.ROOT)
+                        listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
+                    }.thenBy { it.isNetworkConnectionRequired }
+                        .thenByDescending { it.quality }
+                ).firstOrNull()
+                if (preferred != null) agentTts?.voice = preferred else agentTts?.language = locale
+                agentTts?.setSpeechRate(0.91f)
+                agentTts?.setPitch(1.08f)
             }
         }
     }
