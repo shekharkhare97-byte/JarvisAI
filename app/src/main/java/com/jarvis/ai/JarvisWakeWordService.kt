@@ -41,6 +41,7 @@ class JarvisWakeWordService : Service() {
                     if (!service.callInProgress &&
                         service.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
                     ) {
+                        service.commandInProgress = false
                         service.updateNotification("ऐकत आहे • Hey JARVIS")
                         service.scheduleRestart(1400L)
                     }
@@ -52,6 +53,8 @@ class JarvisWakeWordService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    private var segmentedResultSeen = false
+    private var commandInProgress = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
     private var callTts: TextToSpeech? = null
     private var phoneReceiverRegistered = false
@@ -221,22 +224,23 @@ class JarvisWakeWordService : Service() {
                 }
                 override fun onResults(results: Bundle?) {
                     // Older recognition providers return only a final result.
-                    if (Build.VERSION.SDK_INT < 33) {
+                    if (Build.VERSION.SDK_INT < 33 || !segmentedResultSeen) {
+                        // Fallback when the device's speech provider ignores segmented mode.
                         listening = false
                         handleWakeWordResult(results)
-                        scheduleRestart(500L)
+                        if (!commandInProgress) scheduleRestart(500L)
                     } else {
                         // Segmented providers keep the same recognition session open.
-                        // onSegmentResults handles each phrase without tearing down the mic.
                         listening = true
                     }
                 }
                 override fun onSegmentResults(segmentResults: Bundle) {
+                    segmentedResultSeen = true
                     handleWakeWordResult(segmentResults)
                 }
                 override fun onEndOfSegmentedSession() {
                     listening = false
-                    scheduleRestart(700L)
+                    if (!commandInProgress) scheduleRestart(700L)
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -259,6 +263,7 @@ class JarvisWakeWordService : Service() {
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
                 }
             }
+            segmentedResultSeen = false
             recognizer?.startListening(speechIntent)
             listening = true
         } catch (_: Exception) {
@@ -284,12 +289,14 @@ class JarvisWakeWordService : Service() {
         }
         if (!wake) return
 
+        commandInProgress = true
         updateNotification("Hey JARVIS ऐकले • तुमची कमांड ऐकत आहे")
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         listening = false
         val started = PhoneAccessibilityService.beginVoiceCommand()
         if (!started) {
+            commandInProgress = false
             updateNotification("JARVIS Accessibility सुरू करा")
             scheduleRestart(1800L)
             return
