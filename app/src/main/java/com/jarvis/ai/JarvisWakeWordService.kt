@@ -341,6 +341,11 @@ class JarvisWakeWordService : Service() {
             ?.firstOrNull().orEmpty().trim()
         if (spoken.isBlank() || commandInProgress) return
         commandInProgress = true
+        // Release the always-on recognizer before the accessibility agent starts
+        // its own speech capture or speaks a reply; Android providers may otherwise
+        // keep the microphone session alive and contend with the command recognizer.
+        try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
         listening = false
         updateNotification("कमांडवर काम सुरू • संभाषण सुरूच")
         broadcastVoiceState(STATE_PROCESSING)
