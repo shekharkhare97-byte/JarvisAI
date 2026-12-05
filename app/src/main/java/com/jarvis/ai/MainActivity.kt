@@ -2,6 +2,8 @@ package com.jarvis.ai
 
 import android.Manifest
 import android.app.Activity
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -48,6 +50,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     @Volatile private var continuousVoiceMode = false
     private var voiceLanguage = "mr-IN"
     private var pendingTorchOn: Boolean? = null
+    private var orbRing: View? = null
+    private var orbCore: TextView? = null
+    private var ringAnimator: ObjectAnimator? = null
+    private var pulseAnimator: ObjectAnimator? = null
 
     private val bg = Color.rgb(2, 10, 23)
     private val panel = Color.rgb(5, 22, 42)
@@ -358,6 +364,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             elevation = dp(8).toFloat()
         }
         orbArea.addView(outer, FrameLayout.LayoutParams(dp(244), dp(244), Gravity.CENTER))
+        orbRing = outer
         val orb = TextView(this).apply {
             text = "✧\nJ"
             textSize = 43f
@@ -373,6 +380,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { listen() }
         }
         orbArea.addView(orb, FrameLayout.LayoutParams(dp(184), dp(184), Gravity.CENTER))
+        orbCore = orb
+        ringAnimator = ObjectAnimator.ofFloat(outer, View.ROTATION, 0f, 360f).apply {
+            duration = 16000L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.RESTART
+            start()
+        }
+        pulseAnimator = ObjectAnimator.ofFloat(orb, View.SCALE_X, 1f, 1.045f, 1f).apply {
+            duration = 2400L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.RESTART
+            start()
+        }
+        ObjectAnimator.ofFloat(orb, View.SCALE_Y, 1f, 1.045f, 1f).apply {
+            duration = 2400L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.RESTART
+            start()
+        }
         page.addView(orbArea)
 
         val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -491,6 +517,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             bottomMargin = dp(8)
         })
         setContentView(root)
+    }
+
+    private fun setOrbListening(active: Boolean) {
+        orbCore?.text = if (active) "◉\nJ" else "✧\nJ"
+        orbRing?.alpha = if (active) 1f else 0.82f
+        orbCore?.alpha = if (active) 1f else 0.92f
+        ringAnimator?.duration = if (active) 4200L else 16000L
+        orbCore?.setTextColor(if (active) Color.rgb(105, 205, 255) else Color.rgb(255, 203, 111))
     }
 
     private fun infoCard(icon: String, heading: String, detail: String, state: String, accent: Int): LinearLayout {
@@ -1335,6 +1369,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 action = JarvisWakeWordService.ACTION_STOP
             })
         } catch (_: Exception) {}
+        setOrbListening(false)
         status.text = "VOICE INPUT STOPPED"
         aiResponse.text = "J.A.R.V.I.S • VOICE INPUT\n\nऐकणे थांबवले आहे."
         log("Continuous voice listening stopped by user")
@@ -1362,11 +1397,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             } else {
                 startService(serviceIntent)
             }
+            setOrbListening(true)
             status.text = "HANDS-FREE • बोला, JARVIS ऐकत आहे"
             aiResponse.text = "J.A.R.V.I.S • HANDS-FREE MODE\\n\\nआता एकदाच Mic सुरू केला आहे. प्रत्येक कमांडनंतर पुन्हा Mic दाबण्याची गरज नाही. थांबवण्यासाठी Settings मधील Stop listening वापरा."
             log("Background hands-free conversation mode started")
         } catch (_: Exception) {
             speak("Hands-free microphone service सुरू करता आली नाही. पुन्हा प्रयत्न करा.")
+            setOrbListening(false)
             status.text = "VOICE SERVICE COULD NOT START"
         }
     }
