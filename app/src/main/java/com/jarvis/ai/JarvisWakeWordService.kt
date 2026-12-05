@@ -290,7 +290,11 @@ class JarvisWakeWordService : Service() {
                     state == TelephonyManager.CALL_STATE_OFFHOOK ||
                         state == TelephonyManager.CALL_STATE_RINGING
                 }
-            } catch (_: Exception) { false }
+            } catch (_: Exception) {
+                // If Android cannot report call state, fail safe and wait for
+                // the next phone-state broadcast rather than opening the mic.
+                true
+            }
         } else false
         if (callInProgress) {
             // The service may be recreated mid-call, without a new phone-state
