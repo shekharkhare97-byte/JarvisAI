@@ -148,14 +148,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             prefs.getBoolean("conversation_mode_enabled", false)
         if (prefs.getBoolean("wake_word_paused_for_finance", false) && voiceModeEnabled) {
             prefs.edit().putBoolean("wake_word_paused_for_finance", false).apply()
-            startWakeWordService()
+            startVoiceServiceWithCallSafetyPrompt()
             log("Hey JARVIS microphone resumed after leaving banking app")
         } else if (voiceModeEnabled &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
             !JarvisWakeWordService.isRunning()) {
             // The user has returned to the visible app, so Android permits us
             // to restore the microphone foreground service if it was killed.
-            startWakeWordService()
+            startVoiceServiceWithCallSafetyPrompt()
             log("Voice foreground service restored while JARVIS is visible")
         }
         if (::battery.isInitialized && ::network.isInitialized && ::accessibilityStatus.isInitialized) {
@@ -175,11 +175,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             requestWakeWordPermissionIfNeeded()
         } else if (prefs.getBoolean("wake_word_enabled", false) ||
             prefs.getBoolean("conversation_mode_enabled", false)) {
-            // Background voice listening needs microphone permission only.
-            // Phone-state and answer-call permissions are requested separately
-            // when the user enables call-control features.
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                startWakeWordService()
+                startVoiceServiceWithCallSafetyPrompt()
             } else {
                 requestWakeWordPermissionIfNeeded()
             }
@@ -204,12 +201,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .putBoolean("wake_word_configured", true)
                 .putBoolean("wake_word_enabled", !conversationMode)
                 .apply()
-            startWakeWordService()
-            if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
-            }
+            startVoiceServiceWithCallSafetyPrompt()
         } else {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7103)
+        }
+    }
+
+    private fun startVoiceServiceWithCallSafetyPrompt() {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+            startWakeWordService()
+            return
+        }
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        if (!prefs.getBoolean("phone_safety_prompted", false)) {
+            prefs.edit()
+                .putBoolean("phone_safety_prompted", true)
+                .putBoolean("pending_call_safety_start", true)
+                .apply()
+            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
+        } else {
+            // The user previously declined; voice mode remains usable without call-state protection.
+            startWakeWordService()
         }
     }
 
@@ -787,10 +799,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val message = if (granted) "Phone call safety permission मिळाली. कॉलदरम्यान JARVIS microphone pause करू शकेल." else "Phone state permission दिलेली नाही. कॉल सुरक्षिततेसाठी ही परवानगी आवश्यक आहे."
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             if (granted) speak("फोन कॉल सुरक्षितता परवानगी मिळाली.")
-            // Phone-state access improves call-time microphone safety, but it
-            // is optional: denying it must not disable ordinary voice listening.
-            if (!granted) {
-                Toast.makeText(this, "JARVIS voice सुरू राहू शकतो; मात्र कॉलदरम्यान microphone आपोआप pause होणार नाही.", Toast.LENGTH_LONG).show()
+            // Start a voice mode that was waiting for this optional permission.
+            // Starting after the result also lets the service register its call receiver.
+            val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            val pendingStart = prefs.getBoolean("pending_call_safety_start", false)
+            prefs.edit().putBoolean("pending_call_safety_start", false).apply()
+            if (pendingStart) {
+                if (!granted) Toast.makeText(this, "JARVIS voice सुरू राहील; पण कॉलदरम्यान microphone आपोआप pause होणार नाही.", Toast.LENGTH_LONG).show()
+                startWakeWordService()
+            } else if (granted &&
+                (prefs.getBoolean("wake_word_enabled", false) || prefs.getBoolean("conversation_mode_enabled", false))) {
+                // Permission may have been granted from Settings while the service was already running.
+                startWakeWordService()
             }
         }
         if (requestCode == 7104) {
@@ -808,10 +828,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .putBoolean("wake_word_enabled", audioGranted && !conversationMode)
                 .apply()
             if (audioGranted) {
-                startWakeWordService()
-                if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
-                }
+                startVoiceServiceWithCallSafetyPrompt()
                 val startedMessage = if (conversationMode) {
                     "Conversation Mode सुरू केले. आता Microphone foreground notification दिसेल."
                 } else {
