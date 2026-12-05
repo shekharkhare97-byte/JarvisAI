@@ -203,11 +203,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         val selectedName = prefs.getString("voice_name", null)
         val selected = candidates.firstOrNull { it.name == selectedName }
         val preferred = selected ?: candidates.sortedWith(
-            compareByDescending<android.speech.tts.Voice> {
-                val name = it.name.lowercase(Locale.ROOT)
-                listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
-            }.thenBy { it.isNetworkConnectionRequired }
-                .thenByDescending { it.quality }
+            compareByDescending<android.speech.tts.Voice> { it.quality }
+                .thenBy { it.isNetworkConnectionRequired }
+                .thenBy { it.name }
         ).firstOrNull()
         if (preferred != null) engine.voice = preferred else engine.language = locale
         engine.setSpeechRate(0.96f)
