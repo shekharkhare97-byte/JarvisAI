@@ -181,6 +181,21 @@ class JarvisWakeWordService : Service() {
                 if (voice != null) callTts?.voice = voice else callTts?.language = locale
                 callTts?.setSpeechRate(0.91f)
                 callTts?.setPitch(1.08f)
+                callTts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    private fun resumeAfterNotice(id: String?) {
+                        if (id == "jarvis-accessibility-required") {
+                            handler.post {
+                                commandInProgress = false
+                                scheduleRestart(600L)
+                            }
+                        }
+                    }
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) = resumeAfterNotice(id)
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(id: String?) = resumeAfterNotice(id)
+                    override fun onError(id: String?, errorCode: Int) = resumeAfterNotice(id)
+                })
             }
         }
         registerPhoneStateReceiver()
@@ -485,12 +500,16 @@ class JarvisWakeWordService : Service() {
         broadcastVoiceState(STATE_PROCESSING)
         val started = PhoneAccessibilityService.startAgent(spoken)
         if (!started) {
-            callTts?.speak(
+            val result = callTts?.speak(
                 "फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.",
                 TextToSpeech.QUEUE_FLUSH, null, "jarvis-accessibility-required"
-            )
-            commandInProgress = false
-            scheduleRestart(2500L)
+            ) ?: TextToSpeech.ERROR
+            // Resume only after the spoken setup hint finishes, avoiding a
+            // competing microphone session while JARVIS is still speaking.
+            if (result == TextToSpeech.ERROR) {
+                commandInProgress = false
+                scheduleRestart(1800L)
+            }
         }
     }
 
