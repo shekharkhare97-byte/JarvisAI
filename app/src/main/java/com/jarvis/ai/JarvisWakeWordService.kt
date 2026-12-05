@@ -145,7 +145,9 @@ class JarvisWakeWordService : Service() {
                 val available = try { callTts?.voices.orEmpty().filter { it.locale.language == locale.language } } catch (_: Exception) { emptyList() }
                 val regional = available.filter { it.locale.country.equals(locale.country, true) }
                 val candidates = if (regional.isNotEmpty()) regional else available
-                val voice = candidates.sortedWith(
+                val preferredName = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_name", null)
+                val preferred = candidates.firstOrNull { it.name == preferredName }
+                val voice = preferred ?: candidates.sortedWith(
                     compareByDescending<android.speech.tts.Voice> {
                         val name = it.name.lowercase(Locale.ROOT)
                         listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
