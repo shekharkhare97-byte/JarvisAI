@@ -68,44 +68,39 @@ class PhoneAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun controlPhoneCall(answer: Boolean) {
+    private fun controlPhoneCall(answer: Boolean): String {
         if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) {
-            speak("फोन कॉल नियंत्रित करण्यासाठी Phone आणि Answer calls परवानगी द्या.")
-            return
+            return "फोन कॉल नियंत्रित करण्यासाठी Phone आणि Answer calls परवानगी द्या."
         }
-        try {
+        return try {
             val telephony = getSystemService(TELEPHONY_SERVICE) as TelephonyManager
             val telecom = getSystemService(TELECOM_SERVICE) as TelecomManager
             if (answer) {
                 if (telephony.callState != TelephonyManager.CALL_STATE_RINGING) {
-                    speak("सध्या येणारा फोन कॉल नाही.")
-                    return
-                }
-                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    "सध्या येणारा फोन कॉल नाही."
+                } else if (android.os.Build.VERSION.SDK_INT >= 26) {
                     @Suppress("DEPRECATION")
                     telecom.acceptRingingCall()
-                    speak("फोन उचलण्याची विनंती केली.")
+                    "फोन उचलण्याची विनंती केली."
                 } else {
-                    speak("या Android आवृत्तीवर फोन उचलणे समर्थित नाही.")
+                    "या Android आवृत्तीवर फोन उचलणे समर्थित नाही."
                 }
             } else {
                 if (telephony.callState == TelephonyManager.CALL_STATE_IDLE) {
-                    speak("सध्या चालू कॉल नाही.")
-                    return
-                }
-                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    "सध्या चालू कॉल नाही."
+                } else if (android.os.Build.VERSION.SDK_INT >= 28) {
                     @Suppress("DEPRECATION")
                     val ended = telecom.endCall()
-                    speak(if (ended) "कॉल बंद केला." else "कॉल बंद करता आला नाही.")
+                    if (ended) "कॉल बंद केला." else "कॉल बंद करता आला नाही."
                 } else {
-                    speak("या Android आवृत्तीवर कॉल बंद करण्यासाठी फोनचे call controls वापरा.")
+                    "या Android आवृत्तीवर कॉल बंद करण्यासाठी फोनचे call controls वापरा."
                 }
             }
         } catch (_: SecurityException) {
-            speak("Android ने कॉल नियंत्रित करण्याची परवानगी नाकारली.")
+            "Android ने कॉल नियंत्रित करण्याची परवानगी नाकारली."
         } catch (_: Exception) {
-            speak("या फोनवर voice call control उपलब्ध नाही.")
+            "या फोनवर voice call control उपलब्ध नाही."
         }
     }
 
@@ -195,17 +190,17 @@ class PhoneAccessibilityService : AccessibilityService() {
         agentTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis-agent-${System.currentTimeMillis()}")
     }
 
-    private fun speakAndResume(message: String) {
+    private fun speakThen(message: String, onFinished: () -> Unit) {
         configureAgentVoice()
         val engine = agentTts
         if (engine == null) {
-            mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1200L)
+            mainHandler.postDelayed(onFinished, 1200L)
             return
         }
         val utteranceId = "jarvis-final-${System.nanoTime()}"
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             private fun finish() {
-                mainHandler.post { resumeWakeWordAfterCommand() }
+                mainHandler.post(onFinished)
             }
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) {
@@ -220,9 +215,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
         })
         val result = engine.speak(message, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-        if (result == TextToSpeech.ERROR) {
-            mainHandler.postDelayed({ resumeWakeWordAfterCommand() }, 1200L)
-        }
+        if (result == TextToSpeech.ERROR) mainHandler.postDelayed(onFinished, 1200L)
+    }
+
+    private fun speakAndResume(message: String) {
+        speakThen(message) { resumeWakeWordAfterCommand() }
     }
 
     fun executeGoal(goal: String) {
@@ -238,8 +235,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             "कॉल कट", "फोन ठेव", "कॉल बंद", "फोन बंद कर", "कॉल खत्म", "फोन काट"
         ).any { low.contains(it) }
         if (asksAnswer || asksEndCall) {
-            controlPhoneCall(asksAnswer)
-            speakAndResume(if (asksAnswer) "फोन उचलण्याची विनंती केली." else "कॉल बंद करण्याची विनंती केली.")
+            speakAndResume(controlPhoneCall(asksAnswer))
             return
         }
 
@@ -726,20 +722,17 @@ class PhoneAccessibilityService : AccessibilityService() {
         fun beginVoiceCommand(): Boolean {
             val service = active ?: return false
             if (financialAppActive) {
-                service.speak("Banking किंवा payment app मध्ये voice automation थांबवले आहे.")
-                service.mainHandler.postDelayed({ service.resumeWakeWordAfterCommand() }, 1800L)
+                service.speakAndResume("Banking किंवा payment app मध्ये voice automation थांबवले आहे.")
                 return true
             }
-            service.speak("हो, सांगा.")
-            service.mainHandler.postDelayed({ service.startVoiceCommandCapture() }, 650L)
+            service.speakThen("हो, सांगा.") { service.startVoiceCommandCapture() }
             return true
         }
 
         fun startAgent(goal: String): Boolean {
             val service = active ?: return false
             if (financialAppActive) {
-                service.speak("Banking किंवा payment app सुरक्षिततेसाठी उघडे आहे. कृपया तेथील कृती स्वतः करा.")
-                service.mainHandler.postDelayed({ service.resumeWakeWordAfterCommand() }, 1800L)
+                service.speakAndResume("Banking किंवा payment app सुरक्षिततेसाठी उघडे आहे. कृपया तेथील कृती स्वतः करा.")
                 return true
             }
             Thread { service.executeGoal(goal) }.start()
