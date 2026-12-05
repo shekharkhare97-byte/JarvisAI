@@ -219,6 +219,16 @@ class JarvisWakeWordService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_ENABLED, false)
+                .putBoolean(KEY_CONVERSATION, false)
+                .apply()
+            releaseCpuWakeLock()
+            Toast.makeText(this, "या फोनवर Voice Recognition सेवा उपलब्ध नाही.", Toast.LENGTH_LONG).show()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val conversationMode = when (intent?.action) {
             ACTION_CONVERSATION_START -> true
