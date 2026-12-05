@@ -28,11 +28,27 @@ class JarvisWakeWordService : Service() {
     companion object {
         const val ACTION_START = "com.jarvis.ai.action.WAKE_START"
         const val ACTION_STOP = "com.jarvis.ai.action.WAKE_STOP"
+        const val ACTION_CONVERSATION_START = "com.jarvis.ai.action.CONVERSATION_START"
         private const val CHANNEL_ID = "jarvis_wake_word"
         private const val NOTIFICATION_ID = 7103
         private const val PREFS = "jarvis_settings"
         private const val KEY_ENABLED = "wake_word_enabled"
+        private const val KEY_CONVERSATION = "conversation_mode_enabled"
         @Volatile private var runningInstance: JarvisWakeWordService? = null
+
+        // Called after a command finishes in hands-free conversation mode.
+        fun resumeConversationAfterCommand() {
+            runningInstance?.let { service ->
+                service.handler.post {
+                    if (service.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
+                        !service.callInProgress) {
+                        service.commandInProgress = false
+                        service.updateNotification("संभाषण सुरू • बोला")
+                        service.scheduleRestart(1800L)
+                    }
+                }
+            }
+        }
 
         // Called after the spoken command and any agent actions have completed.
         fun resumeAfterCommand() {
@@ -167,7 +183,10 @@ class JarvisWakeWordService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_ENABLED, false)
+                .putBoolean(KEY_CONVERSATION, false)
+                .apply()
             stopRecognition()
             releaseCpuWakeLock()
             stopForeground(true)
@@ -178,7 +197,11 @@ class JarvisWakeWordService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+        val conversationMode = intent?.action == ACTION_CONVERSATION_START
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_CONVERSATION, conversationMode)
+            .putBoolean(KEY_ENABLED, !conversationMode)
+            .apply()
         registerPhoneStateReceiver()
         try {
             // Keep the CPU running while the screen is off so the foreground
@@ -196,8 +219,12 @@ class JarvisWakeWordService : Service() {
                 startForeground(NOTIFICATION_ID, notification())
             }
             beginRecognition()
+            updateNotification(if (conversationMode) "संभाषण सुरू • बोला" else "ऐकत आहे • Hey JARVIS")
         } catch (e: Exception) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_ENABLED, false)
+                .putBoolean(KEY_CONVERSATION, false)
+                .apply()
             stopSelf()
             Toast.makeText(this, "Hey JARVIS microphone service सुरू झाले नाही.", Toast.LENGTH_LONG).show()
         }
@@ -227,20 +254,21 @@ class JarvisWakeWordService : Service() {
                     scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2500L else 1200L)
                 }
                 override fun onResults(results: Bundle?) {
-                    // Older recognition providers return only a final result.
+                    // Older providers return one final phrase; API 33+ may also return
+                    // segmented phrases during a long-lived session.
                     if (Build.VERSION.SDK_INT < 33 || !segmentedResultSeen) {
-                        // Fallback when the device's speech provider ignores segmented mode.
                         listening = false
-                        handleWakeWordResult(results)
-                        if (!commandInProgress) scheduleRestart(500L)
+                        if (isConversationMode()) handleConversationResult(results)
+                        else handleWakeWordResult(results)
+                        if (!commandInProgress && !isConversationMode()) scheduleRestart(500L)
                     } else {
-                        // Segmented providers keep the same recognition session open.
                         listening = true
                     }
                 }
                 override fun onSegmentResults(segmentResults: Bundle) {
                     segmentedResultSeen = true
-                    handleWakeWordResult(segmentResults)
+                    if (isConversationMode()) handleConversationResult(segmentResults)
+                    else handleWakeWordResult(segmentResults)
                 }
                 override fun onEndOfSegmentedSession() {
                     listening = false
@@ -275,6 +303,27 @@ class JarvisWakeWordService : Service() {
             listening = true
         } catch (_: Exception) {
             listening = false
+            scheduleRestart(2500L)
+        }
+    }
+
+    private fun isConversationMode(): Boolean =
+        getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false)
+
+    private fun handleConversationResult(results: Bundle?) {
+        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            ?.firstOrNull().orEmpty().trim()
+        if (spoken.isBlank() || commandInProgress) return
+        commandInProgress = true
+        listening = false
+        updateNotification("कमांडवर काम सुरू • संभाषण सुरूच")
+        val started = PhoneAccessibilityService.startAgent(spoken)
+        if (!started) {
+            callTts?.speak(
+                "फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.",
+                TextToSpeech.QUEUE_FLUSH, null, "jarvis-accessibility-required"
+            )
+            commandInProgress = false
             scheduleRestart(2500L)
         }
     }
@@ -317,9 +366,13 @@ class JarvisWakeWordService : Service() {
     }
 
     private fun scheduleRestart(delay: Long) {
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ENABLED, false)) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ENABLED, false) || prefs.getBoolean(KEY_CONVERSATION, false)) {
             handler.removeCallbacksAndMessages(null)
-            handler.postDelayed({ beginRecognition() }, delay)
+            handler.postDelayed({
+                commandInProgress = false
+                beginRecognition()
+            }, delay)
         }
     }
 
