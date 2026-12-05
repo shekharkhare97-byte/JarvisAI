@@ -261,7 +261,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.statusBarColor = pageBg
         window.navigationBarColor = pageBg
         if (android.os.Build.VERSION.SDK_INT >= 23) {
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            // Dark dashboard needs light system-bar icons for legibility.
+            window.decorView.systemUiVisibility = 0
         }
 
         fun cardBackground(radius: Int = 24) = GradientDrawable().apply {
@@ -325,7 +326,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             letterSpacing = 0.02f
         }, LinearLayout.LayoutParams(0, dp(58), 1f))
         val bell = TextView(this).apply {
-            text = "♧"
+            text = "🔔"
             textSize = 26f
             gravity = Gravity.CENTER
             setTextColor(ink)
