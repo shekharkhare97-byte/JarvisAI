@@ -259,8 +259,17 @@ class JarvisWakeWordService : Service() {
             .putBoolean(KEY_ENABLED, !conversationMode)
             .apply()
         registerPhoneStateReceiver()
+        // A sticky service can be recreated while a call is already active;
+        // in that case Android will not replay the earlier OFFHOOK broadcast.
+        callInProgress = if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState ==
+                    TelephonyManager.CALL_STATE_OFFHOOK
+            } catch (_: Exception) { false }
+        } else false
         try {
-            // Keep the CPU running while the screen is off so the foreground
+            // Keep the CPU running while the screen is off while voice mode is enabled.
             // microphone recognizer can continue during the lock screen.
             // A timed wake lock can expire while this service remains alive.
             // Re-acquire it whenever a start/restart arrives after that timeout.
@@ -272,8 +281,12 @@ class JarvisWakeWordService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification())
             }
-            beginRecognition()
-            updateNotification(if (conversationMode) "संभाषण सुरू • बोला" else "ऐकत आहे • Hey JARVIS")
+            if (callInProgress) {
+                updateNotification("फोन कॉल सुरू • JARVIS ऐकणे थांबवले")
+            } else {
+                beginRecognition()
+                updateNotification(if (conversationMode) "संभाषण सुरू • बोला" else "ऐकत आहे • Hey JARVIS")
+            }
         } catch (e: Exception) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, false)
@@ -286,7 +299,7 @@ class JarvisWakeWordService : Service() {
     }
 
     private fun beginRecognition() {
-        if (listening) return
+        if (listening || callInProgress) return
         val microphoneGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         val recognitionAvailable = SpeechRecognizer.isRecognitionAvailable(this)
