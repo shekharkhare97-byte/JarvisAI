@@ -29,6 +29,7 @@ class JarvisWakeWordService : Service() {
         const val ACTION_START = "com.jarvis.ai.action.WAKE_START"
         const val ACTION_STOP = "com.jarvis.ai.action.WAKE_STOP"
         const val ACTION_CONVERSATION_START = "com.jarvis.ai.action.CONVERSATION_START"
+        const val ACTION_RESTART = "com.jarvis.ai.action.RESTART"
         const val ACTION_VOICE_STATE = "com.jarvis.ai.action.VOICE_STATE"
         const val EXTRA_VOICE_STATE = "voice_state"
         const val STATE_LISTENING = "listening"
@@ -300,6 +301,11 @@ class JarvisWakeWordService : Service() {
             // The service may be recreated mid-call, without a new phone-state
             // broadcast. Keep Accessibility command capture paused as well.
             PhoneAccessibilityService.pauseVoiceForPhoneCall()
+        }
+        if (intent?.action == ACTION_RESTART) {
+            // Speech language or voice settings changed: discard the old
+            // recognizer session before creating one with current preferences.
+            stopRecognition()
         }
         try {
             // Keep the CPU running while the screen is off while voice mode is enabled.
