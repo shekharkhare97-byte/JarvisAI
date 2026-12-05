@@ -1117,7 +1117,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Stop background service",
             "Test Gemini connection",
             "Stop speaking",
-            "Stop listening"
+            "Stop listening",
+            "Read SMS / WhatsApp messages aloud"
         )
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Settings")
@@ -1137,10 +1138,46 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         log("Voice output stopped from Settings")
                     }
                     9 -> stopListening()
+                    10 -> configureMessageAnnouncements()
                 }
                 dialog.dismiss()
             }
             .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    private fun configureMessageAnnouncements() {
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        val enabled = prefs.getBoolean("announce_messages", false)
+        AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Message announcements")
+            .setMessage(
+                "JARVIS can read visible SMS and WhatsApp notification text aloud. " +
+                "Message content is private, so this is OFF by default. Turn it on only if you want this."
+            )
+            .setPositiveButton(if (enabled) "TURN OFF" else "TURN ON") { _, _ ->
+                if (enabled) {
+                    prefs.edit().putBoolean("announce_messages", false).apply()
+                    status.text = "MESSAGE ANNOUNCEMENTS OFF"
+                    log("SMS and WhatsApp announcement disabled")
+                } else {
+                    prefs.edit().putBoolean("announce_messages", true).apply()
+                    status.text = "ENABLE NOTIFICATION ACCESS"
+                    AlertDialog.Builder(this)
+                        .setTitle("Allow JARVIS notification access")
+                        .setMessage("Android will show a system setting. Select JARVIS and allow notification access. JARVIS can then read visible message notifications aloud.")
+                        .setPositiveButton("OPEN SETTINGS") { _, _ ->
+                            try {
+                                startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                            } catch (_: Exception) {
+                                speak("Notification access settings उघडता आले नाही.")
+                            }
+                        }
+                        .setNegativeButton("LATER", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("CANCEL", null)
             .show()
     }
 
