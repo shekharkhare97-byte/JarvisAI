@@ -16,6 +16,7 @@ class JarvisKeepAliveService : Service() {
         private const val NOTIFICATION_ID = 7101
         private const val PREFS = "jarvis_settings"
         private const val KEY_ENABLED = "background_enabled"
+        const val EXTRA_BOOT_RESTORE = "boot_restore"
     }
 
     override fun onCreate() {
@@ -56,7 +57,7 @@ class JarvisKeepAliveService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("J.A.R.V.I.S is running")
-            .setContentText("Background service active • Tap to open")
+            .setContentText(if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("wake_word_enabled", false) || getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("conversation_mode_enabled", false)) "फोन सुरू झाला • ऐकणे सुरू करण्यासाठी JARVIS उघडा" else "Background service active • Tap to open")
             .setContentIntent(openPending)
             .addAction(android.R.drawable.ic_media_pause, "Stop", stopPending)
             .setOngoing(true)
@@ -77,7 +78,9 @@ class JarvisKeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+        if (intent?.getBooleanExtra(EXTRA_BOOT_RESTORE, false) != true) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+        }
         return START_STICKY
     }
 
