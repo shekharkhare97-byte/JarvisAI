@@ -280,8 +280,25 @@ class JarvisWakeWordService : Service() {
     }
 
     private fun beginRecognition() {
-        if (listening || !SpeechRecognizer.isRecognitionAvailable(this)) {
-            if (!SpeechRecognizer.isRecognitionAvailable(this)) updateNotification("Voice recognition उपलब्ध नाही")
+        if (listening) return
+        val microphoneGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val recognitionAvailable = SpeechRecognizer.isRecognitionAvailable(this)
+        if (!microphoneGranted || !recognitionAvailable) {
+            // Do not leave a foreground microphone service and wake lock running
+            // forever when Android revokes permission or its speech provider vanishes.
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_ENABLED, false)
+                .putBoolean(KEY_CONVERSATION, false)
+                .apply()
+            handler.removeCallbacksAndMessages(null)
+            try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+            recognizer = null
+            listening = false
+            releaseCpuWakeLock()
+            broadcastVoiceState(STATE_STOPPED)
+            stopForeground(true)
+            stopSelf()
             return
         }
         try {
