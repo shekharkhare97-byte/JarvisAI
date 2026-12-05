@@ -6,6 +6,9 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import android.graphics.Color
@@ -61,6 +64,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val green = Color.rgb(49, 244, 94)
     private val muted = Color.rgb(173, 202, 228)
 
+    private val voiceStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != JarvisWakeWordService.ACTION_VOICE_STATE) return
+            when (intent.getStringExtra(JarvisWakeWordService.EXTRA_VOICE_STATE)) {
+                JarvisWakeWordService.STATE_LISTENING -> {
+                    setOrbListening(true)
+                    status.text = "HANDS-FREE • JARVIS ऐकत आहे"
+                }
+                JarvisWakeWordService.STATE_PROCESSING -> {
+                    setOrbListening(true)
+                    status.text = "JARVIS • कमांडवर काम सुरू"
+                }
+                JarvisWakeWordService.STATE_STOPPED -> {
+                    setOrbListening(false)
+                    status.text = "VOICE INPUT STOPPED"
+                }
+            }
+        }
+    }
+    private var voiceStateReceiverRegistered = false
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         voiceLanguage = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
@@ -82,6 +107,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             aiResponse.text = "J.A.R.V.I.S • WAKE WORD\\n\\nमी ऐकले! आता Mic बटण दाबून तुमची आज्ञा सांगा."
             intent.removeExtra("wake_word_opened")
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!voiceStateReceiverRegistered) {
+            val filter = IntentFilter(JarvisWakeWordService.ACTION_VOICE_STATE)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(voiceStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(voiceStateReceiver, filter)
+            }
+            voiceStateReceiverRegistered = true
+        }
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        if (prefs.getBoolean("conversation_mode_enabled", false) || prefs.getBoolean("wake_word_enabled", false)) {
+            setOrbListening(true)
+        }
+    }
+
+    override fun onStop() {
+        if (voiceStateReceiverRegistered) {
+            try { unregisterReceiver(voiceStateReceiver) } catch (_: Exception) {}
+            voiceStateReceiverRegistered = false
+        }
+        super.onStop()
     }
 
     override fun onResume() {
