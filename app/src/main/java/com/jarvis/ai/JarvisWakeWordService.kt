@@ -446,7 +446,9 @@ class JarvisWakeWordService : Service() {
                     // segmented phrases during a long-lived session.
                     if (Build.VERSION.SDK_INT < 33 || !segmentedResultSeen) {
                         listening = false
-                        broadcastVoiceState(STATE_PROCESSING)
+                        val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull().orEmpty().trim()
+                        broadcastVoiceState(STATE_PROCESSING, finalText)
                         if (isConversationMode()) handleConversationResult(results)
                         else handleWakeWordResult(results)
                         // If Android returns an empty result or no wake phrase, restart listening in either mode.
@@ -458,7 +460,9 @@ class JarvisWakeWordService : Service() {
                 }
                 override fun onSegmentResults(segmentResults: Bundle) {
                     segmentedResultSeen = true
-                    broadcastVoiceState(STATE_PROCESSING)
+                    val finalText = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull().orEmpty().trim()
+                    broadcastVoiceState(STATE_PROCESSING, finalText)
                     if (isConversationMode()) handleConversationResult(segmentResults)
                     else handleWakeWordResult(segmentResults)
                 }
