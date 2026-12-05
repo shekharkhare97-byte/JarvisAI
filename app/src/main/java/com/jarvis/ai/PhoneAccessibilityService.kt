@@ -365,6 +365,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     if (target != null && target !== root) target.recycle()
                     root?.recycle()
                     if (moved) {
+                        releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
                     } else speak("या स्क्रीनवर मागे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
@@ -372,6 +373,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "back" -> {
                     val moved = performGlobalAction(GLOBAL_ACTION_BACK)
                     if (moved) {
+                        releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
                     } else speak("Back कृती करता आली नाही.")
