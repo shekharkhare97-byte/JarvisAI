@@ -383,7 +383,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(ink)
             background = cardBackground(60)
             elevation = dp(7).toFloat()
-            setOnClickListener { Toast.makeText(this@MainActivity, "JARVIS notifications", Toast.LENGTH_SHORT).show() }
+            setOnClickListener { showNotificationCenter() }
         }
         top.addView(bell, LinearLayout.LayoutParams(dp(58), dp(58)))
         page.addView(top)
@@ -1774,6 +1774,62 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         dialog.show()
+    }
+
+    private fun showNotificationCenter() {
+        val component = android.content.ComponentName(this, JarvisNotificationListener::class.java)
+        val enabledListeners = android.provider.Settings.Secure.getString(
+            contentResolver, "enabled_notification_listeners"
+        ).orEmpty()
+        val accessEnabled = enabledListeners.split(':').any {
+            it.equals(component.flattenToString(), ignoreCase = true)
+        }
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        val readAloud = prefs.getBoolean("announce_messages", false)
+        val statusText = if (accessEnabled) "● Notification access: ENABLED" else "○ Notification access: NOT ENABLED"
+        val readText = if (readAloud) "● Read SMS / WhatsApp aloud: ON" else "○ Read SMS / WhatsApp aloud: OFF"
+        AlertDialog.Builder(this)
+            .setTitle("🔔  JARVIS • Notifications")
+            .setMessage("$statusText\\n$readText\\n\\nMessages are read aloud only when you enable this option. JARVIS does not send replies automatically.")
+            .setItems(arrayOf(
+                if (accessEnabled) "Notification access is enabled" else "Enable notification access",
+                if (readAloud) "Turn OFF message read-aloud" else "Turn ON message read-aloud",
+                "Open app notification settings"
+            )) { _, which ->
+                when (which) {
+                    0 -> {
+                        if (!accessEnabled) {
+                            try {
+                                startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                            } catch (_: Exception) {
+                                speak("Notification access settings उघडता आले नाही.")
+                            }
+                        } else {
+                            Toast.makeText(this, "Notification access आधीच सुरू आहे.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    1 -> {
+                        if (!accessEnabled && !readAloud) {
+                            Toast.makeText(this, "आधी Notification access सुरू करा.", Toast.LENGTH_LONG).show()
+                            try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
+                        } else {
+                            prefs.edit().putBoolean("announce_messages", !readAloud).apply()
+                            val message = if (!readAloud) "SMS आणि WhatsApp notifications मोठ्याने वाचणे सुरू केले." else "Messages मोठ्याने वाचणे बंद केले."
+                            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                            speak(message)
+                        }
+                    }
+                    2 -> {
+                        try {
+                            startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                        } catch (_: Exception) {
+                            openSystemSettings(android.provider.Settings.ACTION_SETTINGS, "Notification Settings")
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showMemoriesDialog() {
