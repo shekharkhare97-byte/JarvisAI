@@ -255,13 +255,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
 
     private fun openBackgroundBatterySettings() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            val powerManager = getSystemService(android.os.PowerManager::class.java)
+            if (powerManager.isIgnoringBatteryOptimizations(packageName)) {
+                Toast.makeText(this, "J.A.R.V.I.S साठी Battery optimization आधीच बंद आहे.", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                 val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     data = Uri.parse("package:$packageName")
                 }
                 startActivity(intent)
-                Toast.makeText(this, "J.A.R.V.I.S साठी Battery usage मध्ये Unrestricted / Don't optimize निवडा.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Battery परवानगी विचारल्यावर Allow निवडा. फोनच्या ब्रँडनुसार अतिरिक्त Battery settings लागू शकतात.", Toast.LENGTH_LONG).show()
             } else {
                 startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
             }
