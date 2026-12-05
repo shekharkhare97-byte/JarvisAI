@@ -555,7 +555,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 setOnClickListener {
                     when (index) {
                         0 -> scroll.smoothScrollTo(0, 0)
-                        1 -> runCommand("camera open")
+                        1 -> openPhotoForScan()
                         2 -> listen()
                         3 -> showMemoriesDialog()
                         4 -> showChatHistoryDialog()
@@ -635,6 +635,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(Color.TRANSPARENT, cyan, Color.rgb(0, 90, 120), cyan, Color.TRANSPARENT))
         layoutParams = LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(4); bottomMargin = dp(4) }
+    }
+
+    private fun openPhotoForScan() {
+        val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        try {
+            status.text = "WAITING FOR PHOTO TO SCAN"
+            aiResponse.text = "J.A.R.V.I.S • SCAN\\n\\nगॅलरीमधून फोटो निवडा. JARVIS त्या फोटोतील वस्तू, भाज्या किंवा फळे ओळखण्याचा प्रयत्न करेल."
+            startActivityForResult(Intent.createChooser(pick, "J.A.R.V.I.S • फोटो स्कॅन करा"), 72)
+            log("Opened photo picker from Scan")
+        } catch (_: Exception) {
+            status.text = "PHOTO PICKER UNAVAILABLE"
+            speak("फोटो निवडण्याचा पर्याय उपलब्ध नाही.")
+        }
     }
 
     private fun updateDeviceStatus() {
