@@ -15,6 +15,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -42,6 +44,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var aiConnectionState: TextView
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
+    private val voiceHandler = Handler(Looper.getMainLooper())
+    @Volatile private var continuousVoiceMode = false
     private var voiceLanguage = "mr-IN"
     private var pendingTorchOn: Boolean? = null
 
@@ -1163,6 +1167,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun stopListening() {
+        continuousVoiceMode = false
+        voiceHandler.removeCallbacksAndMessages(null)
         try {
             recognizer?.cancel()
             recognizer?.destroy()
@@ -1171,58 +1177,87 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         recognizer = null
         status.text = "VOICE INPUT STOPPED"
         aiResponse.text = "J.A.R.V.I.S • VOICE INPUT\n\nऐकणे थांबवले आहे."
-        log("Voice listening stopped by user")
+        log("Continuous voice listening stopped by user")
     }
 
+    // One tap enables a hands-free conversation loop. After each recognized
+    // command, JARVIS runs it and automatically opens the next listening session.
     private fun listen() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 44); return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { speak("या फोनवर voice recognition उपलब्ध नाही."); return }
-        recognizer?.destroy()
-        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLanguage)
+        continuousVoiceMode = true
+        voiceHandler.removeCallbacksAndMessages(null)
+        startContinuousVoiceRecognition()
+    }
+
+    private fun startContinuousVoiceRecognition() {
+        if (!continuousVoiceMode || isFinishing || isDestroyed) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            continuousVoiceMode = false
+            status.text = "MICROPHONE PERMISSION REQUIRED"
+            return
         }
-        recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { status.text = "LISTENING  •  बोलत रहा..." }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { status.text = "PROCESSING VOICE..." }
-            override fun onError(error: Int) {
-                status.text = "VOICE INPUT • TRY AGAIN"
-                val message = when (error) {
-                    SpeechRecognizer.ERROR_AUDIO -> "मायक्रोफोनमध्ये अडचण आली. Microphone permission तपासा."
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "मायक्रोफोनची परवानगी द्या."
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Voice recognition साठी इंटरनेट तपासा."
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "आवाज स्पष्ट ऐकू आला नाही. पुन्हा बोला."
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Voice service व्यस्त आहे. क्षणभराने पुन्हा प्रयत्न करा."
-                    else -> "Voice input सुरू झाले नाही. पुन्हा प्रयत्न करा."
+        try {
+            recognizer?.cancel()
+            recognizer?.destroy()
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLanguage)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+            recognizer?.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { status.text = "LISTENING • आता बोला" }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { status.text = "PROCESSING VOICE..." }
+                override fun onError(error: Int) {
+                    recognizer?.destroy()
+                    recognizer = null
+                    if (!continuousVoiceMode) return
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        continuousVoiceMode = false
+                        status.text = "MICROPHONE PERMISSION REQUIRED"
+                        return
+                    }
+                    status.text = "VOICE INPUT • पुन्हा ऐकत आहे..."
+                    log("Voice recognizer restarted after recoverable error: $error")
+                    voiceHandler.postDelayed({ startContinuousVoiceRecognition() }, if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2200L else 1300L)
                 }
-                aiResponse.text = "J.A.R.V.I.S • VOICE INPUT\n\n$message"
-                speak(message)
-                log("Voice input issue: $message (code $error)")
-            }
-            override fun onResults(results: Bundle?) {
-                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                command.setText(spoken); runCommand(spoken)
-            }
-            override fun onPartialResults(partialResults: Bundle?) {
-                val partial = partialResults
-                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()
-                    .orEmpty()
-                if (partial.isNotBlank()) {
-                    status.text = "LISTENING • $partial"
-                    aiResponse.text = "J.A.R.V.I.S • ऐकत आहे...\n\n$partial"
+                override fun onResults(results: Bundle?) {
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                    recognizer?.destroy()
+                    recognizer = null
+                    if (!continuousVoiceMode) return
+                    if (spoken.isNotBlank()) {
+                        command.setText(spoken)
+                        runCommand(spoken)
+                        status.text = "COMMAND RECEIVED • पुन्हा ऐकण्यासाठी तयार"
+                        voiceHandler.postDelayed({ startContinuousVoiceRecognition() }, 3500L)
+                    } else {
+                        voiceHandler.postDelayed({ startContinuousVoiceRecognition() }, 700L)
+                    }
                 }
-            }
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        recognizer?.startListening(intent)
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    if (partial.isNotBlank()) {
+                        status.text = "LISTENING • $partial"
+                        aiResponse.text = "J.A.R.V.I.S • ऐकत आहे...\n\n$partial"
+                    }
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            recognizer?.startListening(intent)
+        } catch (_: Exception) {
+            try { recognizer?.destroy() } catch (_: Exception) {}
+            recognizer = null
+            if (continuousVoiceMode) voiceHandler.postDelayed({ startContinuousVoiceRecognition() }, 2200L)
+        }
     }
 
     private fun openWhatsAppDraft(raw: String) {
