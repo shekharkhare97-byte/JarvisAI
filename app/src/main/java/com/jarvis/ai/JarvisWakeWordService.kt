@@ -137,11 +137,24 @@ class JarvisWakeWordService : Service() {
         callTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
-                callTts?.language = when (lang) {
+                val locale = when (lang) {
                     "hi-IN" -> Locale("hi", "IN")
                     "en-IN" -> Locale("en", "IN")
                     else -> Locale("mr", "IN")
                 }
+                val available = try { callTts?.voices.orEmpty().filter { it.locale.language == locale.language } } catch (_: Exception) { emptyList() }
+                val regional = available.filter { it.locale.country.equals(locale.country, true) }
+                val candidates = if (regional.isNotEmpty()) regional else available
+                val voice = candidates.sortedWith(
+                    compareByDescending<android.speech.tts.Voice> {
+                        val name = it.name.lowercase(Locale.ROOT)
+                        listOf("female", "woman", "feminine", "sfg").any { tag -> name.contains(tag) }
+                    }.thenBy { it.isNetworkConnectionRequired }
+                        .thenByDescending { it.quality }
+                ).firstOrNull()
+                if (voice != null) callTts?.voice = voice else callTts?.language = locale
+                callTts?.setSpeechRate(0.91f)
+                callTts?.setPitch(1.08f)
             }
         }
         registerPhoneStateReceiver()
