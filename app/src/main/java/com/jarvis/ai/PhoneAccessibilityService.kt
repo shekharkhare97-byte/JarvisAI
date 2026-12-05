@@ -302,7 +302,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             - Once goal is finished, return "done".
         """.trimIndent()
 
-        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run { speak("Gemini API error. $lastApiError"); return }
+        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run {
+            capturedNodes.forEach { node -> try { node.recycle() } catch (_: Exception) {} }
+            speak("Gemini API error. $lastApiError")
+            return
+        }
         try {
             val clean = "{" + jsonReply.substringAfter("{").substringBeforeLast("}") + "}"
             val obj = JSONObject(clean)
@@ -547,8 +551,14 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun typeIntoFocusedOrEditable(text: String): Boolean {
         val nodes = mutableListOf<AccessibilityNodeInfo>()
         dumpScreenNodes(nodes)
-        val edit = nodes.firstOrNull { it.isFocused && it.isEditable } ?: nodes.firstOrNull { it.isEditable } ?: return false
-        return setNodeText(edit, text)
+        return try {
+            val edit = nodes.firstOrNull { it.isFocused && it.isEditable }
+                ?: nodes.firstOrNull { it.isEditable }
+                ?: return false
+            setNodeText(edit, text)
+        } finally {
+            nodes.forEach { node -> try { node.recycle() } catch (_: Exception) {} }
+        }
     }
 
     private fun getInstalledAppNames(): String {
