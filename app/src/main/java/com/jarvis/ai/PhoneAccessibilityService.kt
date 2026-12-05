@@ -268,6 +268,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (apiKey.isBlank()) { speak("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा."); return }
 
         val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
+        fun releaseCapturedNodes() {
+            capturedNodes.forEach { node -> try { node.recycle() } catch (_: Exception) {} }
+            capturedNodes.clear()
+        }
         val screenDesc = dumpScreenNodes(capturedNodes)
         val appsList = if (step == 0) getInstalledAppNames() else ""
 
@@ -303,7 +307,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         """.trimIndent()
 
         val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run {
-            capturedNodes.forEach { node -> try { node.recycle() } catch (_: Exception) {} }
+            releaseCapturedNodes()
             speak("Gemini API error. $lastApiError")
             return
         }
@@ -321,12 +325,14 @@ class PhoneAccessibilityService : AccessibilityService() {
             when (action) {
                 "open_app" -> {
                     if (launchAppByName(target)) {
+                        releaseCapturedNodes()
                         Thread.sleep(2200)
                         runAgentLoop(goal, step + 1, history)
                     } else speak("App $target not found")
                 }
                 "click" -> {
                     if (idx in capturedNodes.indices && clickNodeOrParent(capturedNodes[idx])) {
+                        releaseCapturedNodes()
                         Thread.sleep(1600)
                         runAgentLoop(goal, step + 1, history)
                     } else speak("Button not found")
@@ -335,6 +341,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     val typed = if (idx in capturedNodes.indices) setNodeText(capturedNodes[idx], text)
                     else typeIntoFocusedOrEditable(text)
                     if (typed) {
+                        releaseCapturedNodes()
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
                     } else speak("Could not type")
@@ -377,6 +384,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "call" -> callContactByName(target)
                 "uninstall" -> {
                     uninstallAppByName(target)
+                    releaseCapturedNodes()
                     Thread.sleep(1500)
                     runAgentLoop(goal, step + 1, history)
                 }
@@ -385,9 +393,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {
             speak("Could not understand step")
         } finally {
-            capturedNodes.forEach { node ->
-                try { node.recycle() } catch (_: Exception) {}
-            }
+            releaseCapturedNodes()
         }
     }
 
