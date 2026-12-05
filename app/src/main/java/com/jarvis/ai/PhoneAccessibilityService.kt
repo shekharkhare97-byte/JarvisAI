@@ -336,14 +336,22 @@ class PhoneAccessibilityService : AccessibilityService() {
                     } else speak("Could not type")
                 }
                 "scroll" -> {
-                    val moved = rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                    val root = rootInActiveWindow
+                    val target = findScrollable(root, true)
+                    val moved = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                    if (target != null && target !== root) target.recycle()
+                    root?.recycle()
                     if (moved) {
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
                     } else speak("या स्क्रीनवर पुढे scroll करण्याची Accessibility सुविधा उपलब्ध नाही.")
                 }
                 "scroll_back" -> {
-                    val moved = rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+                    val root = rootInActiveWindow
+                    val target = findScrollable(root, true)
+                    val moved = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+                    if (target != null && target !== root) target.recycle()
+                    root?.recycle()
                     if (moved) {
                         Thread.sleep(1000)
                         runAgentLoop(goal, step + 1, history)
