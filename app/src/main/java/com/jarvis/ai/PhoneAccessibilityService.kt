@@ -105,6 +105,14 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun startVoiceCommandCapture() {
+        // A delayed TTS completion callback must never reopen the command mic
+        // while an incoming or active phone call is using the audio route.
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+            val callState = try {
+                (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState
+            } catch (_: Exception) { TelephonyManager.CALL_STATE_OFFHOOK }
+            if (callState != TelephonyManager.CALL_STATE_IDLE) return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             speakAndResume("Microphone permission द्या.")
             return
