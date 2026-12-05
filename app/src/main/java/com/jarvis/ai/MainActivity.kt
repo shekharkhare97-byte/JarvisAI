@@ -786,7 +786,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ?.replace(Regex("\\s+(करा|कर)$"), "")
             ?.trim().orEmpty()
         val cleanNumber = number.trim()
-        val accessibilityResult = PhoneAccessibilityService.execute(q)
         when {
             s.contains("timer") || s.contains("टायमर") || s.contains("टायमर लाव") || s.contains("टाइमर") -> {
                 val amount = Regex("(\\d+)").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 1
