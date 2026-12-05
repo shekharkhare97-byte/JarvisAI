@@ -402,7 +402,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         greetWords.addView(text(greetingText, 21, Color.rgb(185, 199, 226), true, Gravity.START))
         greetWords.addView(text("dost", 34, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
         greeting.addView(greetWords, LinearLayout.LayoutParams(0, dp(92), 1f))
-        val energy = text("⚡  1\nEnergy", 16, ink, true, Gravity.CENTER).apply {
+        val energy = text("✦  JARVIS\nONLINE", 14, ink, true, Gravity.CENTER).apply {
             background = cardBackground(25)
             elevation = dp(7).toFloat()
             setPadding(dp(18), dp(10), dp(18), dp(10))
@@ -470,7 +470,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val day = SimpleDateFormat("EEE, MMM", Locale.getDefault()).format(Date())
         val weatherTile = infoTile("☀", "Mausam", "Ask JARVIS", "Tap for weather update").apply { setOnClickListener { runCommand("आजचे हवामान सांगा") } }; tiles.addView(weatherTile, LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
         tiles.addView(infoTile("▣", "Aaj", now, day), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(3); rightMargin = dp(3); topMargin = dp(18) })
-        tiles.addView(infoTile("♥", "Mood", "Namaskar", "Sab badhiya"), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(6); topMargin = dp(18) })
+        tiles.addView(infoTile("✦", "Talk to JARVIS", "Ready", "Tap to start voice").apply { setOnClickListener { listen() } }, LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(6); topMargin = dp(18) })
         page.addView(tiles)
 
         val chatRow = LinearLayout(this).apply {
