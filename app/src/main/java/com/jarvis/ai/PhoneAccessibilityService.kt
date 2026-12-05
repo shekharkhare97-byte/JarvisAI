@@ -270,10 +270,14 @@ class PhoneAccessibilityService : AccessibilityService() {
         val typePrefix = typePrefixes.firstOrNull { low.startsWith(it) }
         if (typePrefix != null) {
             val toType = goal.substring(typePrefix.length).trim()
-            if (toType.isNotEmpty()) {
-                if (typeIntoFocusedOrEditable(toType)) speak("Typed") else speak("No text box found")
-            } else speak("What should I type?")
-            speakAndResume(if (toType.isNotEmpty()) "मजकूर लिहिण्याची कृती पूर्ण झाली." else "काय लिहायचे ते सांगा.")
+            val typed = toType.isNotEmpty() && typeIntoFocusedOrEditable(toType)
+            speakAndResume(
+                when {
+                    toType.isBlank() -> "काय लिहायचे ते सांगा."
+                    typed -> "मजकूर लिहिला."
+                    else -> "लिहिण्यासाठी मजकूर बॉक्स सापडला नाही."
+                }
+            )
             return
         }
         if (low == "go home" || low == "home") {
