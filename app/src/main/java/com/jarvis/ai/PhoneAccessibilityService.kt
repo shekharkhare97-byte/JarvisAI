@@ -53,7 +53,13 @@ class PhoneAccessibilityService : AccessibilityService() {
             financialAppActive = false
         }
     }
-    override fun onInterrupt() { if (active === this) active = null }
+    override fun onInterrupt() {
+        // Android may interrupt accessibility feedback temporarily. The service
+        // can remain connected, so keep the active instance available for JARVIS
+        // voice commands; clear it only when onDestroy() is called.
+        try { commandRecognizer?.cancel() } catch (_: Exception) {}
+        try { agentTts?.stop() } catch (_: Exception) {}
+    }
     override fun onDestroy() {
         if (active === this) active = null
         commandRecognizer?.destroy()
