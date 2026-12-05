@@ -529,13 +529,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             repeatMode = ValueAnimator.RESTART
             start()
         }
-        pulseAnimator = ObjectAnimator.ofFloat(orb, View.SCALE_X, 1f, 1.045f, 1f).apply {
-            duration = 2400L
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.RESTART
-            start()
-        }
-        ObjectAnimator.ofFloat(orb, View.SCALE_Y, 1f, 1.045f, 1f).apply {
+        pulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
+            orb,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.045f, 1f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.045f, 1f)
+        ).apply {
             duration = 2400L
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.RESTART
@@ -690,7 +688,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         orbCore?.text = "◖\nJ"
         orbCore?.setTextColor(Color.rgb(49, 244, 94))
         orbCore?.let { core ->
-            pulseAnimator = ObjectAnimator.ofFloat(core, "scaleX", 0.94f, 1.08f).apply {
+            pulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
+                core,
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.94f, 1.08f),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.94f, 1.08f)
+            ).apply {
                 duration = 520L
                 repeatCount = ValueAnimator.INFINITE
                 repeatMode = ValueAnimator.REVERSE
