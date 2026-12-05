@@ -689,6 +689,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     val node = service.rootInActiveWindow
                     val target = findScrollable(node, true)
                     val ok = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                    target?.recycle()
                     node?.recycle()
                     if (ok) "स्क्रीन खाली स्क्रोल केली." else "स्क्रोल करता आले नाही."
                 }
@@ -698,6 +699,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     val node = service.rootInActiveWindow
                     val target = findScrollable(node, true)
                     val ok = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+                    target?.recycle()
                     node?.recycle()
                     if (ok) "स्क्रीन वर स्क्रोल केली." else "स्क्रोल करता आले नाही."
                 }
@@ -749,10 +751,17 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         private fun findScrollable(node: AccessibilityNodeInfo?, recurse: Boolean): AccessibilityNodeInfo? {
             if (node == null) return null
-            if (node.isScrollable) return node
-            if (recurse) for (i in 0 until node.childCount) {
-                val found = findScrollable(node.getChild(i), true)
-                if (found != null) return found
+            if (node.isScrollable) return AccessibilityNodeInfo.obtain(node)
+            if (recurse) {
+                for (i in 0 until node.childCount) {
+                    val child = node.getChild(i) ?: continue
+                    val found = try {
+                        findScrollable(child, true)
+                    } finally {
+                        child.recycle()
+                    }
+                    if (found != null) return found
+                }
             }
             return null
         }
