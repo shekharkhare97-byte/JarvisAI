@@ -68,7 +68,19 @@ class JarvisKeepAliveService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
+            // A user tapping Stop means disable every background voice mode too.
+            // Otherwise BOOT_COMPLETED could recreate this notification because
+            // the wake-word/conversation preferences would still remain enabled.
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_ENABLED, false)
+                .putBoolean("wake_word_enabled", false)
+                .putBoolean("conversation_mode_enabled", false)
+                .apply()
+            try {
+                startService(Intent(this, JarvisWakeWordService::class.java).apply {
+                    action = JarvisWakeWordService.ACTION_STOP
+                })
+            } catch (_: Exception) {}
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             } else {
