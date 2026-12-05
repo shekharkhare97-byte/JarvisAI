@@ -217,8 +217,22 @@ class JarvisWakeWordService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val conversationMode = intent?.action == ACTION_CONVERSATION_START
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val conversationMode = when (intent?.action) {
+            ACTION_CONVERSATION_START -> true
+            ACTION_START -> false
+            // START_STICKY may restart this service with a null intent.
+            // Restore the user's saved mode instead of silently switching modes.
+            null -> prefs.getBoolean(KEY_CONVERSATION, false)
+            else -> prefs.getBoolean(KEY_CONVERSATION, false)
+        }
+        if (intent?.action == null &&
+            !prefs.getBoolean(KEY_ENABLED, false) &&
+            !prefs.getBoolean(KEY_CONVERSATION, false)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        prefs.edit()
             .putBoolean(KEY_CONVERSATION, conversationMode)
             .putBoolean(KEY_ENABLED, !conversationMode)
             .apply()
