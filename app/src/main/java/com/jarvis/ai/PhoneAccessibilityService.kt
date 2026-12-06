@@ -314,6 +314,33 @@ class PhoneAccessibilityService : AccessibilityService() {
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
 
+        // A pending call is never placed until the user clearly confirms it.
+        val callPrefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
+        val pendingCall = callPrefs.getString("pending_call_number", null)
+        if (!pendingCall.isNullOrBlank()) {
+            when (low) {
+                "हो", "होय", "कर", "लाव", "लावा", "yes", "yeah", "yep", "confirm", "call", "कॉल कर", "फोन लाव" -> {
+                    val displayName = callPrefs.getString("pending_call_name", pendingCall) ?: pendingCall
+                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
+                    speakThen("ठीक आहे सर, $displayName यांना कॉल लावत आहे.") { callPhoneNumber(pendingCall) }
+                    return
+                }
+                "नाही", "नको", "रद्द", "cancel", "no", "don't", "stop" -> {
+                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
+                    speakAndResume("ठीक आहे सर, कॉल रद्द केला.")
+                    return
+                }
+                else -> {
+                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
+                }
+            }
+        }
+
+        if (isFinancialOrCredentialRequest(goal)) {
+            speakAndResume("माफ करा सर, सुरक्षिततेसाठी मी UPI, बँक व्यवहार, पैसे पाठवणे, PIN किंवा OTP संबंधित कृती करू शकत नाही.")
+            return
+        }
+
         // Answer or end calls only after the user explicitly gives a voice command.
         val asksAnswer = listOf(
             "answer", "pick up", "उचल", "फोन उचल", "कॉल उचल", "हा फोन घे",
@@ -339,8 +366,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (asksToCallNumber && numberMatch != null) {
             val number = numberMatch.value.replace(Regex("""[\s().-]"""), "")
             if (number.removePrefix("+").length in 10..13) {
-                callPhoneNumber(number)
-                speakAndResume("फोन लावण्याची विनंती केली.")
+                requestCallConfirmation(number, number)
             } else {
                 speakAndResume("कृपया योग्य फोन नंबर पुन्हा सांगा")
             }
@@ -936,6 +962,38 @@ class PhoneAccessibilityService : AccessibilityService() {
         } catch (_: Exception) { false }
     }
 
+    private fun requestCallConfirmation(number: String, displayName: String) {
+        when (isNumberSavedInContacts(number)) {
+            null -> {
+                speakAndResume("हो सर, नंबर तपासण्यासाठी Contacts परवानगी द्या. परवानगीशिवाय मी हा नंबर यादीत आहे की नाही सांगू शकत नाही.")
+                return
+            }
+            false -> {
+                speakAndResume("हो सर, हा नंबर आपल्या Contacts यादीत नाही: $number. कृपया नंबर नावासह Contacts मध्ये सेव्ह करा. सेव्ह झाल्यावर पुन्हा कॉल सांगा.")
+                return
+            }
+            true -> {
+                getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE).edit()
+                    .putString("pending_call_number", number)
+                    .putString("pending_call_name", displayName)
+                    .apply()
+                speakAndResume("हो सर, $displayName हा नंबर Contacts मध्ये सापडला. आता कॉल लावू का? हो किंवा नाही सांगा.")
+            }
+        }
+    }
+
+    private fun isFinancialOrCredentialRequest(goal: String): Boolean {
+        val value = goal.lowercase(Locale.ROOT)
+        val terms = listOf(
+            "upi", "payment", "pay ", "transfer money", "bank transfer", "send money",
+            "credit card", "debit card", "transaction", "password", "pin", "otp",
+            "पैसे पाठव", "पैसे पाठवा", "पैसे भर", "पैसे भरा", "रक्कम पाठव",
+            "बँक व्यवहार", "बँकेतून पैसे", "ओटीपी", "पासवर्ड", "पिन",
+            "पैसे भेज", "पैसे भेजो", "भुगतान", "बैंक ट्रांसफर", "ओटीपी", "पिन"
+        )
+        return terms.any(value::contains)
+    }
+
     @SuppressLint("MissingPermission")
     private fun callPhoneNumber(number: String) {
         when (isNumberSavedInContacts(number)) {
@@ -993,19 +1051,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             matches.size > 1 -> speak("या नावाचे अनेक नंबर सापडले. कृपया संपर्काचे पूर्ण नाव किंवा नंबरचे शेवटचे चार अंक सांगा.")
             else -> {
                 val entry = matches.entries.first()
-                val uri = Uri.parse("tel:${entry.key}")
-                try {
-                    if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
-                        startActivity(Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        speak("Calling ${entry.value}")
-                    } else {
-                        startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        speak("Dialer opened. कृपया Call स्वतः दाबा.")
-                    }
-                } catch (_: SecurityException) {
-                    startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    speak("Dialer opened. कृपया Call स्वतः दाबा.")
-                }
+                requestCallConfirmation(entry.key, entry.value)
             }
         }
     }
