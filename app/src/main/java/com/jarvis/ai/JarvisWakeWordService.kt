@@ -378,7 +378,8 @@ class JarvisWakeWordService : Service() {
             recognizer = SpeechRecognizer.createSpeechRecognizer(this)
             recognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    consecutiveStartFailures = 0
+                    // Provider readiness alone is not a successful recognition.
+                    // Keep the retry budget until a real speech result arrives.
                     listening = true
                     broadcastVoiceState(STATE_LISTENING)
                 }
@@ -453,6 +454,9 @@ class JarvisWakeWordService : Service() {
                     scheduleRestart(retryDelay)
                 }
                 override fun onResults(results: Bundle?) {
+                    // A completed recognition proves the provider is working; reset
+                    // the consecutive-failure budget only after this useful callback.
+                    consecutiveStartFailures = 0
                     // Older providers return one final phrase; API 33+ may also return
                     // segmented phrases during a long-lived session.
                     if (Build.VERSION.SDK_INT < 33 || !segmentedResultSeen) {
@@ -470,6 +474,7 @@ class JarvisWakeWordService : Service() {
                     }
                 }
                 override fun onSegmentResults(segmentResults: Bundle) {
+                    consecutiveStartFailures = 0
                     segmentedResultSeen = true
                     val finalText = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull().orEmpty().trim()
@@ -530,18 +535,11 @@ class JarvisWakeWordService : Service() {
             if (consecutiveStartFailures <= 3) {
                 scheduleRestart(2500L)
             } else {
-                // Stop cleanly after repeated provider/start failures instead of
-                // retrying forever with a foreground notification and wake lock.
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putBoolean(KEY_ENABLED, false)
-                    .putBoolean(KEY_CONVERSATION, false)
-                    .apply()
-                handler.removeCallbacksAndMessages(null)
-                releaseCpuWakeLock()
-                broadcastVoiceState(STATE_STOPPED)
-                stopForeground(true)
-                stopSelf()
-                Toast.makeText(this, "Voice Recognition सुरू होत नाही. Speech सेवा तपासा आणि पुन्हा प्रयत्न करा.", Toast.LENGTH_LONG).show()
+                // Repeated startup failures should stop with a visible, actionable
+                // reason instead of leaving a silent stopped voice session.
+                stopVoiceModeWithMessage(
+                    "Voice Recognition सुरू होत नाही • Google Speech Services तपासा, Microphone परवानगी द्या आणि पुन्हा प्रयत्न करा"
+                )
             }
         }
     }
