@@ -580,7 +580,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(quick)
 
         val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val now = SimpleDateFormat("d", Locale.getDefault()).format(Date())
+        val now = SimpleDateFormat("d", uiLocale).format(Date())
         val day = SimpleDateFormat("EEE, MMM", uiLocale).format(Date())
         val weatherTile = infoTile("✦", ui("विचारा","पूछें","Quick Ask"), ui("JARVIS ला विचारा","JARVIS से पूछें","Ask JARVIS"), ui("बोलण्यासाठी टॅप करा","बोलने के लिए टैप करें","Tap to start voice")).apply { setOnClickListener { listen() } }; tiles.addView(weatherTile, LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
         tiles.addView(infoTile("▣", "Aaj", now, day), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(3); rightMargin = dp(3); topMargin = dp(18) })
@@ -707,7 +707,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         pulseAnimator = null
         orbCore?.scaleX = 1f
         orbCore?.scaleY = 1f
-        orbCaption?.text = "THINKING • ONE MOMENT"
+        orbCaption?.text = when (voiceLanguage) {
+            "hi-IN" -> "सोच रहा हूँ • एक पल"
+            "en-IN" -> "THINKING • ONE MOMENT"
+            else -> "विचार सुरू आहे • क्षणभर थांबा"
+        }
         orbCaption?.setTextColor(Color.rgb(111, 177, 235))
         orbCore?.text = "✦\nJ"
         orbCore?.setTextColor(Color.rgb(155, 225, 255))
@@ -715,7 +719,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun setOrbSpeaking() {
         pulseAnimator?.cancel()
-        orbCaption?.text = "JARVIS IS SPEAKING"
+        orbCaption?.text = when (voiceLanguage) {
+            "hi-IN" -> "JARVIS बोल रहा है"
+            "en-IN" -> "JARVIS IS SPEAKING"
+            else -> "JARVIS बोलत आहे"
+        }
         orbCaption?.setTextColor(Color.rgb(49, 244, 94))
         orbCore?.text = "◖\nJ"
         orbCore?.setTextColor(Color.rgb(49, 244, 94))
@@ -740,7 +748,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         orbCore?.scaleX = 1f
         orbCore?.scaleY = 1f
         orbCore?.text = if (active) "◉\nJ" else "✧\nJ"
-        orbCaption?.text = if (active) "JARVIS IS LISTENING" else "READY WHEN YOU ARE"
+        orbCaption?.text = if (active) {
+            when (voiceLanguage) { "hi-IN" -> "JARVIS सुन रहा है"; "en-IN" -> "JARVIS IS LISTENING"; else -> "JARVIS ऐकत आहे" }
+        } else {
+            when (voiceLanguage) { "hi-IN" -> "आपकी आवाज़ का इंतज़ार"; "en-IN" -> "READY WHEN YOU ARE"; else -> "तुमच्या आवाजाची वाट पाहतोय" }
+        }
         orbCaption?.setTextColor(Color.rgb(111, 177, 235))
         orbRing?.alpha = if (active) 1f else 0.82f
         orbCore?.alpha = if (active) 1f else 0.92f
@@ -1685,27 +1697,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openSettingsDialog() {
-        val options = arrayOf(
-            "Voice language / भाषा",
-            "Choose installed voice / आवाज निवडा",
-            "Install / manage natural voice packs",
-            "Change Gemini API Key",
-            "Phone Control / Accessibility",
-            "Enable Hey JARVIS (background mic)",
-            "Disable Hey JARVIS",
-            "Background running / Battery settings",
-            "Stop background service",
-            "Test Gemini connection",
-            "Stop speaking",
-            "Stop listening",
-            "Read SMS / WhatsApp messages aloud",
-            "Grant Contacts permission / संपर्क परवानगी",
-            "Allow JARVIS to place calls / कॉल करण्याची परवानगी",
-            "Phone call safety permission / कॉल सुरक्षितता परवानगी",
-            "Voice diagnostics / Voice तपासणी"
-        )
+        val options = when (voiceLanguage) {
+            "hi-IN" -> arrayOf(
+                "आवाज़ की भाषा चुनें", "इंस्टॉल की गई आवाज़ चुनें", "प्राकृतिक Voice Pack इंस्टॉल / प्रबंधित करें",
+                "Gemini API Key बदलें", "फ़ोन नियंत्रण / Accessibility", "Hey JARVIS चालू करें (बैकग्राउंड माइक)",
+                "Hey JARVIS बंद करें", "बैकग्राउंड / बैटरी सेटिंग्स", "बैकग्राउंड सेवा बंद करें",
+                "Gemini कनेक्शन जाँचें", "बोलना बंद करें", "सुनना बंद करें", "SMS / WhatsApp संदेश पढ़ें",
+                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच"
+            )
+            "en-IN" -> arrayOf(
+                "Voice language", "Choose installed voice", "Install / manage natural voice packs",
+                "Change Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
+                "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
+                "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
+                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics"
+            )
+            else -> arrayOf(
+                "आवाजेची भाषा", "इन्स्टॉल केलेला आवाज निवडा", "नैसर्गिक Voice Pack इन्स्टॉल / व्यवस्थापित करा",
+                "Gemini API Key बदला", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
+                "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
+                "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
+                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी"
+            )
+        }
+        val settingsTitle = when (voiceLanguage) {
+            "hi-IN" -> "J.A.R.V.I.S • सेटिंग्स"
+            "en-IN" -> "J.A.R.V.I.S • Settings"
+            else -> "J.A.R.V.I.S • सेटिंग्ज"
+        }
+        val closeLabel = when (voiceLanguage) {
+            "hi-IN" -> "बंद करें"
+            "en-IN" -> "CLOSE"
+            else -> "बंद करा"
+        }
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S • Settings")
+            .setTitle(settingsTitle)
             .setItems(options) { dialog, which ->
                 when (which) {
                     0 -> chooseVoiceLanguage()
@@ -1732,7 +1758,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 dialog.dismiss()
             }
-            .setNegativeButton("CLOSE", null)
+            .setNegativeButton(closeLabel, null)
             .show()
     }
 
