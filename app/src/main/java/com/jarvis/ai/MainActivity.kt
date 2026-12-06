@@ -99,6 +99,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 JarvisWakeWordService.STATE_STOPPED -> {
                     setOrbListening(false)
                     status.text = "VOICE INPUT STOPPED"
+                    val voiceError = intent.getStringExtra(JarvisWakeWordService.EXTRA_VOICE_ERROR).orEmpty()
+                    if (voiceError.isNotBlank()) {
+                        aiResponse.text = "J.A.R.V.I.S • Voice सेवा थांबली\n\n$voiceError\n\nसेटिंग्ज दुरुस्त करून पुन्हा Hands-free सुरू करा."
+                    }
                 }
             }
         }

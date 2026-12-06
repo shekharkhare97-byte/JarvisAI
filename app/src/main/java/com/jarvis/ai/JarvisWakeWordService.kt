@@ -33,6 +33,7 @@ class JarvisWakeWordService : Service() {
         const val ACTION_VOICE_STATE = "com.jarvis.ai.action.VOICE_STATE"
         const val EXTRA_VOICE_STATE = "voice_state"
         const val EXTRA_PARTIAL_TEXT = "partial_text"
+        const val EXTRA_VOICE_ERROR = "voice_error"
         const val STATE_LISTENING = "listening"
         const val STATE_PROCESSING = "processing"
         const val STATE_STOPPED = "stopped"
@@ -571,7 +572,7 @@ class JarvisWakeWordService : Service() {
         commandInProgress = false
         releaseCpuWakeLock()
         updateNotification(message)
-        broadcastVoiceState(STATE_STOPPED, message)
+        broadcastVoiceState(STATE_STOPPED, errorMessage = message)
         stopForeground(false)
         stopSelf()
     }
@@ -645,10 +646,11 @@ class JarvisWakeWordService : Service() {
         updateNotification("कमांडवर काम सुरू आहे")
     }
 
-    private fun broadcastVoiceState(state: String, partialText: String? = null) {
+    private fun broadcastVoiceState(state: String, partialText: String? = null, errorMessage: String? = null) {
         val update = Intent(ACTION_VOICE_STATE).setPackage(packageName)
             .putExtra(EXTRA_VOICE_STATE, state)
         if (!partialText.isNullOrBlank()) update.putExtra(EXTRA_PARTIAL_TEXT, partialText)
+        if (!errorMessage.isNullOrBlank()) update.putExtra(EXTRA_VOICE_ERROR, errorMessage)
         sendBroadcast(update)
     }
 
