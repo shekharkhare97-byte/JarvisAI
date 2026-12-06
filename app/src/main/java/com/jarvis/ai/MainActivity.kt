@@ -69,6 +69,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var innerRingAnimator: ObjectAnimator? = null
     private var pulseAnimator: ObjectAnimator? = null
     @Volatile private var geminiRequestInFlight = false
+    private val taskMemory by lazy { com.jarvis.ai.core.AssistantMemoryStore(this) }
 
     private val bg = Color.rgb(2, 10, 23)
     private val panel = Color.rgb(5, 22, 42)
@@ -1095,6 +1096,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val s = q.lowercase(Locale.ROOT)
         status.text = "COMMAND RECEIVED  •  PROCESSING"
         log("Command received: $q")
+        val asksAboutYesterday = (s.contains("काल") || s.contains("kal") || s.contains("yesterday")) &&
+            (s.contains("काम") || s.contains("kam") || s.contains("केले") || s.contains("kele") ||
+                s.contains("किया") || s.contains("kiya") || s.contains("what did i do"))
+        if (asksAboutYesterday) {
+            val summary = taskMemory.formatSummary(taskMemory.yesterday(), voiceLanguage)
+            aiResponse.text = "J.A.R.V.I.S • कालची कामे\n\n$summary"
+            speak(summary)
+            return
+        }
         val number = q.filter { it.isDigit() || it == '+' }
         val saveContact = s.contains("save") || s.contains("सेव्ह") ||
             s.contains("जतन") || s.contains("सहेज") || s.contains("contact")
@@ -2588,7 +2598,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ?.sorted()
             ?.take(20)
             .orEmpty()
-        return notes.joinToString("\n") { "- ${it.take(350)}" }
+        val savedNotes = notes.joinToString("\n") { "- ${it.take(350)}" }
+        val taskNotes = taskMemory.recentTasks(12).joinToString("\n") {
+            "- [${it.status}] ${it.title} (${it.kind})"
+        }
+        return listOf(savedNotes, taskNotes).filter { it.isNotBlank() }.joinToString("\n")
     }
 
     private fun showMemoriesDialog() {
@@ -2660,6 +2674,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun log(message: String) {
         val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
         activityLog.text = "✓  $message\n✓  Last update: $time"
+        try {
+            taskMemory.recordTask(kind = "activity", title = message.take(300), status = "recorded")
+        } catch (_: Exception) {
+            // Keep the assistant usable if local memory storage is unavailable.
+        }
     }
 
     private fun currentVoiceLocale(): Locale = when (voiceLanguage) {
