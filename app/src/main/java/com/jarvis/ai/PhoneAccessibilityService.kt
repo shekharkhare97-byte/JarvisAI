@@ -27,8 +27,10 @@ import java.net.URL
 import java.util.Locale
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityEvent
+import com.jarvis.ai.core.AssistantMemoryStore
 
 class PhoneAccessibilityService : AccessibilityService() {
+    private val voiceCommandMemory by lazy { AssistantMemoryStore(this) }
     private var agentTts: TextToSpeech? = null
     private var commandRecognizer: SpeechRecognizer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -107,6 +109,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         commandRecognizer?.destroy()
         commandRecognizer = null
         agentTts?.shutdown()
+        try { voiceCommandMemory.close() } catch (_: Exception) {}
         super.onDestroy()
     }
 
@@ -313,6 +316,23 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
+        // Record voice requests locally with phone numbers masked. Never retain
+        // the contents of banking, payment, PIN, password, or OTP requests.
+        try {
+            val sensitiveRequest = isFinancialOrCredentialRequest(goal)
+            val safeTitle = if (sensitiveRequest) {
+                "Sensitive financial or credential request blocked"
+            } else {
+                Regex("""(?<!\\d)\\+?\\d[\\d\\s().-]{7,}\\d(?!\\d)""")
+                    .replace(goal) { match -> "••••" + match.value.filter(Char::isDigit).takeLast(4) }
+                    .take(300)
+            }
+            voiceCommandMemory.recordTask(
+                kind = "voice_command",
+                title = safeTitle,
+                status = if (sensitiveRequest) "blocked" else "received"
+            )
+        } catch (_: Exception) { }
 
         // A pending call is never placed until the user clearly confirms it.
         val callPrefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
@@ -326,7 +346,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                     speakThen("ठीक आहे सर, $displayName यांना कॉल लावत आहे.") { callPhoneNumber(pendingCall) }
                     return
                 }
-                low in setOf("नाही", "नको", "रद्द", "cancel", "no", "don't", "stop") -> {
+                low in setOf("नाही", "नको", "रद्द", "cancel", "no", "don't", "stop") ||
+                    low.startsWith("नाही ") || low.startsWith("नको ") || low.startsWith("no ") || low.startsWith("cancel ") -> {
                     callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
                     speakAndResume("ठीक आहे सर, कॉल रद्द केला.")
                     return
