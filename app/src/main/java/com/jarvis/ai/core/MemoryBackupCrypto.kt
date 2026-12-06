@@ -16,25 +16,32 @@ object MemoryBackupCrypto {
     private const val MAX_BACKUP_CHARS = 2_000_000
 
     fun encrypt(plainText: String, passphrase: String): String {
-        require(plainText.toByteArray(Charsets.UTF_8).size <= 1_500_000) { "Memory backup is too large." }
+        val plainBytes = plainText.toByteArray(Charsets.UTF_8)
+        require(plainBytes.size <= 1_500_000) { "Memory backup is too large." }
         require(passphrase.length >= 8) { "Use a backup passphrase with at least 8 characters." }
         val random = SecureRandom()
         val salt = ByteArray(16).also(random::nextBytes)
         val iv = ByteArray(12).also(random::nextBytes)
-        val key = deriveKey(passphrase, salt, ITERATIONS)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
-        val encrypted = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-        return JSONObject()
-            .put("format", "JARVIS_ENCRYPTED_MEMORY_BACKUP")
-            .put("version", 1)
-            .put("kdf", "PBKDF2WithHmacSHA256")
-            .put("iterations", ITERATIONS)
-            .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-            .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
-            .put("cipher", "AES-256-GCM")
-            .put("payload", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .toString()
+        return try {
+            val key = deriveKey(passphrase, salt, ITERATIONS)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+            val encrypted = cipher.doFinal(plainBytes)
+            JSONObject()
+                .put("format", "JARVIS_ENCRYPTED_MEMORY_BACKUP")
+                .put("version", 1)
+                .put("kdf", "PBKDF2WithHmacSHA256")
+                .put("iterations", ITERATIONS)
+                .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+                .put("cipher", "AES-256-GCM")
+                .put("payload", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                .toString()
+        } finally {
+            plainBytes.fill(0)
+            salt.fill(0)
+            iv.fill(0)
+        }
     }
 
     fun decrypt(backup: String, passphrase: String): String {
@@ -52,7 +59,7 @@ object MemoryBackupCrypto {
         val salt = Base64.decode(root.getString("salt"), Base64.DEFAULT)
         val iv = Base64.decode(root.getString("iv"), Base64.DEFAULT)
         val payload = Base64.decode(root.getString("payload"), Base64.DEFAULT)
-        require(salt.size == 16 && iv.size == 12 && payload.size <= 1_000_000) {
+        require(salt.size == 16 && iv.size == 12 && payload.size in 16..1_000_000) {
             "Backup data is invalid."
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -61,7 +68,9 @@ object MemoryBackupCrypto {
     }
 
     private fun deriveKey(passphrase: String, salt: ByteArray, iterations: Int): SecretKeySpec {
-        val spec = PBEKeySpec(passphrase.toCharArray(), salt, iterations, KEY_BITS)
+        val passwordChars = passphrase.toCharArray()
+        val spec = PBEKeySpec(passwordChars, salt, iterations, KEY_BITS)
+        passwordChars.fill('\u0000')
         return try {
             val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
                 .generateSecret(spec).encoded
