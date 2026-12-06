@@ -48,6 +48,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var accessibilityStatus: TextView
     private lateinit var aiConnectionState: TextView
     private var tts: TextToSpeech? = null
+    @Volatile private var activeSpeechId: String? = null
     private var recognizer: SpeechRecognizer? = null
     private val voiceHandler = Handler(Looper.getMainLooper())
     @Volatile private var continuousVoiceMode = false
@@ -2270,10 +2271,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val spoken = cleanSpeechText(value)
         if (spoken.isBlank()) return
         configureJarvisVoice()
-        val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+        val utteranceId = "jarvis-${System.nanoTime()}"
+        activeSpeechId = utteranceId
+        val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result == TextToSpeech.ERROR) {
+            if (activeSpeechId == utteranceId) activeSpeechId = null
             log("Speech output failed. Check the selected Android TTS engine and language voice pack.")
-            runOnUiThread { if (::status.isInitialized) status.text = "VOICE OUTPUT ERROR • CHECK TTS SETTINGS" }
+            runOnUiThread {
+                if (activeSpeechId == null && ::status.isInitialized) status.text = "VOICE OUTPUT ERROR • CHECK TTS SETTINGS"
+                restoreOrbAfterSpeech()
+            }
         }
     }
 
@@ -2292,20 +2299,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             configureJarvisVoice()
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
-                    if (utteranceId == "jarvis") runOnUiThread {
-                        if (::status.isInitialized) status.text = "JARVIS • SPEAKING"
-                        setOrbSpeaking()
+                    if (utteranceId != null && utteranceId == activeSpeechId) runOnUiThread {
+                        if (utteranceId == activeSpeechId) {
+                            if (::status.isInitialized) status.text = "JARVIS • SPEAKING"
+                            setOrbSpeaking()
+                        }
                     }
                 }
                 override fun onDone(utteranceId: String?) {
-                    if (utteranceId == "jarvis") runOnUiThread { restoreOrbAfterSpeech() }
+                    if (utteranceId != null && utteranceId == activeSpeechId) runOnUiThread {
+                        if (utteranceId == activeSpeechId) {
+                            activeSpeechId = null
+                            restoreOrbAfterSpeech()
+                        }
+                    }
+                }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    if (utteranceId != null && utteranceId == activeSpeechId) runOnUiThread {
+                        if (utteranceId == activeSpeechId) {
+                            activeSpeechId = null
+                            restoreOrbAfterSpeech()
+                        }
+                    }
                 }
                 override fun onError(utteranceId: String?) {
-                    if (utteranceId == "jarvis") runOnUiThread {
-                        if (::status.isInitialized) status.text = "VOICE OUTPUT ERROR"
-                        restoreOrbAfterSpeech()
+                    if (utteranceId != null && utteranceId == activeSpeechId) runOnUiThread {
+                        if (utteranceId == activeSpeechId) {
+                            activeSpeechId = null
+                            if (::status.isInitialized) status.text = "VOICE OUTPUT ERROR"
+                            restoreOrbAfterSpeech()
+                        }
+                        log("Text-to-speech playback error")
                     }
-                    log("Text-to-speech playback error")
                 }
             })
             val localeStatus = tts?.isLanguageAvailable(currentVoiceLocale()) ?: TextToSpeech.ERROR
@@ -2344,6 +2369,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         ringAnimator?.cancel()
         innerRingAnimator?.cancel()
         pulseAnimator?.cancel()
+        activeSpeechId = null
         tts?.shutdown()
         super.onDestroy()
     }
