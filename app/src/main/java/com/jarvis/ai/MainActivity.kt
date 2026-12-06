@@ -27,6 +27,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.media.AudioAttributes
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -2170,7 +2171,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     engine.voice = voices[which]
                     getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                         .putString("voice_name", voices[which].name).apply()
-                    engine.setSpeechRate(1.12f)
+                    engine.setSpeechRate(0.96f)
                     engine.setPitch(1.0f)
                     status.text = "VOICE SELECTED"
                     log("Installed speech voice selected: ${voices[which].name}")
@@ -2724,7 +2725,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .thenBy { it.name }
         ).firstOrNull()
         if (selected != null) engine.voice = selected else engine.language = locale
-        engine.setSpeechRate(1.12f)
+        // Natural conversational pacing; prefer the installed high-quality voice selected above.
+        engine.setAudioAttributes(AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build())
+        engine.setSpeechRate(0.96f)
         engine.setPitch(1.0f)
     }
 

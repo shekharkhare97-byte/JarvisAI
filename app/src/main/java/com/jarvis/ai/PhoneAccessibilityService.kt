@@ -14,6 +14,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.media.AudioAttributes
 import android.speech.tts.UtteranceProgressListener
 import android.provider.ContactsContract
 import android.telecom.TelecomManager
@@ -228,7 +229,12 @@ class PhoneAccessibilityService : AccessibilityService() {
                 .thenBy { it.name }
         ).firstOrNull()
         if (preferred != null) engine.voice = preferred else engine.language = locale
-        engine.setSpeechRate(1.12f)
+        // Keep the always-available accessibility voice aligned with the app's natural speech output.
+        engine.setAudioAttributes(AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build())
+        engine.setSpeechRate(0.96f)
         engine.setPitch(1.0f)
     }
 
