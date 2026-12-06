@@ -225,8 +225,16 @@ object JarvisSpeakerIdentity {
             AudioFormat.ENCODING_PCM_16BIT,
             maxOf(minBytes * 2, 6400)
         )
-        check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Microphone सुरू करता आला नाही." }
-        val stream = engine.createStream()
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder.release()
+            throw IllegalStateException("Microphone सुरू करता आला नाही.")
+        }
+        val stream = try {
+            engine.createStream()
+        } catch (error: Exception) {
+            recorder.release()
+            throw error
+        }
         try {
             recorder.startRecording()
             check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone recording सुरू झाली नाही." }
