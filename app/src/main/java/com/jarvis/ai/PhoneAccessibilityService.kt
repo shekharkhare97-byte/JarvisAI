@@ -396,7 +396,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             "भेजो", "लिखो", "टाइप करो", "स्क्रोल करो", "टैप", "क्लिक करो",
             "पीछे जाओ", "होम स्क्रीन"
         )
-        return actionPhrases.any { value.startsWith(it) }
+        // Voice recognition often places the app/contact name before the action
+        // ("WhatsApp open kar", "Aai la phone kar"). Match action phrases anywhere,
+        // not only at the beginning, so mixed-language commands reach the agent.
+        return actionPhrases.any { value.startsWith(it) || value.contains(" $it") }
     }
 
     private fun runAgentLoop(goal: String, step: Int, history: MutableList<String>) {
@@ -827,7 +830,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "click ", "tap ", "क्लिक करा", "दाबा",
                 "call ", "कॉल कर", "फोन लाव", "फोन कर", "dial ",
                 "scroll ", "स्क्रोल", "read screen", "स्क्रीन वाच",
-                "uninstall ", "काढून टाक"
+                "uninstall ", "install ", "phone ", "whatsapp", "व्हॉट्सअॅप",
+                "काढून टाक", "इन्स्टॉल", "स्थापित करा"
             ).any { s.contains(it) }
         }
 
