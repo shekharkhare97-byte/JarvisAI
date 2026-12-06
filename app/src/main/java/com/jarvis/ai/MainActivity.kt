@@ -128,7 +128,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun handleWakeWordIntent(intent: Intent?) {
         if (intent?.getBooleanExtra("wake_word_opened", false) == true) {
             status.text = "HEY JARVIS DETECTED"
-            aiResponse.text = "J.A.R.V.I.S • WAKE WORD\\n\\nमी ऐकत आहे! आता तुमची आज्ञा थेट बोला. Mic बटण पुन्हा दाबण्याची गरज नाही."
+            aiResponse.text = "J.A.R.V.I.S • WAKE WORD\n\nमी ऐकत आहे! आता तुमची आज्ञा थेट बोला. Mic बटण पुन्हा दाबण्याची गरज नाही."
             intent.removeExtra("wake_word_opened")
         }
     }
@@ -802,7 +802,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         try {
             status.text = "WAITING FOR PHOTO TO SCAN"
-            aiResponse.text = "J.A.R.V.I.S • SCAN\\n\\nगॅलरीमधून फोटो निवडा. JARVIS त्या फोटोतील वस्तू, भाज्या किंवा फळे ओळखण्याचा प्रयत्न करेल."
+            aiResponse.text = "J.A.R.V.I.S • SCAN\n\nगॅलरीमधून फोटो निवडा. JARVIS त्या फोटोतील वस्तू, भाज्या किंवा फळे ओळखण्याचा प्रयत्न करेल."
             startActivityForResult(Intent.createChooser(pick, "J.A.R.V.I.S • फोटो स्कॅन करा"), 72)
             log("Opened photo picker from Scan")
         } catch (_: Exception) {
@@ -940,7 +940,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             startActivity(Intent(action))
             status.text = "$label OPENED"
-            aiResponse.text = "J.A.R.V.I.S • PHONE SETTINGS\\n\\n$label उघडले आहे. बदल तपासून तुम्ही स्वतः करा."
+            aiResponse.text = "J.A.R.V.I.S • PHONE SETTINGS\n\n$label उघडले आहे. बदल तपासून तुम्ही स्वतः करा."
             speak("$label उघडले आहे. आवश्यक बदल तुम्ही स्वतः करा.")
             log("Opened system settings: $label")
         } catch (_: Exception) {
@@ -990,7 +990,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     startActivity(intent)
                     status.text = "TIMER READY"
-                    aiResponse.text = "J.A.R.V.I.S • TIMER\\n\\nClock मध्ये ${amount} ${if (seconds == amount) "सेकंद" else if (seconds == amount * 3600) "तास" else "मिनिटे"} चा Timer उघडला आहे. तपासून Start करा."
+                    aiResponse.text = "J.A.R.V.I.S • TIMER\n\nClock मध्ये ${amount} ${if (seconds == amount) "सेकंद" else if (seconds == amount * 3600) "तास" else "मिनिटे"} चा Timer उघडला आहे. तपासून Start करा."
                     speak("Timer तयार केला आहे. तपासून Start करा.")
                     log("Opened timer setup for $seconds seconds")
                 } catch (_: Exception) {
@@ -1008,7 +1008,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (hourRaw == null || hourRaw !in 0..23 || minute !in 0..59) {
                         startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS))
                         status.text = "ALARMS OPENED"
-                        aiResponse.text = "J.A.R.V.I.S • ALARM\\n\\nकृपया Clock मध्ये अलार्मची वेळ निवडा."
+                        aiResponse.text = "J.A.R.V.I.S • ALARM\n\nकृपया Clock मध्ये अलार्मची वेळ निवडा."
                         speak("अलार्मची वेळ निवडण्यासाठी Clock उघडले आहे.")
                     } else {
                         val hour = if (hourMatch != null) { val pm = hourMatch.groupValues[2].equals("pm", true); (hourRaw % 12) + if (pm) 12 else 0 } else hourRaw
@@ -1019,7 +1019,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
                         })
                         status.text = "ALARM DRAFT READY"
-                        aiResponse.text = "J.A.R.V.I.S • ALARM\\n\\n${String.format("%02d:%02d", hour, minute)} साठी अलार्म उघडला आहे. तपासून Save करा."
+                        aiResponse.text = "J.A.R.V.I.S • ALARM\n\n${String.format("%02d:%02d", hour, minute)} साठी अलार्म उघडला आहे. तपासून Save करा."
                         speak("अलार्म तयार केला आहे. तपासून Save करा.")
                     }
                     log("Opened native alarm setup")
@@ -1040,7 +1040,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     startActivity(intent)
                     status.text = "CALENDAR EVENT DRAFT"
-                    aiResponse.text = "J.A.R.V.I.S • CALENDAR\\n\\nकार्यक्रम: $title\\n\\nCalendar मध्ये तारीख आणि वेळ तपासून Save तुम्हीच करा."
+                    aiResponse.text = "J.A.R.V.I.S • CALENDAR\n\nकार्यक्रम: $title\n\nCalendar मध्ये तारीख आणि वेळ तपासून Save तुम्हीच करा."
                     speak("कॅलेंडरमध्ये कार्यक्रम तयार केला आहे. तारीख आणि वेळ तपासून Save करा.")
                     log("Opened calendar event editor: $title")
                 } catch (_: Exception) {
@@ -1054,7 +1054,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                 audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI)
                 status.text = "VOLUME INCREASED"
-                aiResponse.text = "J.A.R.V.I.S • VOLUME\\n\\nमीडिया आवाज वाढवला."
+                aiResponse.text = "J.A.R.V.I.S • VOLUME\n\nमीडिया आवाज वाढवला."
                 speak("आवाज वाढवला.")
                 log("Raised media volume")
             }
@@ -1062,7 +1062,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                 audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
                 status.text = "VOLUME DECREASED"
-                aiResponse.text = "J.A.R.V.I.S • VOLUME\\n\\nमीडिया आवाज कमी केला."
+                aiResponse.text = "J.A.R.V.I.S • VOLUME\n\nमीडिया आवाज कमी केला."
                 speak("आवाज कमी केला.")
                 log("Lowered media volume")
             }
@@ -1070,7 +1070,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                 audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, android.media.AudioManager.FLAG_SHOW_UI)
                 status.text = "MEDIA MUTED"
-                aiResponse.text = "J.A.R.V.I.S • VOLUME\\n\\nमीडिया आवाज Mute केला."
+                aiResponse.text = "J.A.R.V.I.S • VOLUME\n\nमीडिया आवाज Mute केला."
                 speak("मीडिया आवाज म्यूट केला.")
                 log("Muted media stream")
             }
@@ -1078,7 +1078,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val audio = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                 audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, android.media.AudioManager.FLAG_SHOW_UI)
                 status.text = "MEDIA UNMUTED"
-                aiResponse.text = "J.A.R.V.I.S • VOLUME\\n\\nमीडिया आवाज सुरू केला."
+                aiResponse.text = "J.A.R.V.I.S • VOLUME\n\nमीडिया आवाज सुरू केला."
                 speak("मीडिया आवाज सुरू केला.")
                 log("Unmuted media stream")
             }
@@ -1090,7 +1090,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS))
                     }
                     status.text = "VOLUME CONTROLS OPENED"
-                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\\n\\nआवाज कमी-जास्त करण्यासाठी फोनचे Volume controls उघडले आहेत."
+                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\n\nआवाज कमी-जास्त करण्यासाठी फोनचे Volume controls उघडले आहेत."
                     speak("Volume controls उघडले आहेत.")
                     log("Opened system volume controls")
                 } catch (_: Exception) {
@@ -1114,12 +1114,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         vibrator.vibrate(pattern, -1)
                     }
                     status.text = "PHONE VIBRATION"
-                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\\n\\nफोनला vibration दिले."
+                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\n\nफोनला vibration दिले."
                     speak("फोनला vibration दिले.")
                     log("Triggered a short phone vibration")
                 } catch (e: Exception) {
                     val message = e.message ?: "Vibration सुरू करता आले नाही."
-                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\\n\\n$message"
+                    aiResponse.text = "J.A.R.V.I.S • DEVICE CONTROL\n\n$message"
                     speak(message)
                     log("Vibration unavailable")
                 }
@@ -1131,7 +1131,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             s.contains("stop speaking") || s.contains("आवाज बंद") || s.contains("बोलणे थांबव") || s.contains("चूप") || s.contains("आवाज रोक") -> {
                 tts?.stop()
                 status.text = "VOICE OUTPUT STOPPED"
-                aiResponse.text = "J.A.R.V.I.S • VOICE\\n\\nबोलणे थांबवले आहे."
+                aiResponse.text = "J.A.R.V.I.S • VOICE\n\nबोलणे थांबवले आहे."
                 log("Voice output stopped by command")
             }
             s.contains("stop listening") || s.contains("ऐकणे थांबव") || s.contains("ऐकणं बंद") || s.contains("सुनना बंद") -> {
@@ -1140,7 +1140,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             s == "help" || s == "मदत" || s.contains("काय करू शकतो") || s.contains("क्या कर सकते हो") -> {
                 val help = "मी कॉलसाठी डायलर उघडू शकतो, Contacts मध्ये नंबर सेव्ह करण्यासाठी फॉर्म उघडू शकतो, SMS/WhatsApp मसुदा तयार करू शकतो, अॅप्स/कॅमेरा/सेटिंग्ज उघडू शकतो, फोटो समजावू शकतो आणि Gemini ला प्रश्न विचारू शकतो. संवेदनशील कृती तुम्ही स्वतः तपासून मंजूर करा."
                 status.text = "HELP • COMMAND GUIDE"
-                aiResponse.text = "J.A.R.V.I.S • HELP\\n\\n$help"
+                aiResponse.text = "J.A.R.V.I.S • HELP\n\n$help"
                 speak(help)
                 log("Displayed supported command guide")
             }
@@ -1167,7 +1167,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val intent = Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", packageName)
                     startActivity(intent)
                     status.text = "APP NOTIFICATION SETTINGS OPENED"
-                    aiResponse.text = "J.A.R.V.I.S • PHONE SETTINGS\\n\\nJ.A.R.V.I.S च्या notifications बदलण्यासाठी सेटिंग्ज उघडल्या आहेत."
+                    aiResponse.text = "J.A.R.V.I.S • PHONE SETTINGS\n\nJ.A.R.V.I.S च्या notifications बदलण्यासाठी सेटिंग्ज उघडल्या आहेत."
                     speak("J.A.R.V.I.S च्या notification settings उघडल्या आहेत.")
                     log("Opened app notification settings")
                 } catch (_: Exception) {
@@ -1191,7 +1191,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
                 val answer = "फोनची बॅटरी $level टक्के आहे."
                 status.text = "BATTERY STATUS"
-                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\\n\\n$answer"
+                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\n\n$answer"
                 speak(answer)
                 log("Reported battery level: $level%")
             }
@@ -1205,7 +1205,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     else -> "फोन सध्या Offline दिसत आहे."
                 }
                 status.text = "NETWORK STATUS"
-                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\\n\\n$answer"
+                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\n\n$answer"
                 speak(answer)
                 log("Reported network status: $answer")
             }
@@ -1226,7 +1226,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     "आज $date आहे. वेळ $clock."
                 }
                 status.text = "DEVICE DATE & TIME"
-                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\\n\\n$answer"
+                aiResponse.text = "J.A.R.V.I.S • DEVICE INFO\n\n$answer"
                 speak(answer)
                 log("Answered using this phone's local date and time")
             }
@@ -1276,7 +1276,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (smsBody.isNotBlank()) intent.putExtra("sms_body", smsBody)
                     startActivity(intent)
                     status.text = "SMS DRAFT READY"
-                    aiResponse.text = "J.A.R.V.I.S • SMS\\n\\nनंबर: ${smsNumber.ifBlank { "निवडायचा आहे" }}\\nसंदेश: ${smsBody.ifBlank { "संदेश लिहा" }}\\n\\nपाठवण्यापूर्वी तपासून Send तुम्हीच दाबा."
+                    aiResponse.text = "J.A.R.V.I.S • SMS\n\nनंबर: ${smsNumber.ifBlank { "निवडायचा आहे" }}\nसंदेश: ${smsBody.ifBlank { "संदेश लिहा" }}\n\nपाठवण्यापूर्वी तपासून Send तुम्हीच दाबा."
                     speak("SMS तयार केला आहे. कृपया तपासून स्वतः Send दाबा.")
                     log("Opened native SMS draft; user must review and send")
                 } catch (_: Exception) {
@@ -1311,7 +1311,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI))
                     status.text = "CONTACTS OPENED"
-                    aiResponse.text = "J.A.R.V.I.S • CONTACTS\\n\\nतुमची Contacts यादी उघडली आहे."
+                    aiResponse.text = "J.A.R.V.I.S • CONTACTS\n\nतुमची Contacts यादी उघडली आहे."
                     log("Opened the phone contacts list")
                 } catch (_: Exception) {
                     speak("Contacts उघडता आले नाहीत.")
@@ -1329,7 +1329,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     startActivity(intent)
                     status.text = "YOUTUBE SHORTS OPENED"
-                    aiResponse.text = "J.A.R.V.I.S • YOUTUBE SHORTS\\n\\nYouTube Shorts उघडण्याचा प्रयत्न केला आहे."
+                    aiResponse.text = "J.A.R.V.I.S • YOUTUBE SHORTS\n\nYouTube Shorts उघडण्याचा प्रयत्न केला आहे."
                     speak("YouTube Shorts उघडत आहे.")
                     log("Requested YouTube Shorts")
                 } catch (_: Exception) {
@@ -1340,14 +1340,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             s.contains("next video") || s.contains("next short") || s.contains("पुढचा व्हिडिओ") || s.contains("पुढचा video") || s.contains("पुढचा शॉर्ट") || s.contains("पुढचा short") -> {
                 val result = PhoneAccessibilityService.execute("next video")
                 status.text = "YOUTUBE NEXT VIDEO"
-                aiResponse.text = "J.A.R.V.I.S • YOUTUBE\\n\\n${result ?: "Accessibility सेवा सुरू करा आणि पुन्हा प्रयत्न करा."}"
+                aiResponse.text = "J.A.R.V.I.S • YOUTUBE\n\n${result ?: "Accessibility सेवा सुरू करा आणि पुन्हा प्रयत्न करा."}"
                 speak(result ?: "फोन नियंत्रणासाठी Accessibility सेवा सुरू करा.")
                 log("Requested next YouTube item")
             }
             s.contains("previous video") || s.contains("previous short") || s.contains("मागचा व्हिडिओ") || s.contains("मागचा video") || s.contains("मागचा शॉर्ट") || s.contains("मागचा short") -> {
                 val result = PhoneAccessibilityService.execute("previous video")
                 status.text = "YOUTUBE PREVIOUS VIDEO"
-                aiResponse.text = "J.A.R.V.I.S • YOUTUBE\\n\\n${result ?: "Accessibility सेवा सुरू करा आणि पुन्हा प्रयत्न करा."}"
+                aiResponse.text = "J.A.R.V.I.S • YOUTUBE\n\n${result ?: "Accessibility सेवा सुरू करा आणि पुन्हा प्रयत्न करा."}"
                 speak(result ?: "फोन नियंत्रणासाठी Accessibility सेवा सुरू करा.")
                 log("Requested previous YouTube item")
             }
@@ -1385,7 +1385,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (PhoneAccessibilityService.isAgentCommand(q)) {
                     if (PhoneAccessibilityService.startAgent(q)) {
                         status.text = "JARVIS PHONE AGENT • RUNNING"
-                        aiResponse.text = "J.A.R.V.I.S • PHONE CONTROL\\n\\nतुमची कमांड फोनवर पूर्ण करण्याचा प्रयत्न सुरू आहे. कृती स्क्रीनवर तपासली जाईल."
+                        aiResponse.text = "J.A.R.V.I.S • PHONE CONTROL\n\nतुमची कमांड फोनवर पूर्ण करण्याचा प्रयत्न सुरू आहे. कृती स्क्रीनवर तपासली जाईल."
                         log("Started multi-step phone automation: $q")
                     } else {
                         status.text = "ACCESSIBILITY SERVICE REQUIRED"
@@ -1908,7 +1908,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             setOrbListening(true)
             status.text = "HANDS-FREE • बोला, JARVIS ऐकत आहे"
-            aiResponse.text = "J.A.R.V.I.S • HANDS-FREE MODE\\n\\nआता एकदाच Mic सुरू केला आहे. प्रत्येक कमांडनंतर पुन्हा Mic दाबण्याची गरज नाही. थांबवण्यासाठी Settings मधील Stop listening वापरा."
+            aiResponse.text = "J.A.R.V.I.S • HANDS-FREE MODE\n\nआता एकदाच Mic सुरू केला आहे. प्रत्येक कमांडनंतर पुन्हा Mic दाबण्याची गरज नाही. थांबवण्यासाठी Settings मधील Stop listening वापरा."
             log("Background hands-free conversation mode started")
         } catch (_: Exception) {
             speak("Hands-free microphone service सुरू करता आली नाही. पुन्हा प्रयत्न करा.")
@@ -2130,7 +2130,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (message.isBlank()) continue
                 val mine = role == "You"
                 val bubble = TextView(this).apply {
-                    text = (if (mine) "YOU" else "✦ JARVIS") + "\\n" + message
+                    text = (if (mine) "YOU" else "✦ JARVIS") + "\n" + message
                     textSize = 14f
                     setTextColor(Color.rgb(238, 243, 255))
                     setPadding(dp(14), dp(11), dp(14), dp(11))
@@ -2184,7 +2184,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val readText = if (readAloud) "● Read SMS / WhatsApp aloud: ON" else "○ Read SMS / WhatsApp aloud: OFF"
         AlertDialog.Builder(this)
             .setTitle("🔔  JARVIS • Notifications")
-            .setMessage("$statusText\\n$readText\\n\\nMessages are read aloud only when you enable this option. JARVIS does not send replies automatically.")
+            .setMessage("$statusText\n$readText\n\nMessages are read aloud only when you enable this option. JARVIS does not send replies automatically.")
             .setItems(arrayOf(
                 if (accessEnabled) "Notification access is enabled" else "Enable notification access",
                 if (readAloud) "Turn OFF message read-aloud" else "Turn ON message read-aloud",
@@ -2234,7 +2234,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ?.sorted()
             ?.take(20)
             .orEmpty()
-        return notes.joinToString("\\n") { "- ${it.take(350)}" }
+        return notes.joinToString("\n") { "- ${it.take(350)}" }
     }
 
     private fun showMemoriesDialog() {
