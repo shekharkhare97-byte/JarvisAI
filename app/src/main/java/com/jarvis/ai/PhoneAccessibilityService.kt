@@ -424,8 +424,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             "व्हाट्सएप खोलो", "व्हाट्सएप खोल"
         ).any { low.contains(it) }
         if (asksWhatsAppOpen) {
-            val opened = launchAppByName("WhatsApp") || launchAppByName("WhatsApp Business")
-            speakAndResume(if (opened) "WhatsApp उघडले." else "WhatsApp अॅप सापडले नाही. आधी Install आहे का ते तपासा.")
+            val launchRequested = launchAppByName("WhatsApp") || launchAppByName("WhatsApp Business")
+            if (launchRequested) recordActionOutcome(goal, "requested", "Android accepted WhatsApp launch request; foreground not independently verified")
+            else recordActionOutcome(goal, "failed", "WhatsApp package not found")
+            speakAndResume(if (launchRequested) "WhatsApp उघडण्याची विनंती केली आहे." else "WhatsApp अॅप सापडले नाही. आधी Install आहे का ते तपासा.")
             return
         }
 
@@ -434,8 +436,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             listOf(" open", " open kar", " open karo", " launch", " launch kar", " start", " उघड", " उघडून", " चालू कर", " खोलो"))
         if (!openTarget.isNullOrBlank()) {
             if (launchAppByName(openTarget)) {
-                recordActionOutcome(goal, "requested", "Android accepted app launch request: $openTarget")
-                speakAndResume("$openTarget उघडले.")
+                recordActionOutcome(goal, "requested", "Android accepted app launch request; foreground not independently verified: $openTarget")
+                speakAndResume("$openTarget उघडण्याची विनंती केली आहे.")
             } else {
                 recordActionOutcome(goal, "failed", "App not found or ambiguous: $openTarget")
                 speakAndResume("$openTarget अॅप सापडले नाही किंवा नाव अस्पष्ट आहे. पूर्ण नाव सांगा.")
@@ -986,7 +988,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)
-            speakAndResume("SMS तयार केला आहे. तपासून Send दाबा.")
+            recordActionOutcome("SMS to $number", "awaiting_user", "SMS composer opened with draft; user must review and tap Send")
+            speakAndResume("SMS चा मसुदा तयार केला आहे. तपासून Send दाबा.")
         } catch (_: Exception) {
             speakAndResume("SMS अॅप उघडता आले नाही.")
         }
