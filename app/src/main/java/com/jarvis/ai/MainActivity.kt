@@ -2778,13 +2778,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (restore) {
                         val encrypted = pendingMemoryBackupPayload ?: throw IllegalStateException("Backup file is missing.")
                         val plain = com.jarvis.ai.core.MemoryBackupCrypto.decrypt(encrypted, passphrase)
-                        val count = taskMemory.importPersonalNotesJson(plain)
+                        val count = taskMemory.importFullMemoryJson(plain)
                         pendingMemoryBackupPayload = null
                         Toast.makeText(this, tr("$count आठवणी Restore केल्या.","$count यादें Restore हुईं.","Restored $count memories."), Toast.LENGTH_LONG).show()
                         log("Personal memories restored from encrypted backup")
                     } else {
                         pendingMemoryBackupPayload = com.jarvis.ai.core.MemoryBackupCrypto.encrypt(
-                            taskMemory.exportPersonalNotesJson(), passphrase
+                            taskMemory.exportFullMemoryJson(), passphrase
                         )
                         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)

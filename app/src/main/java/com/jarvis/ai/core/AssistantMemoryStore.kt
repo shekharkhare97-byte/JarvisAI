@@ -141,6 +141,81 @@ class AssistantMemoryStore(context: Context) :
             .toString()
     }
 
+    /** Export task history and approved personal notes for the encrypted backup flow. */
+    fun exportFullMemoryJson(): String {
+        val root = JSONObject()
+            .put("format", "JARVIS_PERSONAL_MEMORIES")
+            .put("version", 2)
+        val notes = JSONArray()
+        savedNotes(100).forEach { note ->
+            if (!containsCredentialLikeText(note.title)) {
+                notes.put(JSONObject().put("title", note.title).put("occurred_at", note.occurredAt))
+            }
+        }
+        val tasks = JSONArray()
+        recentTasks(500).filter { it.kind != "personal_note" }.asReversed().forEach { item ->
+            if (!containsCredentialLikeText(item.title + " " + item.details)) {
+                tasks.put(JSONObject()
+                    .put("occurred_at", item.occurredAt)
+                    .put("kind", item.kind.take(40))
+                    .put("title", item.title.take(300))
+                    .put("details", item.details.take(2000))
+                    .put("status", item.status.take(40)))
+            }
+        }
+        return root.put("notes", notes).put("tasks", tasks).toString()
+    }
+
+    /** Restore v1 note-only backups and v2 full-history backups without duplicating rows. */
+    fun importFullMemoryJson(json: String): Int {
+        if (json.length > 1_500_000) throw IllegalArgumentException("Backup file is too large.")
+        val root = JSONObject(json)
+        if (root.optString("format") != "JARVIS_PERSONAL_MEMORIES" ||
+            root.optInt("version", -1) !in 1..2) {
+            throw IllegalArgumentException("This is not a supported JARVIS memory backup.")
+        }
+        var imported = importPersonalNotesJson(
+            JSONObject().put("format", "JARVIS_PERSONAL_MEMORIES")
+                .put("version", 1).put("notes", root.optJSONArray("notes") ?: JSONArray()).toString()
+        )
+        if (root.optInt("version") < 2) return imported
+        val tasks = root.optJSONArray("tasks") ?: JSONArray()
+        if (tasks.length() > 500) throw IllegalArgumentException("Backup contains too many task records.")
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (index in 0 until tasks.length()) {
+                val item = tasks.optJSONObject(index) ?: continue
+                val kind = item.optString("kind").trim().take(40)
+                val title = item.optString("title").trim().take(300)
+                val details = item.optString("details").trim().take(2000)
+                val occurredAt = item.optLong("occurred_at", 0L)
+                val status = item.optString("status", "restored").take(40)
+                if (kind.isBlank() || kind == "personal_note" || title.isBlank() ||
+                    containsCredentialLikeText("$title $details") || occurredAt <= 0L) continue
+                val duplicate = db.query(
+                    "activity_log", arrayOf("id"),
+                    "kind=? AND title=? AND occurred_at=?",
+                    arrayOf(kind, title, occurredAt.toString()), null, null, null, "1"
+                ).use { it.moveToFirst() }
+                if (!duplicate) {
+                    val values = ContentValues().apply {
+                        put("occurred_at", occurredAt)
+                        put("kind", kind)
+                        put("title", title)
+                        put("details", details)
+                        put("status", status)
+                    }
+                    if (db.insert("activity_log", null, values) != -1L) imported++
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return imported
+    }
+
     fun importPersonalNotesJson(json: String): Int {
         if (json.length > 1_000_000) throw IllegalArgumentException("Backup file is too large.")
         val root = JSONObject(json)
