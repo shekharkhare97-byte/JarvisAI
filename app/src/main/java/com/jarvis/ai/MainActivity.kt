@@ -1067,6 +1067,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showSpeakerEnrollment()
             else Toast.makeText(this, "Voice enrollment साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
         }
+        if (requestCode == 7109) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) testSpeakerIdentity()
+            else Toast.makeText(this, "Voice verification साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
+        }
         if (requestCode == 7103) {
             val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
@@ -2095,7 +2099,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7108)
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7109)
             return
         }
         val wasRunning = JarvisWakeWordService.isRunning()

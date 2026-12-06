@@ -643,10 +643,14 @@ class JarvisWakeWordService : Service() {
 
     private fun beginOwnerSpeakerVerification() {
         if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            callTts?.speak(
+            val result = callTts?.speak(
                 "सर, अजून तुमचा आवाज नोंदवलेला नाही. Settings मधून माझा आवाज नोंदवा. तोपर्यंत मी कमांड चालवणार नाही.",
                 TextToSpeech.QUEUE_FLUSH, null, "jarvis-speaker-no-profile"
-            )
+            ) ?: TextToSpeech.ERROR
+            if (result == TextToSpeech.ERROR) {
+                commandInProgress = false
+                scheduleRestart(1500L)
+            }
             return
         }
         updateNotification("आवाजाची ओळख तपासत आहे • कृपया बोला")
@@ -676,8 +680,13 @@ class JarvisWakeWordService : Service() {
                     }
                 } else {
                     updateNotification("आवाज जुळला नाही • पुन्हा प्रयत्न करा")
+                    val failureText = if (message.contains("जुळला नाही")) {
+                        "माफ करा सर, आवाज जुळला नाही. कृपया पुन्हा Hey JARVIS बोला."
+                    } else {
+                        "माफ करा सर, आवाज पडताळता आला नाही. Microphone परवानगी आणि आवाज पुन्हा तपासा."
+                    }
                     val result = callTts?.speak(
-                        "माफ करा सर, आवाज जुळला नाही. कृपया पुन्हा Hey JARVIS बोला.",
+                        failureText,
                         TextToSpeech.QUEUE_FLUSH, null, "jarvis-speaker-rejected"
                     ) ?: TextToSpeech.ERROR
                     if (result == TextToSpeech.ERROR) {
