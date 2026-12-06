@@ -318,8 +318,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         val callPrefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
         val pendingCall = callPrefs.getString("pending_call_number", null)
         if (!pendingCall.isNullOrBlank()) {
-            when (low) {
-                "हो", "होय", "कर", "लाव", "लावा", "yes", "yeah", "yep", "confirm", "call", "कॉल कर", "फोन लाव" -> {
+            when {
+                low in setOf("हो", "होय", "कर", "लाव", "लावा", "yes", "yeah", "yep", "confirm", "call", "कॉल कर", "फोन लाव") ||
+                    low.startsWith("हो ") || low.startsWith("होय ") || low.startsWith("yes ") -> {
                     val displayName = callPrefs.getString("pending_call_name", pendingCall) ?: pendingCall
                     callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
                     speakThen("ठीक आहे सर, $displayName यांना कॉल लावत आहे.") { callPhoneNumber(pendingCall) }
