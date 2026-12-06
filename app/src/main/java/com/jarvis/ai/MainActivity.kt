@@ -90,6 +90,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             } catch (_: Exception) { }
             migration.edit().putBoolean("legacy_history_imported", true).apply()
         }
+        val oldNotes = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
+        val notesMigrated = migration.getBoolean("legacy_notes_imported", false)
+        if (!notesMigrated) {
+            oldNotes.getStringSet("notes", emptySet()).orEmpty().forEach { note ->
+                if (note.isNotBlank()) store.rememberNote(note)
+            }
+            migration.edit().putBoolean("legacy_notes_imported", true).apply()
+        }
         store
     }
 
@@ -2689,8 +2697,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val hi = voiceLanguage == "hi-IN"
         val en = voiceLanguage == "en-IN"
         fun tr(mr: String, hindi: String, english: String) = when { hi -> hindi; en -> english; else -> mr }
-        val prefs = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
-        val saved = prefs.getStringSet("notes", emptySet())?.toMutableList() ?: mutableListOf()
+        val saved = taskMemory.savedNotes(50).map { it.title }
         val input = EditText(this).apply {
             hint = tr("आजची आठवण किंवा महत्त्वाची नोंद लिहा...","आज की याद या ज़रूरी नोट लिखें...","Write a memory or important note...")
             setTextColor(Color.WHITE)
@@ -2707,7 +2714,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(4))
             addView(input, LinearLayout.LayoutParams(-1, -2))
-            val history = if (saved.isEmpty()) tr("अजून कोणतीही आठवण सेव्ह केलेली नाही.","अभी तक कोई याद सेव नहीं है।","No memories saved yet.") else saved.asReversed().joinToString("  •  ")
+            val history = if (saved.isEmpty()) tr("अजून कोणतीही आठवण सेव्ह केलेली नाही.","अभी तक कोई याद सेव नहीं है।","No memories saved yet.") else
+                saved.asReversed().joinToString("\\n") { "• $it" }
             addView(text(history, 14, Color.rgb(220, 228, 242), false, Gravity.START).apply { setPadding(0, dp(16), 0, dp(8)) })
         }
         val dialog = AlertDialog.Builder(this)
@@ -2726,8 +2734,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     saved.size >= 50 -> Toast.makeText(this, tr("जास्तीत जास्त 50 आठवणी सेव्ह करता येतील.","अधिकतम 50 यादें सेव कर सकते हैं।","You can save up to 50 memories."), Toast.LENGTH_LONG).show()
                     saved.any { it.equals(note, ignoreCase = true) } -> Toast.makeText(this, tr("ही आठवण आधीच सेव्ह आहे.","यह याद पहले से सेव है।","This memory is already saved."), Toast.LENGTH_SHORT).show()
                     else -> {
-                        saved.add(note)
-                        prefs.edit().putStringSet("notes", saved.toSet()).apply()
+                        taskMemory.rememberNote(note)
                         log("A memory was saved")
                         speak(tr("ही आठवण जतन केली आहे.","यह याद सेव कर ली गई है।","Memory saved."))
                         dialog.dismiss()
@@ -2737,12 +2744,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 AlertDialog.Builder(this)
                     .setTitle(tr("सर्व आठवणी पुसायच्या?","सभी यादें मिटाएँ?","Clear all memories?"))
-                    .setMessage(tr("JARVIS मधील सेव्ह केलेल्या सर्व आठवणी हटवल्या जातील.","JARVIS में सेव की गई सभी यादें मिट जाएँगी।","All memories saved in JARVIS will be deleted."))
+                    .setMessage(tr("फक्त वैयक्तिक आठवणी हटतील; कामांचा इतिहास सुरक्षित राहील.","केवल निजी यादें मिटेंगी; कामों का इतिहास सुरक्षित रहेगा।","Only personal memories will be deleted; task history will remain."))
                     .setNegativeButton(tr("रद्द करा","रद्द करें","Cancel"), null)
                     .setPositiveButton(tr("हो, पुसा","हाँ, मिटाएँ","Yes, clear")) { _, _ ->
-                        prefs.edit().remove("notes").apply()
-                        log("All saved memories were cleared")
-                        Toast.makeText(this, tr("सर्व आठवणी पुसल्या.","सभी यादें मिटा दी गईं।","All memories cleared."), Toast.LENGTH_SHORT).show()
+                        taskMemory.clearPersonalNotes()
+                        log("All personal memories were cleared")
+                        Toast.makeText(this, tr("सर्व वैयक्तिक आठवणी पुसल्या.","सभी निजी यादें मिटा दी गईं।","All personal memories cleared."), Toast.LENGTH_SHORT).show()
                         dialog.dismiss()
                     }
                     .show()

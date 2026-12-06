@@ -116,6 +116,9 @@ class AssistantMemoryStore(context: Context) :
     fun savedNotes(limit: Int = 50): List<ActivityRecord> =
         readEvents("kind=?", arrayOf("personal_note"), limit.coerceIn(1, 100))
 
+    fun clearPersonalNotes(): Int =
+        writableDatabase.delete("activity_log", "kind=?", arrayOf("personal_note"))
+
     fun deleteNotesMatching(query: String): Int {
         val needle = query.trim().take(100)
         if (needle.isBlank()) return 0
