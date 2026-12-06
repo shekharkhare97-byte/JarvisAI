@@ -324,6 +324,32 @@ class PhoneAccessibilityService : AccessibilityService() {
             return
         }
 
+        // Handle everyday Android actions locally before asking Gemini to plan them.
+        val installTarget = extractActionTarget(low,
+            listOf("install ", "download ", "इन्स्टॉल कर ", "इन्स्टॉल करा ", "डाउनलोड कर ", "डाउनलोड करा "),
+            listOf(" install", " download", " इन्स्टॉल कर", " डाउनलोड कर"))
+        if (!installTarget.isNullOrBlank()) {
+            openPlayStoreSearch(installTarget)
+            return
+        }
+
+        val openTarget = extractActionTarget(low,
+            listOf("open ", "open the ", "launch ", "start ", "उघड ", "उघडा ", "उघडून ", "चालू कर ", "चालू करा ", "खोलो ", "खोल "),
+            listOf(" open", " launch", " start", " उघड", " चालू कर", " खोलो"))
+        if (!openTarget.isNullOrBlank()) {
+            if (launchAppByName(openTarget)) speakAndResume("$openTarget उघडले.")
+            else speakAndResume("$openTarget अॅप सापडले नाही. अॅप इन्स्टॉल आहे का ते तपासा.")
+            return
+        }
+
+        val contactTarget = extractActionTarget(low,
+            listOf("call ", "phone ", "dial ", "फोन कर ", "फोन लाव ", "कॉल कर ", "कॉल लाव "),
+            listOf(" call", " phone", " dial", " ला फोन कर", " ला कॉल कर", " ला फोन लाव"))
+        if (!contactTarget.isNullOrBlank()) {
+            callContactByName(contactTarget)
+            return
+        }
+
         val typePrefixes = listOf("type ", "type:", "लिही ", "लिहा ", "टाइप ", "टाईप ", "मजकूर लिही ", "मजकूर टाइप करा ")
         val typePrefix = typePrefixes.firstOrNull { low.startsWith(it) }
         if (typePrefix != null) {
@@ -720,6 +746,34 @@ class PhoneAccessibilityService : AccessibilityService() {
             setNodeText(edit, text)
         } finally {
             nodes.forEach { node -> try { node.recycle() } catch (_: Exception) {} }
+        }
+    }
+
+    private fun extractActionTarget(command: String, prefixes: List<String>, suffixes: List<String>): String? {
+        val prefix = prefixes.firstOrNull { command.startsWith(it) }
+        val raw = if (prefix != null) command.removePrefix(prefix) else {
+            val suffix = suffixes.firstOrNull { command.endsWith(it) } ?: return null
+            command.removeSuffix(suffix)
+        }
+        return raw.trim().trim(',', '.', '!', '?', ' ')
+            .removePrefix("the ").removePrefix("my ").takeIf { it.isNotBlank() }
+    }
+
+    private fun openPlayStoreSearch(appName: String) {
+        val encoded = android.net.Uri.encode(appName)
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$encoded"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            speak("Play Store मध्ये $appName शोधत आहे. Install बटण तुम्ही दाबा.")
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/search?q=$encoded&c=apps"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                speak("Play Store शोध उघडला. Install बटण तुम्ही दाबा.")
+            } catch (_: Exception) {
+                speak("Play Store उघडता आले नाही.")
+            }
         }
     }
 
