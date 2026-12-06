@@ -172,20 +172,44 @@ class AssistantMemoryStore(context: Context) :
     fun importFullMemoryJson(json: String): Int {
         if (json.length > 1_500_000) throw IllegalArgumentException("Backup file is too large.")
         val root = JSONObject(json)
-        if (root.optString("format") != "JARVIS_PERSONAL_MEMORIES" ||
-            root.optInt("version", -1) !in 1..2) {
+        val version = root.optInt("version", -1)
+        if (root.optString("format") != "JARVIS_PERSONAL_MEMORIES" || version !in 1..2) {
             throw IllegalArgumentException("This is not a supported JARVIS memory backup.")
         }
-        var imported = importPersonalNotesJson(
-            JSONObject().put("format", "JARVIS_PERSONAL_MEMORIES")
-                .put("version", 1).put("notes", root.optJSONArray("notes") ?: JSONArray()).toString()
-        )
-        if (root.optInt("version") < 2) return imported
-        val tasks = root.optJSONArray("tasks") ?: JSONArray()
+        val notes = root.optJSONArray("notes") ?: JSONArray()
+        val tasks = if (version >= 2) root.optJSONArray("tasks") ?: JSONArray() else JSONArray()
+        if (notes.length() > 500) throw IllegalArgumentException("Backup contains too many notes.")
         if (tasks.length() > 500) throw IllegalArgumentException("Backup contains too many task records.")
+
+        // Validate the complete payload before writing anything, so a malformed
+        // task section cannot leave a partially restored notes-only backup.
         val db = writableDatabase
+        var imported = 0
         db.beginTransaction()
         try {
+            val existingNotes = mutableSetOf<String>()
+            db.query(
+                "activity_log", arrayOf("title"), "kind=?", arrayOf("personal_note"),
+                null, null, null
+            ).use { cursor ->
+                while (cursor.moveToNext()) existingNotes.add(cursor.getString(0).lowercase())
+            }
+            for (index in 0 until notes.length()) {
+                val item = notes.optJSONObject(index) ?: continue
+                val title = item.optString("title").trim().take(500)
+                if (title.isBlank() || containsCredentialLikeText(title) ||
+                    !existingNotes.add(title.lowercase())) continue
+                val occurredAt = item.optLong("occurred_at", System.currentTimeMillis())
+                    .takeIf { it > 0L } ?: System.currentTimeMillis()
+                val values = ContentValues().apply {
+                    put("occurred_at", occurredAt)
+                    put("kind", "personal_note")
+                    put("title", title)
+                    put("details", "User explicitly asked JARVIS to remember this.")
+                    put("status", "saved")
+                }
+                if (db.insert("activity_log", null, values) != -1L) imported++
+            }
             for (index in 0 until tasks.length()) {
                 val item = tasks.optJSONObject(index) ?: continue
                 val kind = item.optString("kind").trim().take(40)
