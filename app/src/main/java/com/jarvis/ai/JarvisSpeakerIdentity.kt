@@ -220,21 +220,41 @@ object JarvisSpeakerIdentity {
             val chunks = ArrayList<FloatArray>()
             var captured = 0L
             var energy = 0.0
+            var peak = 0.0f
+            var activeFrames = 0
+            var clippedSamples = 0L
+            var totalFrames = 0
             val started = SystemClock.elapsedRealtime()
             while (SystemClock.elapsedRealtime() - started < RECORD_MILLIS) {
                 val count = recorder.read(buffer, 0, buffer.size)
                 check(count > 0) { "Microphone audio वाचता आले नाही (code $count)." }
+                var frameEnergy = 0.0
                 val chunk = FloatArray(count) { i ->
                     val value = buffer[i] / 32768.0f
+                    val magnitude = kotlin.math.abs(value)
+                    if (magnitude > peak) peak = magnitude
+                    if (magnitude >= 0.999f) clippedSamples++
                     energy += value * value
+                    frameEnergy += value * value
                     value
                 }
+                val frameRms = kotlin.math.sqrt(frameEnergy / count.coerceAtLeast(1))
+                if (frameRms >= 0.0025) activeFrames++
+                totalFrames++
                 captured += count
                 chunks += chunk
             }
             check(captured >= SAMPLE_RATE * 3L) { "आवाज खूप कमी वेळ रेकॉर्ड झाला." }
             val rms = kotlin.math.sqrt(energy / captured.coerceAtLeast(1L))
-            check(rms >= 0.003) { "आवाज ऐकू आला नाही. शांत जागी स्पष्ट बोला." }
+            check(rms >= 0.003 && peak >= 0.012f) {
+                "आवाज खूप हळू किंवा ऐकू येत नाही. फोनजवळ स्पष्ट बोला."
+            }
+            check(totalFrames > 0 && activeFrames.toFloat() / totalFrames >= 0.15f) {
+                "रेकॉर्डिंगमध्ये पुरेसा बोलण्याचा आवाज नाही. पुन्हा स्पष्ट बोला."
+            }
+            check(clippedSamples.toFloat() / captured < 0.05f) {
+                "मायक्रोफोनचा आवाज तुटत आहे. फोन थोडा दूर ठेऊन पुन्हा बोला."
+            }
             chunks.forEach { stream.acceptWaveform(it, SAMPLE_RATE) }
             stream.inputFinished()
             check(engine.isReady(stream)) { "आवाजाचा नमुना पुरेसा स्पष्ट नाही. पुन्हा प्रयत्न करा." }
