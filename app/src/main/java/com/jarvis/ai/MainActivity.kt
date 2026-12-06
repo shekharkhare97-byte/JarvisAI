@@ -910,15 +910,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun updateDeviceStatus() {
         val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
-        battery.text = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).toString() + "%"
+        val batteryPercent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+        val power = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        val thermalLabel = if (android.os.Build.VERSION.SDK_INT >= 29) {
+            when (power.currentThermalStatus) {
+                android.os.PowerManager.THERMAL_STATUS_CRITICAL,
+                android.os.PowerManager.THERMAL_STATUS_EMERGENCY,
+                android.os.PowerManager.THERMAL_STATUS_SHUTDOWN -> " • HOT"
+                android.os.PowerManager.THERMAL_STATUS_SEVERE -> " • VERY WARM"
+                android.os.PowerManager.THERMAL_STATUS_MODERATE -> " • WARM"
+                else -> ""
+            }
+        } else ""
+        val chargeHint = if (batteryPercent <= 20) " • CHARGE SOON" else ""
+        battery.text = "$batteryPercent%$chargeHint$thermalLabel"
+
         val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-        network.text = when {
+        val hasInternet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val bandwidthKbps = caps?.linkDownstreamBandwidthKbps ?: 0
+        val connectionLabel = when {
+            !hasInternet -> "Offline"
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile"
-            caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true -> "Online"
-            else -> "Offline"
+            else -> "Online"
         }
+        val slowHint = if (hasInternet && bandwidthKbps in 1..999) " • SLOW" else ""
+        network.text = connectionLabel + slowHint
+
         val enabledServices = android.provider.Settings.Secure.getString(
             contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ).orEmpty()
