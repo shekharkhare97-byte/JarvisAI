@@ -101,6 +101,21 @@ class AssistantMemoryStore(context: Context) :
         return readEvents("occurred_at>=? AND occurred_at<?", arrayOf(start.toString(), end.toString()))
     }
 
+    fun rememberNote(note: String, now: Long = System.currentTimeMillis()): Long {
+        val clean = note.trim().take(500)
+        if (clean.isBlank()) return -1L
+        return recordTask(
+            kind = "personal_note",
+            title = clean,
+            details = "User explicitly asked JARVIS to remember this.",
+            status = "saved",
+            occurredAt = now
+        )
+    }
+
+    fun savedNotes(limit: Int = 50): List<ActivityRecord> =
+        readEvents("kind=?", arrayOf("personal_note"), limit.coerceIn(1, 100))
+
     fun searchTasks(query: String, limit: Int = 30): List<ActivityRecord> {
         val needle = query.trim().take(100)
         if (needle.isBlank()) return emptyList()

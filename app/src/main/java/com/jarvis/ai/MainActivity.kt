@@ -1118,6 +1118,43 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val s = q.lowercase(Locale.ROOT)
         status.text = "COMMAND RECEIVED  •  PROCESSING"
         log("Command received: $q")
+        val asksToRemember = listOf(
+            "लक्षात ठेव", "लक्षात ठेवा", "हे लक्षात", "आठवण ठेव", "आठवण ठेवा",
+            "याद रखना", "याद रखो", "याद रख", "remember this", "remember that",
+            "please remember", "save this in memory", "keep this in mind"
+        ).any(s::contains)
+        if (asksToRemember) {
+            val note = q.replace(
+                Regex("(?i)^(jarvis[, ]*)?(हे |ही |this |that )?(लक्षात ठेव|लक्षात ठेवा|आठवण ठेव|आठवण ठेवा|याद रखना|याद रखो|याद रख|remember this|remember that|please remember|save this in memory|keep this in mind)[,: ]*"),
+                ""
+            ).trim()
+            val sensitive = listOf("password", "पासवर्ड", "pin", "पिन", "otp", "ओटीपी", "cvv", "upi pin")
+                .any(note.lowercase(Locale.ROOT)::contains)
+            if (note.isBlank() || sensitive) {
+                val reply = if (sensitive) "सुरक्षिततेसाठी पासवर्ड, PIN, OTP किंवा CVV मी मेमरीमध्ये ठेवणार नाही." else "काय लक्षात ठेवायचे ते सांगा सर."
+                aiResponse.text = "J.A.R.V.I.S • $reply"
+                speak(reply)
+            } else {
+                taskMemory.rememberNote(note)
+                aiResponse.text = "J.A.R.V.I.S • ही गोष्ट माझ्या स्वतःच्या मेमरीमध्ये जतन केली: $note"
+                speak("हो सर, ही गोष्ट माझ्या मेमरीमध्ये कायमची जतन केली.")
+            }
+            return
+        }
+        val asksMemory = listOf(
+            "माझ्याबद्दल काय लक्षात", "मी तुला काय सांगितले", "मी काय सांगितलं",
+            "काय लक्षात ठेवले", "माझ्या आठवणी", "तुझ्या मेमरीत काय",
+            "what do you remember", "what have i told you", "my saved memories",
+            "मेरी यादें", "तुम्हें क्या याद"
+        ).any(s::contains)
+        if (asksMemory) {
+            val notes = taskMemory.savedNotes(30)
+            val answer = if (notes.isEmpty()) "अजून वैयक्तिक आठवणी जतन केलेल्या नाहीत." else
+                notes.asReversed().joinToString("\\n") { "• " + it.title }
+            aiResponse.text = "J.A.R.V.I.S • माझ्या मेमरीतील आठवणी\\n\\n$answer"
+            speak(if (notes.isEmpty()) answer else "सर, माझ्या मेमरीमध्ये ${notes.size} आठवणी जतन आहेत.")
+            return
+        }
         val asksAboutYesterday = (s.contains("काल") || s.contains("kal") || s.contains("yesterday")) &&
             (s.contains("काम") || s.contains("kam") || s.contains("केले") || s.contains("kele") ||
                 s.contains("किया") || s.contains("kiya") || s.contains("what did i do"))
@@ -2621,10 +2658,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ?.take(20)
             .orEmpty()
         val savedNotes = notes.joinToString("\n") { "- ${it.take(350)}" }
+        val personalNotes = taskMemory.savedNotes(30).joinToString("\n") {
+            "- [remembered by user] ${it.title.take(350)}"
+        }
         val taskNotes = taskMemory.recentTasks(12).joinToString("\n") {
             "- [${it.status}] ${it.title} (${it.kind})"
         }
-        return listOf(savedNotes, taskNotes).filter { it.isNotBlank() }.joinToString("\n")
+        return listOf(savedNotes, personalNotes, taskNotes).filter { it.isNotBlank() }.joinToString("\n")
     }
 
     private fun showMemoriesDialog() {
