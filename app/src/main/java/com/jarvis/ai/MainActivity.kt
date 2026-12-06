@@ -2056,8 +2056,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cameraAvailable = cameraIntent.resolveActivity(packageManager) != null
         val expectedLanguage = when (voiceLanguage) { "hi-IN" -> "hi"; "en-IN" -> "en"; else -> "mr" }
         val ttsReady = try { tts?.voices?.any { it.locale.language == expectedLanguage } == true } catch (_: Exception) { false }
-        val memories = getSharedPreferences("jarvis_memories", MODE_PRIVATE).getStringSet("notes", emptySet())?.size ?: 0
-        val chats = try { JSONArray(getSharedPreferences("jarvis_chat", MODE_PRIVATE).getString("history", "[]") ?: "[]").length() } catch (_: Exception) { 0 }
+        val memories = taskMemory.savedNotes(100).size
+        val chats = taskMemory.recentTasks(500).count { it.kind == "legacy_chat" }
         val phonePermission = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         val callPermission = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
         val batteryAllowed = try {
@@ -2151,6 +2151,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nचुनी गई आवाज़: ${savedVoice ?: "Android default"}")
                 append("\nआवाज़ की स्थिति: $savedVoiceStatus")
                 append("\nसक्रिय आवाज़: $activeVoiceLabel")
+                append("\nवक्ता की पहचान: सत्यापित नहीं (केवल wake phrase; TV/दूसरे व्यक्ति की आवाज़ भी trigger कर सकती है)।")
                 append("\n\nसमस्या होने पर माइक्रोफ़ोन अनुमति, Google Speech Services और Voice Pack जाँचें।")
             }
             "en-IN" -> buildString {
@@ -2164,6 +2165,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nSelected voice: ${savedVoice ?: "Android default"}")
                 append("\nVoice selection: $savedVoiceStatus")
                 append("\nActive voice: $activeVoiceLabel")
+                append("\nSpeaker identity: NOT VERIFIED (wake phrase only; TV/other speakers may trigger it).")
                 append("\n\nIf voice fails, check microphone permission, Google Speech Services and the language voice pack.")
             }
             else -> buildString {
@@ -2177,6 +2179,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nनिवडलेला आवाज: ${savedVoice ?: "Android default"}")
                 append("\nआवाज स्थिती: $savedVoiceStatus")
                 append("\nसध्या वापरलेला आवाज: $activeVoiceLabel")
+                append("\nबोलणाऱ्याची ओळख: अजून सत्यापित नाही (फक्त wake phrase; TV/इतरांचा आवाजही trigger करू शकतो).")
                 append("\n\nआवाज सुरू न झाल्यास मायक्रोफोन परवानगी, Google Speech Services आणि भाषा Voice Pack तपासा.")
             }
         }
