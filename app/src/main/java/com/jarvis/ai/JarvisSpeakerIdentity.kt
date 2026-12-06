@@ -193,7 +193,7 @@ object JarvisSpeakerIdentity {
     private fun ensureManagerLoaded(context: Context, engine: SpeakerEmbeddingExtractor): SpeakerEmbeddingManager {
         val current = manager ?: SpeakerEmbeddingManager(engine.dim()).also { manager = it }
         if (current.contains(OWNER)) return current
-        val saved = readEncrypted(context)
+        val saved = readEncrypted(context, engine.dim())
         check(saved.isNotEmpty()) { "मालकाचा आवाज नोंदवलेला नाही." }
         check(current.add(OWNER, saved.toTypedArray())) { "Voice profile लोड करता आला नाही." }
         return current
@@ -312,7 +312,7 @@ object JarvisSpeakerIdentity {
             .apply()
     }
 
-    private fun readEncrypted(context: Context): List<FloatArray> {
+    private fun readEncrypted(context: Context, expectedDimension: Int): List<FloatArray> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val iv = prefs.getString("iv", null) ?: return emptyList()
         val encoded = prefs.getString("ciphertext", null) ?: return emptyList()
@@ -323,14 +323,26 @@ object JarvisSpeakerIdentity {
             GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP))
         )
         val bytes = ByteBuffer.wrap(cipher.doFinal(Base64.decode(encoded, Base64.NO_WRAP)))
+        require(bytes.remaining() >= 4) { "Voice profile header अपूर्ण आहे." }
         val count = bytes.int
-        require(count in 1..10) { "Voice profile format चुकीचा आहे." }
+        require(count == 3) { "Voice profile मध्ये तीन नोंदी अपेक्षित आहेत." }
+        require(expectedDimension in 1..4096) { "Voice model dimension चुकीचा आहे." }
         val result = ArrayList<FloatArray>(count)
         repeat(count) {
+            require(bytes.remaining() >= 4) { "Voice profile vector header अपूर्ण आहे." }
             val size = bytes.int
-            require(size in 1..4096 && bytes.remaining() >= size * 4) { "Voice profile data चुकीचा आहे." }
-            result += FloatArray(size) { bytes.float }
+            require(size == expectedDimension && bytes.remaining() >= size * 4) {
+                "Voice profile या speaker model शी जुळत नाही."
+            }
+            val vector = FloatArray(size) { bytes.float }
+            require(vector.all { it.isFinite() }) { "Voice profile मध्ये invalid values आहेत." }
+            val magnitude = kotlin.math.sqrt(vector.sumOf { it.toDouble() * it.toDouble() })
+            require(magnitude.isFinite() && magnitude > 1.0e-8) {
+                "Voice profile embedding रिकामे किंवा खराब आहे."
+            }
+            result += vector
         }
+        require(!bytes.hasRemaining()) { "Voice profile मध्ये अतिरिक्त किंवा खराब data आहे." }
         return result
     }
 }
