@@ -1769,28 +1769,57 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             else -> "Saved voice उपलब्ध आहे"
         }
         val engineName = try { tts?.defaultEngine ?: "Default TTS engine" } catch (_: Exception) { "TTS engine माहिती उपलब्ध नाही" }
-        val details = TextView(this).apply {
-            text = buildString {
-                append(if (microphoneGranted) "● Microphone permission: दिलेली आहे" else "○ Microphone permission: दिलेली नाही")
+        val diagnosticText = when (voiceLanguage) {
+            "hi-IN" -> buildString {
+                append(if (microphoneGranted) "● माइक्रोफ़ोन अनुमति: दी गई" else "○ माइक्रोफ़ोन अनुमति: नहीं दी गई")
                 append("\n")
-                append(if (recognitionAvailable) "● Speech Recognition: उपलब्ध" else "○ Speech Recognition: उपलब्ध नाही")
+                append(if (recognitionAvailable) "● वाक् पहचान: उपलब्ध" else "○ वाक् पहचान: उपलब्ध नहीं")
                 append("\n")
-                append(if (serviceRunning) "● Hands-free service: चालू" else "○ Hands-free service: बंद")
+                append(if (serviceRunning) "● हैंड्स-फ़्री सेवा: चालू" else "○ हैंड्स-फ़्री सेवा: बंद")
+                append("\nभाषा: $languageLabel")
+                append("\nTTS इंजन: $engineName")
+                append("\nचुनी गई आवाज़: ${savedVoice ?: "Android default"}")
+                append("\nआवाज़ की स्थिति: $savedVoiceStatus")
+                append("\nसक्रिय आवाज़: $activeVoiceLabel")
+                append("\n\nसमस्या होने पर माइक्रोफ़ोन अनुमति, Google Speech Services और Voice Pack जाँचें।")
+            }
+            "en-IN" -> buildString {
+                append(if (microphoneGranted) "● Microphone permission: Granted" else "○ Microphone permission: Not granted")
+                append("\n")
+                append(if (recognitionAvailable) "● Speech recognition: Available" else "○ Speech recognition: Unavailable")
+                append("\n")
+                append(if (serviceRunning) "● Hands-free service: Running" else "○ Hands-free service: Stopped")
                 append("\nVoice language: $languageLabel")
                 append("\nTTS engine: $engineName")
-                append("\nSelected TTS voice: ${savedVoice ?: "Android default"}")
+                append("\nSelected voice: ${savedVoice ?: "Android default"}")
                 append("\nVoice selection: $savedVoiceStatus")
-                append("\nActive TTS voice: $activeVoiceLabel")
-                append("\n\nVoice सुरू न झाल्यास Microphone permission, Google Speech Services आणि भाषा Voice Pack तपासा.")
+                append("\nActive voice: $activeVoiceLabel")
+                append("\n\nIf voice fails, check microphone permission, Google Speech Services and the language voice pack.")
             }
+            else -> buildString {
+                append(if (microphoneGranted) "● मायक्रोफोन परवानगी: दिलेली आहे" else "○ मायक्रोफोन परवानगी: दिलेली नाही")
+                append("\n")
+                append(if (recognitionAvailable) "● आवाज ओळख: उपलब्ध" else "○ आवाज ओळख: उपलब्ध नाही")
+                append("\n")
+                append(if (serviceRunning) "● हँड्स-फ्री सेवा: सुरू" else "○ हँड्स-फ्री सेवा: बंद")
+                append("\nभाषा: $languageLabel")
+                append("\nTTS इंजिन: $engineName")
+                append("\nनिवडलेला आवाज: ${savedVoice ?: "Android default"}")
+                append("\nआवाज स्थिती: $savedVoiceStatus")
+                append("\nसध्या वापरलेला आवाज: $activeVoiceLabel")
+                append("\n\nआवाज सुरू न झाल्यास मायक्रोफोन परवानगी, Google Speech Services आणि भाषा Voice Pack तपासा.")
+            }
+        }
+        val details = TextView(this).apply {
+            text = diagnosticText
             setTextColor(Color.rgb(225, 235, 248))
             textSize = 14f
             setPadding(dp(20), dp(18), dp(20), dp(18))
         }
         val primaryAction = when {
-            !microphoneGranted -> "GRANT MICROPHONE"
-            !recognitionAvailable -> "OPEN ANDROID SETTINGS"
-            else -> "RESTART HEY JARVIS"
+            !microphoneGranted -> when (voiceLanguage) { "hi-IN" -> "माइक्रोफ़ोन दें"; "en-IN" -> "GRANT MICROPHONE"; else -> "मायक्रोफोन परवानगी द्या" }
+            !recognitionAvailable -> when (voiceLanguage) { "hi-IN" -> "सेटिंग्स खोलें"; "en-IN" -> "OPEN ANDROID SETTINGS"; else -> "सेटिंग्ज उघडा" }
+            else -> when (voiceLanguage) { "hi-IN" -> "JARVIS फिर शुरू करें"; "en-IN" -> "RESTART HEY JARVIS"; else -> "JARVIS पुन्हा सुरू करा" }
         }
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Voice diagnostics")
@@ -1941,13 +1970,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val labels = arrayOf("मराठी", "हिंदी", "English")
         val codes = arrayOf("mr-IN", "hi-IN", "en-IN")
         val selected = codes.indexOf(voiceLanguage).coerceAtLeast(0)
+        val title = when (voiceLanguage) {
+            "hi-IN" -> "J.A.R.V.I.S • भाषा चुनें"
+            "en-IN" -> "J.A.R.V.I.S • Voice Language"
+            else -> "J.A.R.V.I.S • भाषा निवडा"
+        }
+        val cancel = when (voiceLanguage) {
+            "hi-IN" -> "रद्द करें"
+            "en-IN" -> "CANCEL"
+            else -> "रद्द करा"
+        }
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S • Voice Language")
+            .setTitle(title)
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 voiceLanguage = codes[which]
                 getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit().putString("voice_language", voiceLanguage).apply()
                 configureJarvisVoice()
-                status.text = "VOICE LANGUAGE: ${labels[which].uppercase(Locale.ROOT)}"
+                buildDashboard()
+                status.text = when (voiceLanguage) {
+                    "hi-IN" -> "भाषा: हिंदी"
+                    "en-IN" -> "VOICE LANGUAGE: ENGLISH"
+                    else -> "भाषा: मराठी"
+                }
                 log("Voice language changed to ${labels[which]}")
                 restartActiveVoiceListenerForSettingsChange()
                 val languagePreview = when (voiceLanguage) {
@@ -1958,7 +2002,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speak(languagePreview)
                 dialog.dismiss()
             }
-            .setNegativeButton("CANCEL", null)
+            .setNegativeButton(cancel, null)
             .show()
     }
 
