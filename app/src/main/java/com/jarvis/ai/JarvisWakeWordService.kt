@@ -594,14 +594,16 @@ class JarvisWakeWordService : Service() {
             .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        // Accept the wake phrase in English, Hindi and Marathi.
+        // Require the wake phrase at the beginning of the utterance.
+        // Do not wake merely because a TV/video sentence mentions "Jarvis"
+        // later in the sentence. This reduces ambient false activations;
+        // it is not speaker authentication and cannot prove who is speaking.
         val wakeWords = listOf(
-            "jarvis", "जार्विस", "जर्विस", "जार्वीस",
-            "hey jarvis", "हे जार्विस", "ए जार्विस", "हॅलो जार्विस"
+            "hey jarvis", "हे जार्विस", "ए जार्विस", "हॅलो जार्विस",
+            "jarvis", "जार्विस", "जर्विस", "जार्वीस"
         )
         val wake = wakeWords.any { phrase ->
-            normalized == phrase || normalized.startsWith("$phrase ") ||
-                normalized.endsWith(" $phrase") || normalized.contains(" $phrase ")
+            normalized == phrase || normalized.startsWith("$phrase ")
         }
         if (!wake) return
 
