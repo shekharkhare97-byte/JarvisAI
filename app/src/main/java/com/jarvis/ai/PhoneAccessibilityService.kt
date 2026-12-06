@@ -326,7 +326,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     speakThen("ठीक आहे सर, $displayName यांना कॉल लावत आहे.") { callPhoneNumber(pendingCall) }
                     return
                 }
-                "नाही", "नको", "रद्द", "cancel", "no", "don't", "stop" -> {
+                low in setOf("नाही", "नको", "रद्द", "cancel", "no", "don't", "stop") -> {
                     callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
                     speakAndResume("ठीक आहे सर, कॉल रद्द केला.")
                     return
