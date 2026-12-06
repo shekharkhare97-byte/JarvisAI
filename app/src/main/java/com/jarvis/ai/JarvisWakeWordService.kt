@@ -210,7 +210,7 @@ class JarvisWakeWordService : Service() {
             val preferred = candidates.firstOrNull { it.name == preferredName }
             val voice = preferred ?: candidates.sortedWith(
                 compareByDescending<android.speech.tts.Voice> { it.quality }
-                .thenBy { it.isNetworkConnectionRequired }
+                .thenByDescending { it.isNetworkConnectionRequired }
                 .thenBy { it.name }
             ).firstOrNull()
             if (voice != null) engine.voice = voice else engine.language = locale
