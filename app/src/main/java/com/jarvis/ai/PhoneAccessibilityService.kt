@@ -211,8 +211,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 .thenBy { it.name }
         ).firstOrNull()
         if (preferred != null) engine.voice = preferred else engine.language = locale
-        engine.setSpeechRate(0.96f)
-        engine.setPitch(1.0f)
+        engine.setSpeechRate(1.06f)
+        engine.setPitch(1.03f)
     }
 
     private fun cleanSpeechText(value: String): String = value
@@ -409,7 +409,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (step >= 10) { speakAndResume("Task stopped"); return }
         if (financialAppActive) { speakAndResume("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे."); return }
         val apiKey = ApiKeyVault.read(this).orEmpty()
-        val modelId = "gemini-3.8-flash"
+        val modelId = "gemini-3.5-flash-lite"
         if (apiKey.isBlank()) { speakAndResume("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा."); return }
 
         val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
@@ -554,9 +554,9 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
         lastApiError = "No response from Gemini."
         // Try the selected model first, then the supported low-latency Flash-Lite fallback.
-        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
+        val models = listOf("gemini-3.5-flash-lite", primary).distinct()
         for (m in models) {
-            for (attempt in 0..2) {
+            for (attempt in 0..1) {
                 val res = callGemini(apiKey, m, prompt)
                 if (res != null) return res
 
@@ -569,8 +569,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (modelMissing) break
                 if (!retryable) return null
 
-                if (attempt < 2) {
-                    try { Thread.sleep(2000L * (1 shl attempt)) } catch (_: InterruptedException) {
+                if (attempt < 1) {
+                    try { Thread.sleep(500L) } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                         lastApiError = "Request cancelled."
                         return null
@@ -596,9 +596,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("x-goog-api-key", apiKey)
                 doOutput = true
-                // Allow slower mobile networks and Gemini response generation.
-                connectTimeout = 30000
-                readTimeout = 90000
+                // Fail over quickly on slow mobile networks; try the low-latency model first.
+                connectTimeout = 12000
+                readTimeout = 45000
             }
             val body = JSONObject().apply {
                 put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))

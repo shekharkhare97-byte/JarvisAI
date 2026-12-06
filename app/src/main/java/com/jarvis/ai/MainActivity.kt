@@ -1569,7 +1569,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 } catch (_: Exception) {
                     JSONArray()
                 }
-                val firstRecent = maxOf(0, savedHistory.length() - 12)
+                val firstRecent = maxOf(0, savedHistory.length() - 4)
                 var pendingRole: String? = null
                 var pendingParts = JSONArray()
                 fun flushPendingTurn() {
@@ -1612,7 +1612,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val requestBody = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
                     put("contents", recentContents)
-                    put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 500))
+                    put("generationConfig", JSONObject().put("maxOutputTokens", 240))
                 }.toString().toByteArray(Charsets.UTF_8)
 
                 var responseBody: String? = null
@@ -1620,15 +1620,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 var lastFailure: Exception? = null
                 // Try the preferred higher-capability model first, then use the
                 // lighter Flash-Lite model if it is unavailable or rate-limited.
-                val models = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
+                val models = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
                 for ((index, model) in models.withIndex()) {
                     var conn: HttpURLConnection? = null
                     try {
                         val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
                         conn = (endpoint.openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"
-                            connectTimeout = 30000
-                            readTimeout = 90000
+                            connectTimeout = 12000
+                            readTimeout = 45000
                             doOutput = true
                             useCaches = false
                             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
@@ -2652,8 +2652,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .thenBy { it.name }
         ).firstOrNull()
         if (selected != null) engine.voice = selected else engine.language = locale
-        engine.setSpeechRate(0.96f)
-        engine.setPitch(1.0f)
+        engine.setSpeechRate(1.06f)
+        engine.setPitch(1.03f)
     }
 
     private fun cleanSpeechText(value: String): String {
