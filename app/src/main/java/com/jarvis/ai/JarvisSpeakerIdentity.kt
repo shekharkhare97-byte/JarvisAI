@@ -33,6 +33,7 @@ object JarvisSpeakerIdentity {
     private const val MODEL_FILE = "jarvis-speaker-eres2net.onnx"
     private const val MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
     private const val MODEL_SHA256 = "c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
+    private const val MODEL_SIZE_BYTES = 26_485_263L
     private const val KEY_ALIAS = "jarvis_owner_voice_embedding_v1"
     private const val PREFS = "jarvis_voice_identity"
     private const val OWNER = "jarvis-owner"
@@ -105,11 +106,16 @@ object JarvisSpeakerIdentity {
     }
 
     private fun ensureModel(context: Context, progress: (String) -> Unit): File {
-        val directory = File(context.filesDir, "speaker-models").apply { mkdirs() }
+        val directory = File(context.filesDir, "speaker-models")
+        check((directory.isDirectory || directory.mkdirs()) && directory.isDirectory) {
+            "Speaker model साठी storage folder तयार करता आला नाही."
+        }
         val model = File(directory, MODEL_FILE)
-        if (model.exists() && sha256(model) == MODEL_SHA256) return model
-        model.delete()
+        if (model.isFile && model.length() == MODEL_SIZE_BYTES && sha256(model) == MODEL_SHA256) return model
+        if (model.exists()) check(model.delete()) { "जुना खराब speaker model हटवता आला नाही." }
+
         val partial = File(directory, "$MODEL_FILE.part")
+        if (partial.exists()) check(partial.delete()) { "अपूर्ण speaker model हटवता आला नाही." }
         progress("पहिल्यांदा speaker model डाउनलोड होत आहे (सुमारे २७ MB)...")
         val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
@@ -120,20 +126,36 @@ object JarvisSpeakerIdentity {
         try {
             connection.connect()
             check(connection.responseCode in 200..299) { "Model download HTTP ${connection.responseCode}" }
-            connection.inputStream.use { input ->
-                partial.outputStream().use { output -> input.copyTo(output) }
+            val declaredLength = connection.contentLengthLong
+            check(declaredLength < 0L || declaredLength == MODEL_SIZE_BYTES) {
+                "Speaker model ची file size अपेक्षेपेक्षा वेगळी आहे."
             }
+            var downloaded = 0L
+            connection.inputStream.use { input ->
+                partial.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        downloaded += count
+                        check(downloaded <= MODEL_SIZE_BYTES) { "Speaker model download अपेक्षेपेक्षा मोठा आहे." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            check(downloaded == MODEL_SIZE_BYTES && partial.length() == MODEL_SIZE_BYTES) {
+                "Speaker model download अपूर्ण आहे. पुन्हा प्रयत्न करा."
+            }
+            check(sha256(partial) == MODEL_SHA256) { "Speaker model ची SHA-256 पडताळणी अयशस्वी." }
+            check(partial.renameTo(model)) { "Speaker model सेव्ह करता आला नाही." }
+            return model
+        } catch (e: Exception) {
+            partial.delete()
+            throw e
         } finally {
             connection.disconnect()
         }
-        check(sha256(partial) == MODEL_SHA256) {
-            partial.delete()
-            "Speaker model ची SHA-256 पडताळणी अयशस्वी."
-        }
-        check(partial.renameTo(model)) { "Speaker model सेव्ह करता आला नाही." }
-        return model
     }
-
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
