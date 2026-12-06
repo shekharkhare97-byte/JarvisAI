@@ -348,19 +348,26 @@ object JarvisSpeakerIdentity {
         require(ivText.length <= 64 && encoded.length in 24..16_384) {
             "Voice profile चा encrypted data आकार चुकीचा आहे."
         }
-        val iv = Base64.decode(ivText, Base64.NO_WRAP)
-        val encrypted = Base64.decode(encoded, Base64.NO_WRAP)
-        require(iv.size == 12 && encrypted.size in 16..12_288) {
-            "Voice profile चा encrypted data अपूर्ण आहे."
-        }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            secretKey(),
-            GCMParameterSpec(128, iv)
-        )
-        val rawProfile = cipher.doFinal(encrypted)
+
+        var iv: ByteArray? = null
+        var encrypted: ByteArray? = null
+        var rawProfile: ByteArray? = null
         try {
+            iv = Base64.decode(ivText, Base64.NO_WRAP)
+            require(iv.size == 12) { "Voice profile चा IV आकार चुकीचा आहे." }
+            encrypted = Base64.decode(encoded, Base64.NO_WRAP)
+            require(encrypted.size in 16..12_288) {
+                "Voice profile चा encrypted data अपूर्ण आहे."
+            }
+
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                secretKey(),
+                GCMParameterSpec(128, iv)
+            )
+            rawProfile = cipher.doFinal(encrypted)
+
             val bytes = ByteBuffer.wrap(rawProfile)
             require(bytes.remaining() >= 4) { "Voice profile header अपूर्ण आहे." }
             val count = bytes.int
@@ -384,9 +391,9 @@ object JarvisSpeakerIdentity {
             require(!bytes.hasRemaining()) { "Voice profile मध्ये अतिरिक्त किंवा खराब data आहे." }
             return result
         } finally {
-            rawProfile.fill(0)
-            encrypted.fill(0)
-            iv.fill(0)
+            rawProfile?.fill(0)
+            encrypted?.fill(0)
+            iv?.fill(0)
         }
     }
 }
