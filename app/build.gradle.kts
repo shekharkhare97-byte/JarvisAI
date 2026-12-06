@@ -32,5 +32,6 @@ android {
 }
 
 dependencies {
-    // Local offline speaker embeddings and verification (native Android runtime).
+    // Sherpa-ONNX is downloaded and SHA-256 verified by the CI workflow.
+    implementation(files("libs/sherpa-onnx.aar"))
 }
