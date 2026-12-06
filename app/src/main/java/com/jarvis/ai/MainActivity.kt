@@ -2133,9 +2133,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setTitle("Voice profile हटवायचा?")
             .setMessage("फोनमध्ये साठवलेला encrypted speaker profile हटवला जाईल. त्यानंतर पुन्हा आवाज नोंदवावा लागेल.")
             .setPositiveButton("हटवा") { _, _ ->
-                JarvisSpeakerIdentity.deleteProfile(this)
-                Toast.makeText(this, "Voice profile हटवला.", Toast.LENGTH_LONG).show()
-                log("Owner speaker profile deleted by user")
+                try {
+                    JarvisSpeakerIdentity.deleteProfile(this)
+                    Toast.makeText(this, "Voice profile हटवला.", Toast.LENGTH_LONG).show()
+                    log("Owner speaker profile deleted by user")
+                } catch (error: Exception) {
+                    val message = error.message ?: "अज्ञात त्रुटी"
+                    Toast.makeText(this, "Voice profile हटवता आला नाही: $message", Toast.LENGTH_LONG).show()
+                    log("Owner speaker profile deletion failed: $message")
+                }
             }
             .setNegativeButton("रद्द करा", null)
             .show()
