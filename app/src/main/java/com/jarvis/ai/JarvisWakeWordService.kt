@@ -422,30 +422,48 @@ class JarvisWakeWordService : Service() {
                         stopSelf()
                         return
                     }
-                    // Back off on provider/network failures instead of repeatedly
-                    // hammering Android's speech service. Silence/no-match remains quick.
-                    val retryDelay = when (error) {
+                    val voiceModeActive = getSharedPreferences(PREFS, MODE_PRIVATE).let { prefs ->
+                        prefs.getBoolean(KEY_ENABLED, false) || prefs.getBoolean(KEY_CONVERSATION, false)
+                    }
+                    if (!voiceModeActive) {
+                        broadcastVoiceState(STATE_STOPPED)
+                        return
+                    }
+
+                    // Setup errors cannot be fixed by repeatedly reopening the microphone.
+                    val setupMessage = when (error) {
+                        9 -> "Microphone परवानगी बंद आहे • Settings मध्ये परवानगी द्या"
+                        12 -> "ही भाषा Speech सेवा समर्थित करत नाही • भाषा बदला"
+                        13 -> "या भाषेचे Voice Pack उपलब्ध नाही • डाउनलोड करा किंवा भाषा बदला"
+                        else -> null
+                    }
+                    if (setupMessage != null) {
+                        stopVoiceModeWithMessage(setupMessage)
+                        return
+                    }
+
+                    // Successful onReadyForSpeech resets this counter. Repeated provider
+                    // failures back off and stop after five attempts instead of looping.
+                    consecutiveStartFailures++
+                    if (consecutiveStartFailures > 5) {
+                        stopVoiceModeWithMessage(
+                            "Voice सेवा वारंवार अयशस्वी • Internet आणि Speech Services तपासा; पुन्हा प्रयत्न करा"
+                        )
+                        return
+                    }
+                    val baseDelay = when (error) {
                         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 2500L
                         SpeechRecognizer.ERROR_NETWORK,
                         SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
                         SpeechRecognizer.ERROR_SERVER -> 8000L
-                        else -> {
-                            if (Build.VERSION.SDK_INT >= 31 &&
-                                (error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS ||
-                                 error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) 15000L
-                            else 1200L
-                        }
+                        else -> if (Build.VERSION.SDK_INT >= 31 &&
+                            (error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS ||
+                             error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) 15000L else 1200L
                     }
-                    val voiceModeActive = getSharedPreferences(PREFS, MODE_PRIVATE).let { prefs ->
-                        prefs.getBoolean(KEY_ENABLED, false) || prefs.getBoolean(KEY_CONVERSATION, false)
-                    }
-                    if (voiceModeActive) {
-                        updateNotification("Voice सेवा पुन्हा जोडत आहे • कृपया थांबा")
-                        broadcastVoiceState(STATE_RETRYING)
-                        scheduleRestart(retryDelay)
-                    } else {
-                        broadcastVoiceState(STATE_STOPPED)
-                    }
+                    val retryDelay = (baseDelay * (1L shl (consecutiveStartFailures - 1).coerceAtMost(3))).coerceAtMost(30000L)
+                    updateNotification("Voice सेवा पुन्हा जोडत आहे • ${consecutiveStartFailures}/5")
+                    broadcastVoiceState(STATE_RETRYING)
+                    scheduleRestart(retryDelay)
                 }
                 override fun onResults(results: Bundle?) {
                     // Older providers return one final phrase; API 33+ may also return
@@ -539,6 +557,23 @@ class JarvisWakeWordService : Service() {
                 Toast.makeText(this, "Voice Recognition सुरू होत नाही. Speech सेवा तपासा आणि पुन्हा प्रयत्न करा.", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    private fun stopVoiceModeWithMessage(message: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_ENABLED, false)
+            .putBoolean(KEY_CONVERSATION, false)
+            .apply()
+        handler.removeCallbacksAndMessages(null)
+        try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
+        listening = false
+        commandInProgress = false
+        releaseCpuWakeLock()
+        updateNotification(message)
+        broadcastVoiceState(STATE_STOPPED, message)
+        stopForeground(false)
+        stopSelf()
     }
 
     private fun isConversationMode(): Boolean =
