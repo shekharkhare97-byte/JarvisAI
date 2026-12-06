@@ -59,6 +59,7 @@ class AssistantMemoryStore(context: Context) :
         status: String = "started",
         occurredAt: Long = System.currentTimeMillis()
     ): Long {
+        if (containsCredentialLikeText("$title $details")) return -1L
         val values = ContentValues().apply {
             put("occurred_at", occurredAt)
             put("kind", kind.take(40))
@@ -70,6 +71,7 @@ class AssistantMemoryStore(context: Context) :
     }
 
     fun updateTaskResult(id: Long, details: String, status: String) {
+        if (containsCredentialLikeText(details)) return
         val values = ContentValues().apply {
             put("details", details.take(2000))
             put("status", status.take(40))
@@ -79,7 +81,7 @@ class AssistantMemoryStore(context: Context) :
 
     fun rememberApprovedFact(key: String, value: String, now: Long = System.currentTimeMillis()) {
         val safeKey = key.trim().take(80)
-        if (safeKey.isBlank()) return
+        if (safeKey.isBlank() || containsCredentialLikeText("$safeKey $value")) return
         val values = ContentValues().apply {
             put("fact_key", safeKey)
             put("fact_value", value.take(1000))
@@ -240,8 +242,15 @@ class AssistantMemoryStore(context: Context) :
 
     private fun containsCredentialLikeText(value: String): Boolean {
         val lower = value.lowercase()
-        return listOf("password", "पासवर्ड", "upi pin", "cvv", "otp", "ओटीपी",
-            "पिन", "pin code", "bank password").any(lower::contains)
+        val sensitiveWords = listOf(
+            "password", "passcode", "पासवर्ड", "upi pin", "atm pin",
+            "cvv", "cvc", "otp", "one time password", "one-time password",
+            "ओटीपी", "सुरक्षा कोड", "card number", "credit card number",
+            "debit card number", "bank account number"
+        )
+        if (sensitiveWords.any(lower::contains)) return true
+        return Regex("""\\bpin\\b|\\bpin code\\b|\\bपासकोड\\b""")
+            .containsMatchIn(lower)
     }
 
     fun clearPersonalNotes(): Int =
