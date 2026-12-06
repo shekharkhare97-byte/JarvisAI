@@ -30,6 +30,8 @@ class JarvisWakeWordService : Service() {
         const val ACTION_STOP = "com.jarvis.ai.action.WAKE_STOP"
         const val ACTION_CONVERSATION_START = "com.jarvis.ai.action.CONVERSATION_START"
         const val ACTION_RESTART = "com.jarvis.ai.action.RESTART"
+        const val ACTION_PAUSE_FOR_IDENTITY = "com.jarvis.ai.action.PAUSE_FOR_IDENTITY"
+        const val ACTION_RESUME_AFTER_IDENTITY = "com.jarvis.ai.action.RESUME_AFTER_IDENTITY"
         const val ACTION_VOICE_STATE = "com.jarvis.ai.action.VOICE_STATE"
         const val EXTRA_VOICE_STATE = "voice_state"
         const val EXTRA_PARTIAL_TEXT = "partial_text"
@@ -167,10 +169,15 @@ class JarvisWakeWordService : Service() {
                 applySavedCallVoiceSettings()
                 callTts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     private fun resumeAfterNotice(id: String?) {
-                        if (id == "jarvis-accessibility-required") {
-                            handler.post {
+                        when (id) {
+                            "jarvis-accessibility-required" -> handler.post {
                                 commandInProgress = false
                                 scheduleRestart(600L)
+                            }
+                            "jarvis-speaker-prompt" -> verifyOwnerVoice()
+                            "jarvis-speaker-no-profile", "jarvis-speaker-rejected" -> handler.post {
+                                commandInProgress = false
+                                scheduleRestart(1200L)
                             }
                         }
                     }
@@ -248,6 +255,20 @@ class JarvisWakeWordService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_PAUSE_FOR_IDENTITY) {
+            commandInProgress = true
+            stopRecognition()
+            updateNotification("Voice profile • microphone temporarily paused")
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_RESUME_AFTER_IDENTITY) {
+            commandInProgress = false
+            if (!callInProgress && !isPhoneCallActiveNow()) {
+                updateNotification("ऐकत आहे • Hey JARVIS")
+                beginRecognition()
+            }
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, false)
@@ -616,15 +637,56 @@ class JarvisWakeWordService : Service() {
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         listening = false
-        val started = PhoneAccessibilityService.beginVoiceCommand()
-        if (!started) {
-            commandInProgress = false
-            updateNotification("JARVIS Accessibility सुरू करा")
-            scheduleRestart(1800L)
+        beginOwnerSpeakerVerification()
+    }
+
+
+    private fun beginOwnerSpeakerVerification() {
+        if (!JarvisSpeakerIdentity.hasProfile(this)) {
+            callTts?.speak(
+                "सर, अजून तुमचा आवाज नोंदवलेला नाही. Settings मधून माझा आवाज नोंदवा. तोपर्यंत मी कमांड चालवणार नाही.",
+                TextToSpeech.QUEUE_FLUSH, null, "jarvis-speaker-no-profile"
+            )
             return
         }
-        // Wait for the full Gemini task before starting wake listening again.
-        updateNotification("कमांडवर काम सुरू आहे")
+        updateNotification("आवाजाची ओळख तपासत आहे • कृपया बोला")
+        val result = callTts?.speak(
+            "हो सर, कृपया आवाज ओळखण्यासाठी काही सेकंद स्पष्ट बोला.",
+            TextToSpeech.QUEUE_FLUSH, null, "jarvis-speaker-prompt"
+        ) ?: TextToSpeech.ERROR
+        if (result == TextToSpeech.ERROR) {
+            commandInProgress = false
+            scheduleRestart(1500L)
+        }
+    }
+
+    private fun verifyOwnerVoice() {
+        JarvisSpeakerIdentity.verify(this) { accepted, message ->
+            handler.post {
+                if (accepted) {
+                    updateNotification("आवाज जुळला • कमांड ऐकत आहे")
+                    val started = PhoneAccessibilityService.beginVoiceCommand()
+                    if (!started) {
+                        callTts?.speak(
+                            "फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.",
+                            TextToSpeech.QUEUE_FLUSH, null, "jarvis-accessibility-required"
+                        )
+                    } else {
+                        updateNotification("कमांडवर काम सुरू आहे")
+                    }
+                } else {
+                    updateNotification("आवाज जुळला नाही • पुन्हा प्रयत्न करा")
+                    val result = callTts?.speak(
+                        "माफ करा सर, आवाज जुळला नाही. कृपया पुन्हा Hey JARVIS बोला.",
+                        TextToSpeech.QUEUE_FLUSH, null, "jarvis-speaker-rejected"
+                    ) ?: TextToSpeech.ERROR
+                    if (result == TextToSpeech.ERROR) {
+                        commandInProgress = false
+                        scheduleRestart(1200L)
+                    }
+                }
+            }
+        }
     }
 
     private fun broadcastVoiceState(state: String, partialText: String? = null, errorMessage: String? = null) {

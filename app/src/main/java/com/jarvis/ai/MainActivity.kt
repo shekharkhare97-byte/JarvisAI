@@ -1063,6 +1063,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             if (granted) speak("संपर्क परवानगी मिळाली.")
         }
+        if (requestCode == 7108) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showSpeakerEnrollment()
+            else Toast.makeText(this, "Voice enrollment साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
+        }
         if (requestCode == 7103) {
             val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
@@ -1974,21 +1978,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "Gemini API Key बदलें", "फ़ोन नियंत्रण / Accessibility", "Hey JARVIS चालू करें (बैकग्राउंड माइक)",
                 "Hey JARVIS बंद करें", "बैकग्राउंड / बैटरी सेटिंग्स", "बैकग्राउंड सेवा बंद करें",
                 "Gemini कनेक्शन जाँचें", "बोलना बंद करें", "सुनना बंद करें", "SMS / WhatsApp संदेश पढ़ें",
-                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच"
+                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "अपनी आवाज़ रजिस्टर करें", "आवाज़ की पहचान जाँचें", "आवाज़ प्रोफ़ाइल हटाएँ"
             )
             "en-IN" -> arrayOf(
                 "Voice language", "Choose installed voice", "Install / manage natural voice packs",
                 "Change Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
                 "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
                 "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
-                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check"
+                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Enroll my voice", "Test speaker identity", "Delete voice profile"
             )
             else -> arrayOf(
                 "आवाजेची भाषा", "इन्स्टॉल केलेला आवाज निवडा", "नैसर्गिक Voice Pack इन्स्टॉल / व्यवस्थापित करा",
                 "Gemini API Key बदला", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
                 "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
                 "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
-                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी"
+                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज नोंदवा", "आवाज ओळख तपासा", "आवाज प्रोफाइल हटवा"
             )
         }
         val settingsTitle = when (voiceLanguage) {
@@ -2027,10 +2031,109 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     15 -> requestPhoneCallSafetyPermission()
                     16 -> showVoiceDiagnostics()
                     17 -> showSystemReadiness()
+                    18 -> showSpeakerEnrollment()
+                    19 -> testSpeakerIdentity()
+                    20 -> confirmDeleteSpeakerProfile()
                 }
                 dialog.dismiss()
             }
             .setNegativeButton(closeLabel, null)
+            .show()
+    }
+
+
+    private fun showSpeakerEnrollment() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7108)
+            return
+        }
+        val wasRunning = JarvisWakeWordService.isRunning()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • माझा आवाज नोंदवा")
+            .setMessage("शांत जागी फोन तोंडापासून साधारण २०–३० सेमी ठेवा. तीन वेळा ४ सेकंद स्पष्ट बोला. फक्त आवाजाचे encrypted embeddings या फोनमध्ये साठवले जातील; मूळ रेकॉर्डिंग साठवले जाणार नाही. पहिल्यांदा सुमारे २७ MB speaker model डाउनलोड होईल.")
+            .setCancelable(false)
+            .setPositiveButton("नोंद सुरू करा", null)
+            .setNegativeButton("रद्द करा", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                if (wasRunning) {
+                    try { startService(Intent(this, JarvisWakeWordService::class.java).setAction(JarvisWakeWordService.ACTION_PAUSE_FOR_IDENTITY)) } catch (_: Exception) {}
+                }
+                dialog.setMessage("तयार व्हा... पहिली आवाज नोंद सुरू होत आहे.")
+                JarvisSpeakerIdentity.enroll(
+                    this,
+                    progress = { message -> runOnUiThread { if (dialog.isShowing) dialog.setMessage(message) } },
+                    completion = { ok, message ->
+                        runOnUiThread {
+                            if (dialog.isShowing) dialog.dismiss()
+                            if (wasRunning) {
+                                try { startService(Intent(this, JarvisWakeWordService::class.java).setAction(JarvisWakeWordService.ACTION_RESUME_AFTER_IDENTITY)) } catch (_: Exception) {}
+                            }
+                            AlertDialog.Builder(this)
+                                .setTitle(if (ok) "Voice profile तयार" else "Voice enrollment अयशस्वी")
+                                .setMessage(message + if (ok) "\n\nआता Hey JARVIS नंतर आवाज पडताळला जाईल. TV किंवा इतर आवाजावर पूर्ण संरक्षणाची हमी नाही; फोनवर चाचणी आवश्यक आहे." else "")
+                                .setPositiveButton("ठीक आहे", null)
+                                .show()
+                            log(if (ok) "Owner speaker profile enrolled and encrypted locally" else "Owner speaker enrollment failed: $message")
+                        }
+                    }
+                )
+            }
+        }
+        dialog.show()
+    }
+
+    private fun testSpeakerIdentity() {
+        if (!JarvisSpeakerIdentity.hasProfile(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Voice profile उपलब्ध नाही")
+                .setMessage("आधी Settings मधून ‘माझा आवाज नोंदवा’ निवडा.")
+                .setPositiveButton("ठीक आहे", null)
+                .show()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7108)
+            return
+        }
+        val wasRunning = JarvisWakeWordService.isRunning()
+        if (wasRunning) startService(Intent(this, JarvisWakeWordService::class.java).setAction(JarvisWakeWordService.ACTION_PAUSE_FOR_IDENTITY))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("आवाज पडताळणी")
+            .setMessage("पुढील काही सेकंद स्पष्ट बोला. आवाजाची तुलना तुमच्या encrypted profile शी केली जाईल.")
+            .setCancelable(false)
+            .setNegativeButton("रद्द करा") { _, _ ->
+                if (wasRunning) startService(Intent(this, JarvisWakeWordService::class.java).setAction(JarvisWakeWordService.ACTION_RESUME_AFTER_IDENTITY))
+            }
+            .create()
+        dialog.setOnShowListener {
+            JarvisSpeakerIdentity.verify(this) { ok, message ->
+                runOnUiThread {
+                    if (dialog.isShowing) dialog.dismiss()
+                    if (wasRunning) startService(Intent(this, JarvisWakeWordService::class.java).setAction(JarvisWakeWordService.ACTION_RESUME_AFTER_IDENTITY))
+                    AlertDialog.Builder(this)
+                        .setTitle(if (ok) "आवाज जुळला" else "आवाज जुळला नाही")
+                        .setMessage(message)
+                        .setPositiveButton("ठीक आहे", null)
+                        .show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmDeleteSpeakerProfile() {
+        AlertDialog.Builder(this)
+            .setTitle("Voice profile हटवायचा?")
+            .setMessage("फोनमध्ये साठवलेला encrypted speaker profile हटवला जाईल. त्यानंतर पुन्हा आवाज नोंदवावा लागेल.")
+            .setPositiveButton("हटवा") { _, _ ->
+                JarvisSpeakerIdentity.deleteProfile(this)
+                Toast.makeText(this, "Voice profile हटवला.", Toast.LENGTH_LONG).show()
+                log("Owner speaker profile deleted by user")
+            }
+            .setNegativeButton("रद्द करा", null)
             .show()
     }
 

@@ -1,0 +1,283 @@
+package com.jarvis.ai
+
+import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.SystemClock
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingManager
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.ByteBuffer
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * On-device owner voice enrollment and verification.
+ * Raw recordings are used in memory only; only encrypted speaker embeddings are persisted.
+ */
+object JarvisSpeakerIdentity {
+    private const val SAMPLE_RATE = 16000
+    private const val RECORD_MILLIS = 4200L
+    private const val MODEL_FILE = "jarvis-speaker-eres2net.onnx"
+    private const val MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
+    private const val MODEL_SHA256 = "c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee"
+    private const val KEY_ALIAS = "jarvis_owner_voice_embedding_v1"
+    private const val PREFS = "jarvis_voice_identity"
+    private const val OWNER = "jarvis-owner"
+    // Initial conservative threshold; real-world false-accept/reject testing is still required.
+    private const val VERIFY_THRESHOLD = 0.55f
+
+    private val worker = Executors.newSingleThreadExecutor()
+    @Volatile private var extractor: SpeakerEmbeddingExtractor? = null
+    @Volatile private var manager: SpeakerEmbeddingManager? = null
+    @Volatile private var initializedModelPath: String? = null
+
+    fun hasProfile(context: Context): Boolean =
+        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("ciphertext", null).isNullOrBlank()
+
+    fun enroll(
+        context: Context,
+        progress: (String) -> Unit,
+        completion: (Boolean, String) -> Unit
+    ) {
+        val app = context.applicationContext
+        worker.execute {
+            try {
+                val model = ensureModel(app, progress)
+                val engine = ensureEngine(model)
+                val samples = ArrayList<FloatArray>(3)
+                for (index in 1..3) {
+                    progress("आवाज नोंद $index/3 • पुढील ४ सेकंद स्पष्ट बोला")
+                    samples += recordEmbedding(engine)
+                    if (index < 3) Thread.sleep(900L)
+                }
+                require(samples.size == 3) { "तीनही आवाज नोंदी पूर्ण झाल्या नाहीत." }
+                saveEncrypted(app, samples)
+                synchronized(this) {
+                    manager?.remove(OWNER)
+                    manager?.add(OWNER, samples.toTypedArray())
+                }
+                completion(true, "तुमचा आवाज या फोनमध्ये encrypted स्वरूपात नोंदवला आहे.")
+            } catch (e: Exception) {
+                completion(false, "आवाज नोंदवता आला नाही: ${e.message ?: "अज्ञात त्रुटी"}")
+            }
+        }
+    }
+
+    fun verify(
+        context: Context,
+        completion: (Boolean, String) -> Unit
+    ) {
+        val app = context.applicationContext
+        worker.execute {
+            try {
+                val model = ensureModel(app) { }
+                val engine = ensureEngine(model)
+                val speakerManager = ensureManagerLoaded(app, engine)
+                if (!hasProfile(app)) throw IllegalStateException("मालकाचा आवाज नोंदवलेला नाही.")
+                val embedding = recordEmbedding(engine)
+                val accepted = speakerManager.verify(OWNER, embedding, VERIFY_THRESHOLD)
+                completion(
+                    accepted,
+                    if (accepted) "आवाज जुळला." else "आवाज नोंदवलेल्या मालकाशी जुळला नाही."
+                )
+            } catch (e: Exception) {
+                completion(false, "आवाज पडताळता आला नाही: ${e.message ?: "अज्ञात त्रुटी"}")
+            }
+        }
+    }
+
+    fun deleteProfile(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        synchronized(this) { manager?.remove(OWNER) }
+    }
+
+    private fun ensureModel(context: Context, progress: (String) -> Unit): File {
+        val directory = File(context.filesDir, "speaker-models").apply { mkdirs() }
+        val model = File(directory, MODEL_FILE)
+        if (model.exists() && sha256(model) == MODEL_SHA256) return model
+        model.delete()
+        val partial = File(directory, "$MODEL_FILE.part")
+        progress("पहिल्यांदा speaker model डाउनलोड होत आहे (सुमारे २७ MB)...")
+        val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20000
+            readTimeout = 60000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+        }
+        try {
+            connection.connect()
+            check(connection.responseCode in 200..299) { "Model download HTTP ${connection.responseCode}" }
+            connection.inputStream.use { input ->
+                partial.outputStream().use { output -> input.copyTo(output) }
+            }
+        } finally {
+            connection.disconnect()
+        }
+        check(sha256(partial) == MODEL_SHA256) {
+            partial.delete()
+            "Speaker model ची SHA-256 पडताळणी अयशस्वी."
+        }
+        check(partial.renameTo(model)) { "Speaker model सेव्ह करता आला नाही." }
+        return model
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    @Synchronized
+    private fun ensureEngine(model: File): SpeakerEmbeddingExtractor {
+        val path = model.absolutePath
+        if (extractor != null && initializedModelPath == path) return extractor!!
+        manager?.release()
+        extractor?.release()
+        val created = SpeakerEmbeddingExtractor(
+            config = SpeakerEmbeddingExtractorConfig(
+                model = path,
+                numThreads = 2,
+                debug = false,
+                provider = "cpu"
+            )
+        )
+        extractor = created
+        manager = SpeakerEmbeddingManager(created.dim())
+        initializedModelPath = path
+        return created
+    }
+
+    @Synchronized
+    private fun ensureManagerLoaded(context: Context, engine: SpeakerEmbeddingExtractor): SpeakerEmbeddingManager {
+        val current = manager ?: SpeakerEmbeddingManager(engine.dim()).also { manager = it }
+        if (current.contains(OWNER)) return current
+        val saved = readEncrypted(context)
+        check(saved.isNotEmpty()) { "मालकाचा आवाज नोंदवलेला नाही." }
+        check(current.add(OWNER, saved.toTypedArray())) { "Voice profile लोड करता आला नाही." }
+        return current
+    }
+
+    private fun recordEmbedding(engine: SpeakerEmbeddingExtractor): FloatArray {
+        val minBytes = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        check(minBytes > 0) { "या फोनवर 16 kHz microphone recording उपलब्ध नाही." }
+        val recorder = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            maxOf(minBytes * 2, 6400)
+        )
+        check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Microphone सुरू करता आला नाही." }
+        val stream = engine.createStream()
+        try {
+            recorder.startRecording()
+            check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone recording सुरू झाली नाही." }
+            val buffer = ShortArray(1600)
+            val chunks = ArrayList<FloatArray>()
+            var captured = 0L
+            var energy = 0.0
+            val started = SystemClock.elapsedRealtime()
+            while (SystemClock.elapsedRealtime() - started < RECORD_MILLIS) {
+                val count = recorder.read(buffer, 0, buffer.size)
+                check(count > 0) { "Microphone audio वाचता आले नाही (code $count)." }
+                val chunk = FloatArray(count) { i ->
+                    val value = buffer[i] / 32768.0f
+                    energy += value * value
+                    value
+                }
+                captured += count
+                chunks += chunk
+            }
+            check(captured >= SAMPLE_RATE * 3L) { "आवाज खूप कमी वेळ रेकॉर्ड झाला." }
+            val rms = kotlin.math.sqrt(energy / captured.coerceAtLeast(1L))
+            check(rms >= 0.003) { "आवाज ऐकू आला नाही. शांत जागी स्पष्ट बोला." }
+            chunks.forEach { stream.acceptWaveform(it, SAMPLE_RATE) }
+            stream.inputFinished()
+            check(engine.isReady(stream)) { "आवाजाचा नमुना पुरेसा स्पष्ट नाही. पुन्हा प्रयत्न करा." }
+            return engine.compute(stream)
+        } finally {
+            try { if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop() } catch (_: Exception) {}
+            recorder.release()
+            stream.release()
+        }
+    }
+
+    private fun secretKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun saveEncrypted(context: Context, embeddings: List<FloatArray>) {
+        require(embeddings.isNotEmpty() && embeddings.all { it.isNotEmpty() && it.size == embeddings.first().size })
+        val bytes = ByteBuffer.allocate(4 + embeddings.sumOf { 4 + it.size * 4 })
+            .putInt(embeddings.size)
+        embeddings.forEach { vector ->
+            bytes.putInt(vector.size)
+            vector.forEach(bytes::putFloat)
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val encrypted = cipher.doFinal(bytes.array())
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun readEncrypted(context: Context): List<FloatArray> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val iv = prefs.getString("iv", null) ?: return emptyList()
+        val encoded = prefs.getString("ciphertext", null) ?: return emptyList()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            secretKey(),
+            GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP))
+        )
+        val bytes = ByteBuffer.wrap(cipher.doFinal(Base64.decode(encoded, Base64.NO_WRAP)))
+        val count = bytes.int
+        require(count in 1..10) { "Voice profile format चुकीचा आहे." }
+        val result = ArrayList<FloatArray>(count)
+        repeat(count) {
+            val size = bytes.int
+            require(size in 1..4096 && bytes.remaining() >= size * 4) { "Voice profile data चुकीचा आहे." }
+            result += FloatArray(size) { bytes.float }
+        }
+        return result
+    }
+}
