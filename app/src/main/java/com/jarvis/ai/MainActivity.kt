@@ -796,10 +796,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openPhotoForScan() {
-        val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
-            type = "image/*"
-            addCategory(Intent.CATEGORY_OPENABLE)
-        }
+        val pick = photoPickerIntent()
         try {
             status.text = "WAITING FOR PHOTO TO SCAN"
             aiResponse.text = "J.A.R.V.I.S • SCAN\n\nगॅलरीमधून फोटो निवडा. JARVIS त्या फोटोतील वस्तू, भाज्या किंवा फळे ओळखण्याचा प्रयत्न करेल."
@@ -808,6 +805,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
             status.text = "PHOTO PICKER UNAVAILABLE"
             speak("फोटो निवडण्याचा पर्याय उपलब्ध नाही.")
+        }
+    }
+
+    private fun photoPickerIntent(): Intent {
+        // Use Android's privacy-preserving system Photo Picker on Android 13+.
+        // Older supported devices use the Storage Access Framework without broad
+        // gallery permissions, and grant persistable read access to the chosen item.
+        return if (android.os.Build.VERSION.SDK_INT >= 33) {
+            Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply {
+                type = "image/*"
+            }
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
         }
     }
 
@@ -1301,7 +1315,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 } else speak("काय शोधायचे ते सांगा.")
             }
             s.contains("फोटो समजाव") || s.contains("फोटो ओळख") || s.contains("photo analysis") || s.contains("photo samjun") || s.contains("image") -> {
-                val pick = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE) }
+                val pick = photoPickerIntent()
                 try { startActivityForResult(Intent.createChooser(pick, "J.A.R.V.I.S • फोटो निवडा"), 72) }
                 catch (_: Exception) { speak("फोटो निवडण्याचा पर्याय उपलब्ध नाही.") }
                 status.text = "WAITING FOR PHOTO"
@@ -1606,6 +1620,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (resultCode == RESULT_OK) {
                 val uri = data?.data
                 if (uri != null) {
+                    // Keep only read access to the user-selected photo; no gallery-wide permission.
+                    try {
+                        val readFlag = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        if ((data.flags and readFlag) != 0) {
+                            contentResolver.takePersistableUriPermission(uri, readFlag)
+                        }
+                    } catch (_: SecurityException) {
+                        // Some picker providers issue temporary rather than persistable grants.
+                    }
                     aiResponse.text = "फोटो तपासत आहे..."
                     status.text = "GEMINI AI • ANALYZING PHOTO"
                     log("Photo selected; sending image for AI analysis")
