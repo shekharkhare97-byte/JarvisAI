@@ -75,7 +75,22 @@ class JarvisNotificationListener : NotificationListenerService() {
             "en-IN" -> Locale("en", "IN")
             else -> Locale("mr", "IN")
         }
-        tts?.language = locale
+        val engine = tts ?: return
+        val voices = try { engine.voices.orEmpty().filter { it.locale.language == locale.language } }
+            catch (_: Exception) { emptyList() }
+        val regional = voices.filter { it.locale.country.equals(locale.country, true) }
+        val candidates = if (regional.isNotEmpty()) regional else voices
+        val preferredName = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
+            .getString("voice_name", null)
+        val preferred = candidates.firstOrNull { it.name == preferredName }
+        val selected = preferred ?: candidates.sortedWith(
+            compareByDescending<android.speech.tts.Voice> { it.quality }
+                .thenByDescending { it.isNetworkConnectionRequired }
+                .thenBy { it.name }
+        ).firstOrNull()
+        if (selected != null) engine.voice = selected else engine.language = locale
+        engine.setSpeechRate(0.96f)
+        engine.setPitch(1.0f)
     }
 
     override fun onDestroy() {

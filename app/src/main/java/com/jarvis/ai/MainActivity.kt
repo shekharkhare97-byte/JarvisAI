@@ -1776,21 +1776,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "Gemini API Key बदलें", "फ़ोन नियंत्रण / Accessibility", "Hey JARVIS चालू करें (बैकग्राउंड माइक)",
                 "Hey JARVIS बंद करें", "बैकग्राउंड / बैटरी सेटिंग्स", "बैकग्राउंड सेवा बंद करें",
                 "Gemini कनेक्शन जाँचें", "बोलना बंद करें", "सुनना बंद करें", "SMS / WhatsApp संदेश पढ़ें",
-                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच"
+                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच"
             )
             "en-IN" -> arrayOf(
                 "Voice language", "Choose installed voice", "Install / manage natural voice packs",
                 "Change Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
                 "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
                 "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
-                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics"
+                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check"
             )
             else -> arrayOf(
                 "आवाजेची भाषा", "इन्स्टॉल केलेला आवाज निवडा", "नैसर्गिक Voice Pack इन्स्टॉल / व्यवस्थापित करा",
                 "Gemini API Key बदला", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
                 "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
                 "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
-                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी"
+                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी"
             )
         }
         val settingsTitle = when (voiceLanguage) {
@@ -1828,10 +1828,83 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     14 -> requestCallPhonePermission()
                     15 -> requestPhoneCallSafetyPermission()
                     16 -> showVoiceDiagnostics()
+                    17 -> showSystemReadiness()
                 }
                 dialog.dismiss()
             }
             .setNegativeButton(closeLabel, null)
+            .show()
+    }
+
+    private fun showSystemReadiness() {
+        val hi = voiceLanguage == "hi-IN"
+        val en = voiceLanguage == "en-IN"
+        fun tr(mr: String, hindi: String, english: String) = when { hi -> hindi; en -> english; else -> mr }
+        fun mark(ok: Boolean) = if (ok) "✓" else "○"
+        fun row(ok: Boolean, label: String, value: String) = mark(ok) + "  " + label + value
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        val microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val speechAvailable = try { SpeechRecognizer.isRecognitionAvailable(this) } catch (_: Exception) { false }
+        val voiceRunning = JarvisWakeWordService.isRunning()
+        val apiKeyReady = !ApiKeyVault.read(this).isNullOrBlank()
+        val notificationComponent = android.content.ComponentName(this, JarvisNotificationListener::class.java)
+        val notificationAccess = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+            .orEmpty().split(':').any { it.equals(notificationComponent.flattenToString(), true) }
+        val announceEnabled = prefs.getBoolean("announce_messages", false)
+        val accessibilityComponent = android.content.ComponentName(this, PhoneAccessibilityService::class.java)
+        val accessibilityEnabled = android.provider.Settings.Secure.getString(contentResolver, "enabled_accessibility_services")
+            .orEmpty().split(':').any { it.equals(accessibilityComponent.flattenToString(), true) }
+        val cameraIntent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+        val cameraAvailable = cameraIntent.resolveActivity(packageManager) != null
+        val expectedLanguage = when (voiceLanguage) { "hi-IN" -> "hi"; "en-IN" -> "en"; else -> "mr" }
+        val ttsReady = try { tts?.voices?.any { it.locale.language == expectedLanguage } == true } catch (_: Exception) { false }
+        val memories = getSharedPreferences("jarvis_memories", MODE_PRIVATE).getStringSet("notes", emptySet())?.size ?: 0
+        val chats = try { JSONArray(getSharedPreferences("jarvis_chat", MODE_PRIVATE).getString("history", "[]") ?: "[]").length() } catch (_: Exception) { 0 }
+        val phonePermission = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        val callPermission = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        val batteryAllowed = try {
+            android.os.Build.VERSION.SDK_INT < 23 || getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        } catch (_: Exception) { false }
+        val rows = arrayOf(
+            row(apiKeyReady, tr("Gemini API Key: ", "Gemini API Key: ", "Gemini API key: "), if (apiKeyReady) tr("सेव्ह आहे","सेव है","Saved") else tr("बाकी","बाकी","Missing")),
+            row(microphone, tr("Microphone परवानगी: ", "माइक्रोफ़ोन अनुमति: ", "Microphone permission: "), if (microphone) tr("मिळाली","मिली","Granted") else tr("बाकी","बाकी","Missing")),
+            row(speechAvailable, tr("Speech Recognition: ", "Speech Recognition: ", "Speech recognition: "), if (speechAvailable) tr("उपलब्ध","उपलब्ध","Available") else tr("उपलब्ध नाही","उपलब्ध नहीं","Unavailable")),
+            row(voiceRunning, tr("Hey JARVIS सेवा: ", "Hey JARVIS सेवा: ", "Hey JARVIS service: "), if (voiceRunning) tr("चालू","चालू","Running") else tr("बंद","बंद","Stopped")),
+            row(ttsReady, tr("नैसर्गिक आवाज / Voice Pack: ", "आवाज़ / Voice Pack: ", "TTS voice pack: "), if (ttsReady) tr("भाषेसाठी उपलब्ध","भाषा के लिए उपलब्ध","Available for language") else tr("तपासा / इन्स्टॉल करा","जाँचें / इंस्टॉल करें","Check / install")),
+            row(notificationAccess, "Notification Access: ", if (notificationAccess) tr("चालू","चालू","Enabled") else tr("परवानगी बाकी","अनुमति बाकी","Permission needed")),
+            row(announceEnabled, tr("SMS / WhatsApp वाचन: ", "SMS / WhatsApp पढ़ना: ", "SMS / WhatsApp read-aloud: "), if (announceEnabled) tr("चालू","चालू","On") else tr("बंद","बंद","Off")),
+            row(accessibilityEnabled, "Phone Controls / Accessibility: ", if (accessibilityEnabled) tr("चालू","चालू","Enabled") else tr("परवानगी बाकी","अनुमति बाकी","Permission needed")),
+            row(cameraAvailable, tr("Camera: ", "कैमरा: ", "Camera: "), if (cameraAvailable) tr("उपलब्ध","उपलब्ध","Available") else tr("उपलब्ध नाही","उपलब्ध नहीं","Unavailable")),
+            "✓  " + tr("Memories: ", "यादें: ", "Memories: ") + memories + "  •  " + tr("Chat History: ", "चैट इतिहास: ", "Chat history: ") + chats,
+            row(phonePermission && callPermission, tr("Phone permissions: ", "फ़ोन अनुमतियाँ: ", "Phone permissions: "), if (phonePermission && callPermission) tr("मिळाल्या","मिलीं","Granted") else tr("काही बाकी","कुछ बाकी","Some missing")),
+            row(batteryAllowed, tr("Background Battery: ", "बैकग्राउंड बैटरी: ", "Background battery: "), if (batteryAllowed) "Unrestricted" else tr("सेटिंग तपासा","सेटिंग्स जाँचें","Check settings"))
+        )
+        val title = tr("J.A.R.V.I.S • एकत्रित सिस्टम तपासणी","J.A.R.V.I.S • एकीकृत सिस्टम जाँच","J.A.R.V.I.S • Full system check")
+        val message = tr(
+            "ही तपासणी फोनवरील परवानग्या आणि उपलब्धता दाखवते. ✓ म्हणजे उपलब्ध; ○ म्हणजे सेटअप किंवा फोनवर चाचणी बाकी. Android आणि Voice Pack नुसार काही सुविधा बदलू शकतात.",
+            "यह जाँच फ़ोन की अनुमतियाँ और उपलब्धता दिखाती है। ✓ उपलब्ध है; ○ सेटअप या फ़ोन पर परीक्षण बाकी है। Android और Voice Pack के अनुसार सुविधाएँ बदल सकती हैं।",
+            "This check reports device permissions and availability. ✓ means available; ○ means setup or on-device testing is still needed. Behavior can vary by Android version and installed voice packs."
+        )
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setItems(rows) { _, which ->
+                when (which) {
+                    0 -> showApiKeySetup()
+                    1 -> requestWakeWordPermissionIfNeeded()
+                    2 -> try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+                    3 -> if (!microphone) requestWakeWordPermissionIfNeeded() else startVoiceServiceWithCallSafetyPrompt()
+                    4 -> openTextToSpeechSettings()
+                    5 -> try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) { showNotificationCenter() }
+                    6 -> configureMessageAnnouncements()
+                    7 -> showAccessibilityDisclosure()
+                    8 -> openPhotoForScan()
+                    9 -> showMemoriesDialog()
+                    10 -> requestCallPhonePermission()
+                    11 -> openBackgroundBatterySettings()
+                }
+            }
+            .setNegativeButton(tr("बंद करा","बंद करें","Close"), null)
             .show()
     }
 
