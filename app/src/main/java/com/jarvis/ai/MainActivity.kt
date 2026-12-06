@@ -1155,6 +1155,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             speak(if (notes.isEmpty()) answer else "सर, माझ्या मेमरीमध्ये ${notes.size} आठवणी जतन आहेत.")
             return
         }
+        val forgetWords = listOf("हे विसर", "ही गोष्ट विसर", "आठवण विसर", "काढून टाक", "मेमरीतून काढ",
+            "भूल जाओ", "इसे भूल", "याद मिटा", "forget this", "forget that", "forget memory", "delete memory")
+        if (forgetWords.any(s::contains)) {
+            val query = q.replace(Regex("(?i)^(jarvis[, ]*)?"), "")
+                .replace(Regex("हे विसर|ही गोष्ट विसर|आठवण विसर|काढून टाक|मेमरीतून काढ|भूल जाओ|इसे भूल|याद मिटा|forget this|forget that|forget memory|delete memory", RegexOption.IGNORE_CASE), "")
+                .trim().trim(',', ':', ' ')
+            if (query.isBlank()) {
+                val reply = "कोणती आठवण विसरायची ते सांगा सर."
+                aiResponse.text = "J.A.R.V.I.S • $reply"
+                speak(reply)
+            } else {
+                val removed = taskMemory.deleteNotesMatching(query)
+                val reply = if (removed > 0) "$removed आठवण मेमरीमधून काढली." else "त्या मजकुराशी जुळणारी आठवण सापडली नाही."
+                aiResponse.text = "J.A.R.V.I.S • $reply"
+                speak(reply)
+            }
+            return
+        }
         val asksAboutYesterday = (s.contains("काल") || s.contains("kal") || s.contains("yesterday")) &&
             (s.contains("काम") || s.contains("kam") || s.contains("केले") || s.contains("kele") ||
                 s.contains("किया") || s.contains("kiya") || s.contains("what did i do"))
