@@ -327,7 +327,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         // Handle everyday Android actions locally before asking Gemini to plan them.
         val installTarget = extractActionTarget(low,
             listOf("install ", "download ", "इन्स्टॉल कर ", "इन्स्टॉल करा ", "डाउनलोड कर ", "डाउनलोड करा "),
-            listOf(" install", " download", " इन्स्टॉल कर", " डाउनलोड कर"))
+            listOf(" install", " install kar", " install karo", " download", " download kar", " डाउनलोड कर", " इन्स्टॉल कर"))
         if (!installTarget.isNullOrBlank()) {
             openPlayStoreSearch(installTarget)
             return
@@ -335,7 +335,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         val openTarget = extractActionTarget(low,
             listOf("open ", "open the ", "launch ", "start ", "उघड ", "उघडा ", "उघडून ", "चालू कर ", "चालू करा ", "खोलो ", "खोल "),
-            listOf(" open", " launch", " start", " उघड", " चालू कर", " खोलो"))
+            listOf(" open", " open kar", " open karo", " launch", " launch kar", " start", " उघड", " उघडून", " चालू कर", " खोलो"))
         if (!openTarget.isNullOrBlank()) {
             if (launchAppByName(openTarget)) speakAndResume("$openTarget उघडले.")
             else speakAndResume("$openTarget अॅप सापडले नाही. अॅप इन्स्टॉल आहे का ते तपासा.")
@@ -344,7 +344,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         val contactTarget = extractActionTarget(low,
             listOf("call ", "phone ", "dial ", "फोन कर ", "फोन लाव ", "कॉल कर ", "कॉल लाव "),
-            listOf(" call", " phone", " dial", " ला फोन कर", " ला कॉल कर", " ला फोन लाव"))
+            listOf(" call", " call kar", " call karo", " phone", " phone kar", " phone karo", " dial", " la phone kar", " la call kar", " ko phone karo", " ko call karo", " ला फोन कर", " ला कॉल कर", " ला फोन लाव"))
         if (!contactTarget.isNullOrBlank()) {
             callContactByName(contactTarget)
             return
