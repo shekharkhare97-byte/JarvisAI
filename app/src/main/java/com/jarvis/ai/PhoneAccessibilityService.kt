@@ -414,7 +414,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             "open ", "open the ", "launch ", "start ", "close ", "switch to ",
             "go to ", "go back", "go home", "call ", "dial ", "send ", "message ",
             "text ", "type ", "scroll ", "tap ", "click ", "uninstall ",
-            "turn on ", "turn off ", "play ", "pause ",
+            "turn on ", "turn off ", "play ", "pause ", "sms ", "send sms", "text ", "message ", "एसएमएस", "मेसेज पाठव", "संदेश भेज",
             "उघड", "उघडा", "उघडून", "चालू कर", "बंद कर", "कॉल कर", "फोन कर",
             "फोन लाव", "कॉल लाव", "पाठव", "मेसेज कर", "संदेश पाठव", "टाइप",
             "टाईप", "लिही", "लिहा", "स्क्रोल", "टॅप", "क्लिक", "मागे जा",
@@ -461,7 +461,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             $screenDesc
 
             Return ONLY valid JSON with one action:
-            {"action": "open_app"|"click"|"type"|"scroll"|"scroll_back"|"back"|"home"|"call"|"uninstall"|"done", "target": "app name or contact", "nodeIndex": -1, "text": "text to type", "reply": "short spoken feedback"}
+            {"action": "open_app"|"click"|"type"|"scroll"|"scroll_back"|"back"|"home"|"call"|"sms"|"uninstall"|"done", "target": "app name, contact or phone number", "nodeIndex": -1, "text": "message body or text to type", "reply": "short spoken feedback"}
             Rules:
             - Understand Marathi, Hindi, and English commands, including natural mixed-language speech.
             - For requests to open YouTube, use "open_app" with target "YouTube".
@@ -477,6 +477,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             - If a screen has no editable field or Send button, explain that instead of claiming success.
             - To tap a button/tab/status/project on screen, use "click" with exact "nodeIndex" from UI Elements.
             - To uninstall an app, use "uninstall" with app name, then click OK/Uninstall in next step only when the user explicitly requested uninstall.
+            - For an explicitly requested SMS/text message, use "sms" with target as the contact name or phone number and text as the exact dictated message. This opens the SMS composer with recipient and message filled; the user must review and tap Send. Never claim it was sent merely because the composer opened.
             - Never enter or submit banking credentials, PINs, passwords, or OTPs; never initiate payments, transfers, purchases, or financial approvals. Leave those actions to the user.
             - Never claim an action succeeded unless the UI confirms it.
             - Once goal is finished, return "done".
@@ -565,6 +566,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     } else speakAndResume("Home स्क्रीन उघडता आली नाही.")
                 }
                 "call" -> callContactByName(target)
+                "sms" -> openSmsComposer(target, text)
                 "uninstall" -> {
                     uninstallAppByName(target)
                     releaseCapturedNodes()
@@ -803,6 +805,43 @@ class PhoneAccessibilityService : AccessibilityService() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(del)
+    }
+
+    private fun openSmsComposer(recipient: String, body: String) {
+        if (recipient.isBlank() || body.isBlank()) {
+            speakAndResume("SMS साठी संपर्क आणि संदेश दोन्ही सांगा.")
+            return
+        }
+        val digits = recipient.replace(Regex("""[\\s().-]"""), "")
+        val number = if (digits.removePrefix("+").matches(Regex("""\\d{10,13}"""))) {
+            digits
+        } else {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                speakAndResume("संपर्क शोधण्यासाठी Contacts permission द्या.")
+                return
+            }
+            var found: String? = null
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+                arrayOf("%$recipient%"), null
+            )?.use { cursor -> if (cursor.moveToFirst()) found = cursor.getString(0) }
+            found ?: run {
+                speakAndResume("संपर्क $recipient सापडला नाही.")
+                return
+            }
+        }
+        try {
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).apply {
+                putExtra("sms_body", body)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            speakAndResume("SMS तयार केला आहे. तपासून Send दाबा.")
+        } catch (_: Exception) {
+            speakAndResume("SMS अॅप उघडता आले नाही.")
+        }
     }
 
     @SuppressLint("MissingPermission")
