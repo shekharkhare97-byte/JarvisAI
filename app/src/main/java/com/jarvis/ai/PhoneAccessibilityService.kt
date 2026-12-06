@@ -333,6 +333,17 @@ class PhoneAccessibilityService : AccessibilityService() {
             return
         }
 
+        val asksWhatsAppOpen = listOf(
+            "open whatsapp", "whatsapp open", "whatsapp kholo", "open whatsapp business",
+            "whatsapp उघड", "whatsapp उघडा", "व्हॉट्सअॅप उघड", "व्हॉट्सअॅप उघडा",
+            "व्हाट्सएप खोलो", "व्हाट्सएप खोल"
+        ).any { low.contains(it) }
+        if (asksWhatsAppOpen) {
+            val opened = launchAppByName("WhatsApp") || launchAppByName("WhatsApp Business")
+            speakAndResume(if (opened) "WhatsApp उघडले." else "WhatsApp अॅप सापडले नाही. आधी Install आहे का ते तपासा.")
+            return
+        }
+
         val openTarget = extractActionTarget(low,
             listOf("open ", "open the ", "launch ", "start ", "उघड ", "उघडा ", "उघडून ", "चालू कर ", "चालू करा ", "खोलो ", "खोल "),
             listOf(" open", " open kar", " open karo", " launch", " launch kar", " start", " उघड", " उघडून", " चालू कर", " खोलो"))
@@ -478,6 +489,12 @@ class PhoneAccessibilityService : AccessibilityService() {
             - To tap a button/tab/status/project on screen, use "click" with exact "nodeIndex" from UI Elements.
             - To uninstall an app, use "uninstall" with app name, then click OK/Uninstall in next step only when the user explicitly requested uninstall.
             - For an explicitly requested SMS/text message, use "sms" with target as the contact name or phone number and text as the exact dictated message. This opens the SMS composer with recipient and message filled; the user must review and tap Send. Never claim it was sent merely because the composer opened.
+            - For WhatsApp requests, open the installed WhatsApp app with "open_app" target "WhatsApp" (or "WhatsApp Business" if that is the installed app).
+            - To send a WhatsApp message, use the visible in-app search to find the exact contact/group, open it, inspect the chat header to confirm the recipient, then type only the exact message the user dictated.
+            - If multiple contacts/groups match or the chat header does not clearly confirm the recipient, stop and ask the user to clarify; never guess a recipient.
+            - Click the WhatsApp Send button only when the user's command explicitly says to send the message (for example "send", "पाठव", "भेजो"). If the user only says draft/type/write, leave the message unsent.
+            - After tapping Send, inspect the chat and confirm only if the outgoing message bubble is visibly present. If WhatsApp UI elements are unavailable, explain the limitation without claiming success.
+            - Never read or send disappearing/view-once media, bypass WhatsApp security, or access chats outside the visible UI.
             - Never enter or submit banking credentials, PINs, passwords, or OTPs; never initiate payments, transfers, purchases, or financial approvals. Leave those actions to the user.
             - Never claim an action succeeded unless the UI confirms it.
             - Once goal is finished, return "done".
