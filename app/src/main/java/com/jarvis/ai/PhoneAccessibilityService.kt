@@ -215,7 +215,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun cleanSpeechText(value: String): String = value
         .replace(Regex("https?://\\\\S+"), " ")
         .replace(Regex("(?m)^\\\\s{0,3}#{1,6}\\\\s*"), "")
-        .replace(Regex("[*_`~]"), "")
+        .replace(Regex("[*_~]|`"), "")
         .replace(Regex("(?m)^\\\\s*[-•]\\\\s+"), "")
         .replace(Regex("\\\\s+"), " ")
         .trim()

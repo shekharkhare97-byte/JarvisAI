@@ -2286,8 +2286,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun restoreOrbAfterSpeech() {
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-        val handsFreeEnabled = prefs.getBoolean("wake_word_enabled", false) ||
+        val voiceModeConfigured = prefs.getBoolean("wake_word_enabled", false) ||
             prefs.getBoolean("conversation_mode_enabled", false)
+        val handsFreeEnabled = voiceModeConfigured && JarvisWakeWordService.isRunning()
         setOrbListening(handsFreeEnabled)
         if (::status.isInitialized) {
             status.text = if (handsFreeEnabled) "HANDS-FREE • JARVIS ऐकत आहे" else "JARVIS • READY"

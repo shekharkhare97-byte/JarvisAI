@@ -474,8 +474,16 @@ class JarvisWakeWordService : Service() {
                 }
                 override fun onEndOfSegmentedSession() {
                     listening = false
-                    broadcastVoiceState(STATE_STOPPED)
-                    if (!commandInProgress) scheduleRestart(700L)
+                    val voiceModeActive = getSharedPreferences(PREFS, MODE_PRIVATE).let { prefs ->
+                        prefs.getBoolean(KEY_ENABLED, false) || prefs.getBoolean(KEY_CONVERSATION, false)
+                    }
+                    if (voiceModeActive && !commandInProgress) {
+                        updateNotification("Voice session पुन्हा सुरू करत आहे...")
+                        broadcastVoiceState(STATE_RETRYING)
+                        scheduleRestart(700L)
+                    } else if (!voiceModeActive) {
+                        broadcastVoiceState(STATE_STOPPED)
+                    }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
                     val partial = partialResults
