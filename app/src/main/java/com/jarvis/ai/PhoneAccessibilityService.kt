@@ -32,6 +32,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var lastApiError: String = ""
     @Volatile private var phoneCallActive: Boolean = false
+    @Volatile private var activeAgentSpeechId: String? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -80,9 +81,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         try { interruptedRecognizer?.cancel() } catch (_: Exception) {}
         try { interruptedRecognizer?.destroy() } catch (_: Exception) {}
         try { agentTts?.stop() } catch (_: Exception) {}
+        activeAgentSpeechId = null
     }
     override fun onDestroy() {
         if (active === this) active = null
+        activeAgentSpeechId = null
         commandRecognizer?.destroy()
         commandRecognizer = null
         agentTts?.shutdown()
@@ -213,16 +216,19 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun cleanSpeechText(value: String): String = value
-        .replace(Regex("https?://\\\\S+"), " ")
-        .replace(Regex("(?m)^\\\\s{0,3}#{1,6}\\\\s*"), "")
-        .replace(Regex("[*_~]|`"), "")
-        .replace(Regex("(?m)^\\\\s*[-•]\\\\s+"), "")
-        .replace(Regex("\\\\s+"), " ")
+        .replace(Regex("https?://\\S+"), " ")
+        .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
+        .replace(Regex("[*_~]|\\u0060"), "")
+        .replace(Regex("(?m)^\\s*[-•]\\s+"), "")
+        .replace(Regex("\\s+"), " ")
         .trim()
 
     private fun speak(message: String) {
         configureAgentVoice()
-        agentTts?.speak(cleanSpeechText(message), TextToSpeech.QUEUE_FLUSH, null, "jarvis-agent-${System.currentTimeMillis()}")
+        val engine = agentTts ?: return
+        val utteranceId = "jarvis-agent-${System.nanoTime()}"
+        activeAgentSpeechId = utteranceId
+        engine.speak(cleanSpeechText(message), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
     }
 
     private fun speakThen(message: String, onFinished: () -> Unit) {
@@ -231,20 +237,26 @@ class PhoneAccessibilityService : AccessibilityService() {
         // TTS engines can report an error and later deliver a completion callback.
         // Gate the callback so wake listening is resumed at most once per reply.
         val completionPosted = java.util.concurrent.atomic.AtomicBoolean(false)
+        val utteranceId = "jarvis-final-${System.nanoTime()}"
+        activeAgentSpeechId = utteranceId
         val finishOnce = {
             if (completionPosted.compareAndSet(false, true)) {
-                mainHandler.post(onFinished)
+                mainHandler.post {
+                    if (activeAgentSpeechId == utteranceId) {
+                        activeAgentSpeechId = null
+                        onFinished()
+                    }
+                }
             }
         }
         if (engine == null) {
             mainHandler.postDelayed({ finishOnce() }, 1200L)
             return
         }
-        val utteranceId = "jarvis-final-${System.nanoTime()}"
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) {
-                if (id == utteranceId) finishOnce()
+                if (id == utteranceId && activeAgentSpeechId == utteranceId) finishOnce()
             }
             override fun onStop(id: String?, interrupted: Boolean) {
                 if (id == utteranceId) finishOnce()
