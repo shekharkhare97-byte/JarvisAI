@@ -2151,6 +2151,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val speechAvailable = try { SpeechRecognizer.isRecognitionAvailable(this) } catch (_: Exception) { false }
         val voiceRunning = JarvisWakeWordService.isRunning()
+        val speakerProfileReady = JarvisSpeakerIdentity.hasProfile(this)
         val apiKeyReady = !ApiKeyVault.read(this).isNullOrBlank()
         val notificationComponent = android.content.ComponentName(this, JarvisNotificationListener::class.java)
         val notificationAccess = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
@@ -2175,6 +2176,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             row(microphone, tr("Microphone परवानगी: ", "माइक्रोफ़ोन अनुमति: ", "Microphone permission: "), if (microphone) tr("मिळाली","मिली","Granted") else tr("बाकी","बाकी","Missing")),
             row(speechAvailable, tr("Speech Recognition: ", "Speech Recognition: ", "Speech recognition: "), if (speechAvailable) tr("उपलब्ध","उपलब्ध","Available") else tr("उपलब्ध नाही","उपलब्ध नहीं","Unavailable")),
             row(voiceRunning, tr("Hey JARVIS सेवा: ", "Hey JARVIS सेवा: ", "Hey JARVIS service: "), if (voiceRunning) tr("चालू","चालू","Running") else tr("बंद","बंद","Stopped")),
+            row(speakerProfileReady, tr("माझा आवाज प्रोफाइल: ", "मेरी आवाज़ प्रोफ़ाइल: ", "Owner voice profile: "), if (speakerProfileReady) tr("नोंदवले आहे","दर्ज है","Enrolled") else tr("नोंदणी बाकी","दर्ज नहीं","Not enrolled")),
             row(ttsReady, tr("नैसर्गिक आवाज / Voice Pack: ", "आवाज़ / Voice Pack: ", "TTS voice pack: "), if (ttsReady) tr("भाषेसाठी उपलब्ध","भाषा के लिए उपलब्ध","Available for language") else tr("तपासा / इन्स्टॉल करा","जाँचें / इंस्टॉल करें","Check / install")),
             row(notificationAccess, "Notification Access: ", if (notificationAccess) tr("चालू","चालू","Enabled") else tr("परवानगी बाकी","अनुमति बाकी","Permission needed")),
             row(announceEnabled, tr("SMS / WhatsApp वाचन: ", "SMS / WhatsApp पढ़ना: ", "SMS / WhatsApp read-aloud: "), if (announceEnabled) tr("चालू","चालू","On") else tr("बंद","बंद","Off")),
@@ -2221,6 +2223,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             false
         }
         val serviceRunning = JarvisWakeWordService.isRunning()
+        val speakerProfileReady = JarvisSpeakerIdentity.hasProfile(this)
         val savedVoice = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
             .getString("voice_name", null)
         val activeVoice = try { tts?.voice } catch (_: Exception) { null }
@@ -2258,7 +2261,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nचुनी गई आवाज़: ${savedVoice ?: "Android default"}")
                 append("\nआवाज़ की स्थिति: $savedVoiceStatus")
                 append("\nसक्रिय आवाज़: $activeVoiceLabel")
-                append("\nवक्ता की पहचान: सत्यापित नहीं (केवल wake phrase; TV/दूसरे व्यक्ति की आवाज़ भी trigger कर सकती है)।")
+                append("\nवक्ता की पहचान: " + if (speakerProfileReady) "प्रोफ़ाइल दर्ज है; wake phrase के बाद आवाज़ मिलान जाँचा जाएगा। यह पूर्ण सुरक्षा की गारंटी नहीं है।" else "प्रोफ़ाइल दर्ज नहीं है; Settings में अपनी आवाज़ दर्ज करें।")
                 append("\n\nसमस्या होने पर माइक्रोफ़ोन अनुमति, Google Speech Services और Voice Pack जाँचें।")
             }
             "en-IN" -> buildString {
@@ -2272,7 +2275,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nSelected voice: ${savedVoice ?: "Android default"}")
                 append("\nVoice selection: $savedVoiceStatus")
                 append("\nActive voice: $activeVoiceLabel")
-                append("\nSpeaker identity: NOT VERIFIED (wake phrase only; TV/other speakers may trigger it).")
+                append("\nSpeaker identity: " + if (speakerProfileReady) "voice profile enrolled; speaker matching runs after the wake phrase. This is not a security guarantee." else "not enrolled; use Settings to enroll your voice.")
                 append("\n\nIf voice fails, check microphone permission, Google Speech Services and the language voice pack.")
             }
             else -> buildString {
@@ -2286,7 +2289,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nनिवडलेला आवाज: ${savedVoice ?: "Android default"}")
                 append("\nआवाज स्थिती: $savedVoiceStatus")
                 append("\nसध्या वापरलेला आवाज: $activeVoiceLabel")
-                append("\nबोलणाऱ्याची ओळख: अजून सत्यापित नाही (फक्त wake phrase; TV/इतरांचा आवाजही trigger करू शकतो).")
+                append("\nबोलणाऱ्याची ओळख: " + if (speakerProfileReady) "आवाज प्रोफाइल नोंदवले आहे; wake phrase नंतर आवाज जुळवला जाईल. पूर्ण सुरक्षेची हमी नाही." else "अजून नोंदवलेली नाही; Settings मधून माझा आवाज नोंदवा.")
                 append("\n\nआवाज सुरू न झाल्यास मायक्रोफोन परवानगी, Google Speech Services आणि भाषा Voice Pack तपासा.")
             }
         }

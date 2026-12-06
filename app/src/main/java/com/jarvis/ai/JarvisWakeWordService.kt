@@ -621,7 +621,7 @@ class JarvisWakeWordService : Service() {
         // it is not speaker authentication and cannot prove who is speaking.
         // Require an explicit attention phrase. A bare name at the start of
         // television dialogue (for example, "Jarvis, ...") is too easy to
-        // mistake for a command. Speaker identity is still not verified.
+        // mistake for a command. A separate owner-speaker check follows this wake phrase.
         val wakeWords = listOf(
             "hey jarvis", "हे जार्विस", "ए जार्विस", "हॅलो जार्विस",
             "हाय जार्विस", "हॅय जार्विस"
