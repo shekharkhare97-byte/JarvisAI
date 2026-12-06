@@ -1,39 +1,28 @@
-# JARVIS V2 — target architecture
+# JARVIS V2: memory, real-time work and safe self-improvement
 
-This branch is the clean V2 track. The existing app is preserved on
-`maya-style-rebuild`; this branch separates the assistant brain from the
-Android UI and device executor so changes can be tested as one integrated
-release instead of many tiny builds.
+## User-visible contract
+- Understand natural Marathi, romanized Marathi, Hindi, English and mixed-language requests.
+- Route every utterance through one intent planner; do not rely on fixed keyword gates.
+- Record task start, completion/failure and timestamps locally. A task is not marked complete until the Android action is verified.
+- Answer "what did I do yesterday?" from the local activity ledger, using the device's local time zone.
+- Keep user-approved durable facts separate from transient task history.
+- Offer a list of supported settings/features when asked what can be changed.
+- Changes to supported preferences are proposals; apply only after the user explicitly approves the exact change.
+- Never allow model output to execute arbitrary code, rewrite APK files, or silently grant Android permissions.
 
-## Product target
-- Natural, interruptible Marathi/Hindi/English conversation; understand
-  romanized Marathi and mixed-language requests.
-- One intent planner for every utterance (not fixed keyword matching).
-- Android action executor for app launch, contacts/calls, messaging,
-  accessibility UI actions, camera, notifications, alarms/timers, and
-  permitted device settings.
-- Persistent conversation and user-approved memories.
-- Responsive Maya-inspired UI and natural installed TTS voices.
-- Optional speaker verification is a separate on-device feature; speech
-  recognition alone is not speaker identity.
-- Foreground microphone operation must be visible and user-controlled.
+## Lock-screen and background operation
+- Use Android foreground-service and microphone permissions only after the user enables the feature.
+- A lock screen does not grant unrestricted operation. Android/OEM restrictions, microphone foreground-service rules, keyguard security and protected app screens still apply.
+- Queue tasks that cannot safely complete while locked and ask the user to unlock/confirm when needed.
+- Never claim an action succeeded without an OS/app result confirming it.
 
-## Safety and platform boundaries
-- No autonomous payments, UPI, banking, PIN/OTP, or financial approvals.
-- Calls/messages/install/uninstall/download/settings changes use explicit
-  confirmation where appropriate.
-- Android may require user action for app installation, restricted settings,
-  permissions, and some background operations. Accessibility cannot bypass
-  secure screens or OS protections.
-- TV/audio detection must be opt-in and must not be represented as proof of
-  who is speaking or whether the user is watching TV.
+## Security
+- Block payment, UPI, banking transfers, PIN and OTP handling in both planner and executor.
+- Calls, messages, installs/uninstalls and setting changes require a clear confirmation before execution.
+- Never store passwords, PINs, OTPs or payment credentials in memory.
+- Provide a user-controlled way to clear activity history and approved facts.
 
-## V2 foundation in this commit
-- `AssistantCommand`: typed action contract and defensive JSON parser.
-- `AssistantPlanner`: multilingual, intent-first model contract.
-- `AssistantPolicy`: central safety and confirmation rules.
-
-Next integration stages: connect the planner to voice input; route all speech
-through it; implement permission-aware Android executors; then integrate
-conversation memory, TTS, UI, and device health monitors. A successful CI
-build is not proof of real-device behavior; each action needs device testing.
+## Components added
+- `AssistantMemoryStore`: on-device SQLite task ledger, yesterday query, task search, approved facts and clear-memory operation.
+- `AssistantChangeManager`: allowlisted preference proposals and explicit approve/reject.
+- These components are foundations; they must be wired into the voice/action lifecycle before the app can honestly claim end-to-end memory or self-improvement.

@@ -1,0 +1,150 @@
+package com.jarvis.ai.core
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/**
+ * Durable, on-device activity memory for completed and pending assistant tasks.
+ * Store only task metadata and user-approved facts; never store passwords, PINs or OTPs.
+ */
+class AssistantMemoryStore(context: Context) :
+    SQLiteOpenHelper(context.applicationContext, "jarvis_memory.db", null, 1) {
+
+    data class ActivityRecord(
+        val id: Long,
+        val occurredAt: Long,
+        val kind: String,
+        val title: String,
+        val details: String,
+        val status: String
+    )
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE activity_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                occurred_at INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                title TEXT NOT NULL,
+                details TEXT NOT NULL,
+                status TEXT NOT NULL
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX activity_time_idx ON activity_log(occurred_at)")
+        db.execSQL(
+            """CREATE TABLE approved_facts (
+                fact_key TEXT PRIMARY KEY,
+                fact_value TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""".trimIndent()
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Future migrations must preserve the user's existing history.
+    }
+
+    fun recordTask(
+        kind: String,
+        title: String,
+        details: String = "",
+        status: String = "started",
+        occurredAt: Long = System.currentTimeMillis()
+    ): Long {
+        val values = ContentValues().apply {
+            put("occurred_at", occurredAt)
+            put("kind", kind.take(40))
+            put("title", title.take(300))
+            put("details", details.take(2000))
+            put("status", status.take(40))
+        }
+        return writableDatabase.insert("activity_log", null, values)
+    }
+
+    fun updateTaskResult(id: Long, details: String, status: String) {
+        val values = ContentValues().apply {
+            put("details", details.take(2000))
+            put("status", status.take(40))
+        }
+        writableDatabase.update("activity_log", values, "id=?", arrayOf(id.toString()))
+    }
+
+    fun rememberApprovedFact(key: String, value: String, now: Long = System.currentTimeMillis()) {
+        val safeKey = key.trim().take(80)
+        if (safeKey.isBlank()) return
+        val values = ContentValues().apply {
+            put("fact_key", safeKey)
+            put("fact_value", value.take(1000))
+            put("updated_at", now)
+        }
+        writableDatabase.insertWithOnConflict(
+            "approved_facts", null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    fun getApprovedFact(key: String): String? =
+        readableDatabase.query(
+            "approved_facts", arrayOf("fact_value"), "fact_key=?",
+            arrayOf(key.take(80)), null, null, null
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+
+    fun yesterday(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): List<ActivityRecord> {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val start = today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        return readEvents("occurred_at>=? AND occurred_at<?", arrayOf(start.toString(), end.toString()))
+    }
+
+    fun searchTasks(query: String, limit: Int = 30): List<ActivityRecord> {
+        val needle = query.trim().take(100)
+        if (needle.isBlank()) return emptyList()
+        return readEvents(
+            "(title LIKE ? OR details LIKE ? OR kind LIKE ?)",
+            arrayOf("%$needle%", "%$needle%", "%$needle%"),
+            limit.coerceIn(1, 100)
+        )
+    }
+
+    fun recentTasks(limit: Int = 30): List<ActivityRecord> =
+        readEvents(null, null, limit.coerceIn(1, 100))
+
+    private fun readEvents(
+        selection: String?,
+        args: Array<String>?,
+        limit: Int = 100
+    ): List<ActivityRecord> {
+        val rows = mutableListOf<ActivityRecord>()
+        readableDatabase.query(
+            "activity_log",
+            arrayOf("id", "occurred_at", "kind", "title", "details", "status"),
+            selection, args, null, null, "occurred_at DESC", limit.toString()
+        ).use { c ->
+            while (c.moveToNext()) rows += ActivityRecord(
+                c.getLong(0), c.getLong(1), c.getString(2), c.getString(3),
+                c.getString(4), c.getString(5)
+            )
+        }
+        return rows
+    }
+
+    fun formatSummary(records: List<ActivityRecord>, localeTag: String = "mr-IN"): String {
+        if (records.isEmpty()) return "कालच्या कामांची नोंद उपलब्ध नाही."
+        val formatter = DateTimeFormatter.ofPattern("HH:mm")
+        return records.sortedBy { it.occurredAt }.joinToString("\n") { item ->
+            val time = Instant.ofEpochMilli(item.occurredAt)
+                .atZone(ZoneId.systemDefault()).format(formatter)
+            "$time • ${item.title} — ${item.status}"
+        }
+    }
+
+    fun deleteAllMemory() {
+        writableDatabase.delete("activity_log", null, null)
+        writableDatabase.delete("approved_facts", null, null)
+    }
+}
