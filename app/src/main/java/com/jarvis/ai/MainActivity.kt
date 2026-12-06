@@ -74,34 +74,35 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             when (intent.getStringExtra(JarvisWakeWordService.EXTRA_VOICE_STATE)) {
                 JarvisWakeWordService.STATE_LISTENING -> {
                     setOrbListening(true)
-                    status.text = "HANDS-FREE • JARVIS ऐकत आहे"
+                    status.text = when (voiceLanguage) { "hi-IN" -> "हैंड्स-फ़्री • JARVIS सुन रहा है"; "en-IN" -> "HANDS-FREE • JARVIS IS LISTENING"; else -> "HANDS-FREE • JARVIS ऐकत आहे" }
                     val partialText = intent.getStringExtra(JarvisWakeWordService.EXTRA_PARTIAL_TEXT).orEmpty().trim()
-                    aiResponse.text = if (partialText.isNotBlank()) {
-                        "J.A.R.V.I.S • ऐकत आहे...\n\n$partialText"
-                    } else {
-                        "J.A.R.V.I.S • ऐकत आहे...\n\nतुमचे बोलणे सुरू करा."
-                    }
+                    val listeningLabel = when (voiceLanguage) { "hi-IN" -> "J.A.R.V.I.S • सुन रहा हूँ..."; "en-IN" -> "J.A.R.V.I.S • LISTENING..."; else -> "J.A.R.V.I.S • ऐकत आहे..." }
+                    val listeningPrompt = when (voiceLanguage) { "hi-IN" -> "बोलना शुरू करें।"; "en-IN" -> "Start speaking."; else -> "तुमचे बोलणे सुरू करा." }
+                    aiResponse.text = "$listeningLabel\n\n${partialText.ifBlank { listeningPrompt }}"
                 }
                 JarvisWakeWordService.STATE_PROCESSING -> {
                     setOrbListening(true)
                     setOrbProcessing()
-                    status.text = "JARVIS • कमांडवर काम सुरू"
+                    status.text = when (voiceLanguage) { "hi-IN" -> "JARVIS • कमांड पर काम कर रहा है"; "en-IN" -> "JARVIS • PROCESSING COMMAND"; else -> "JARVIS • कमांडवर काम सुरू" }
                     val finalText = intent.getStringExtra(JarvisWakeWordService.EXTRA_PARTIAL_TEXT).orEmpty().trim()
                     if (finalText.isNotBlank()) {
-                        aiResponse.text = "J.A.R.V.I.S • विचार करत आहे...\n\n$finalText"
+                        val thinking = when (voiceLanguage) { "hi-IN" -> "J.A.R.V.I.S • सोच रहा हूँ..."; "en-IN" -> "J.A.R.V.I.S • THINKING..."; else -> "J.A.R.V.I.S • विचार करत आहे..." }
+                        aiResponse.text = "$thinking\n\n$finalText"
                     }
                 }
                 JarvisWakeWordService.STATE_RETRYING -> {
                     setOrbListening(false)
-                    status.text = "VOICE RECONNECTING • पुन्हा प्रयत्न सुरू"
-                    aiResponse.text = "J.A.R.V.I.S • Voice सेवा पुन्हा जोडत आहे...\n\nकृपया थोडा वेळ थांबा."
+                    status.text = when (voiceLanguage) { "hi-IN" -> "VOICE RECONNECTING • फिर कोशिश"; "en-IN" -> "VOICE RECONNECTING • RETRYING"; else -> "VOICE RECONNECTING • पुन्हा प्रयत्न सुरू" }
+                    aiResponse.text = when (voiceLanguage) { "hi-IN" -> "J.A.R.V.I.S • आवाज़ सेवा फिर जुड़ रही है...\n\nकृपया प्रतीक्षा करें।"; "en-IN" -> "J.A.R.V.I.S • Reconnecting voice service...\n\nPlease wait."; else -> "J.A.R.V.I.S • Voice सेवा पुन्हा जोडत आहे...\n\nकृपया थोडा वेळ थांबा." }
                 }
                 JarvisWakeWordService.STATE_STOPPED -> {
                     setOrbListening(false)
-                    status.text = "VOICE INPUT STOPPED"
+                    status.text = when (voiceLanguage) { "hi-IN" -> "VOICE INPUT बंद"; "en-IN" -> "VOICE INPUT STOPPED"; else -> "VOICE INPUT थांबले" }
                     val voiceError = intent.getStringExtra(JarvisWakeWordService.EXTRA_VOICE_ERROR).orEmpty()
                     if (voiceError.isNotBlank()) {
-                        aiResponse.text = "J.A.R.V.I.S • Voice सेवा थांबली\n\n$voiceError\n\nसेटिंग्ज दुरुस्त करून पुन्हा Hands-free सुरू करा."
+                        val title = when (voiceLanguage) { "hi-IN" -> "J.A.R.V.I.S • आवाज़ सेवा रुक गई"; "en-IN" -> "J.A.R.V.I.S • VOICE SERVICE STOPPED"; else -> "J.A.R.V.I.S • Voice सेवा थांबली" }
+                        val fix = when (voiceLanguage) { "hi-IN" -> "सेटिंग्स ठीक करके हैंड्स-फ़्री फिर शुरू करें।"; "en-IN" -> "Fix the settings and restart hands-free mode."; else -> "सेटिंग्ज दुरुस्त करून पुन्हा Hands-free सुरू करा." }
+                        aiResponse.text = "$title\n\n$voiceError\n\n$fix"
                     }
                 }
             }
@@ -824,17 +825,73 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openPhotoForScan() {
-        val pick = photoPickerIntent()
+        val hi = voiceLanguage == "hi-IN"
+        val en = voiceLanguage == "en-IN"
+        fun tr(mr: String, hindi: String, english: String) = when { hi -> hindi; en -> english; else -> mr }
+        val cameraIntent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+        val cameraAvailable = cameraIntent.resolveActivity(packageManager) != null
+        val choices = if (cameraAvailable) {
+            arrayOf(tr("कॅमेरा वापरा","कैमरा इस्तेमाल करें","Take a photo"), tr("गॅलरीमधून निवडा","गैलरी से चुनें","Choose from gallery"))
+        } else {
+            arrayOf(tr("गॅलरीमधून निवडा","गैलरी से चुनें","Choose from gallery"))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(tr("JARVIS • फोटो स्कॅन","JARVIS • फोटो स्कैन","JARVIS • Scan a photo"))
+            .setItems(choices) { _, which ->
+                if (cameraAvailable && which == 0) launchCameraForScan(cameraIntent)
+                else launchGalleryForScan()
+            }
+            .setNegativeButton(tr("रद्द करा","रद्द करें","Cancel"), null)
+            .show()
+    }
+
+    private fun launchCameraForScan(cameraIntent: Intent) {
         try {
-            status.text = "WAITING FOR PHOTO TO SCAN"
-            aiResponse.text = "J.A.R.V.I.S • SCAN\n\nगॅलरीमधून फोटो निवडा. JARVIS त्या फोटोतील वस्तू, भाज्या किंवा फळे ओळखण्याचा प्रयत्न करेल."
-            startActivityForResult(Intent.createChooser(pick, "J.A.R.V.I.S • फोटो स्कॅन करा"), 72)
-            log("Opened photo picker from Scan")
+            status.text = when (voiceLanguage) { "hi-IN" -> "कैमरा खुल रहा है"; "en-IN" -> "OPENING CAMERA"; else -> "कॅमेरा उघडत आहे" }
+            aiResponse.text = when (voiceLanguage) {
+                "hi-IN" -> "J.A.R.V.I.S • कैमरा\n\nफोटो लें। फिर JARVIS उसका विश्लेषण करेगा।"
+                "en-IN" -> "J.A.R.V.I.S • CAMERA\n\nTake a photo and JARVIS will analyze it."
+                else -> "J.A.R.V.I.S • कॅमेरा\n\nफोटो काढा. JARVIS त्याचे विश्लेषण करेल."
+            }
+            startActivityForResult(cameraIntent, 73)
+            log("Opened camera for AI photo scan")
         } catch (_: Exception) {
-            status.text = "PHOTO PICKER UNAVAILABLE"
-            speak("फोटो निवडण्याचा पर्याय उपलब्ध नाही.")
+            status.text = when (voiceLanguage) { "hi-IN" -> "कैमरा उपलब्ध नहीं"; "en-IN" -> "CAMERA UNAVAILABLE"; else -> "कॅमेरा उपलब्ध नाही" }
+            Toast.makeText(this, when (voiceLanguage) { "hi-IN" -> "कैमरा नहीं खुला। गैलरी से फोटो चुनें।"; "en-IN" -> "Camera could not open. Choose a photo from gallery."; else -> "कॅमेरा उघडला नाही. गॅलरीमधून फोटो निवडा." }, Toast.LENGTH_LONG).show()
+            launchGalleryForScan()
         }
     }
+
+    private fun launchGalleryForScan() {
+        val pick = photoPickerIntent()
+        try {
+            status.text = when (voiceLanguage) { "hi-IN" -> "फोटो चुनें"; "en-IN" -> "WAITING FOR PHOTO"; else -> "फोटो निवडा" }
+            aiResponse.text = when (voiceLanguage) {
+                "hi-IN" -> "J.A.R.V.I.S • फोटो स्कैन\n\nगैलरी से फोटो चुनें। JARVIS उसमें दिखने वाली चीज़ों को पहचानने की कोशिश करेगा।"
+                "en-IN" -> "J.A.R.V.I.S • PHOTO SCAN\n\nChoose a photo. JARVIS will identify visible objects."
+                else -> "J.A.R.V.I.S • फोटो स्कॅन\n\nगॅलरीमधून फोटो निवडा. JARVIS त्या फोटोतील वस्तू ओळखण्याचा प्रयत्न करेल."
+            }
+            startActivityForResult(Intent.createChooser(pick, "J.A.R.V.I.S • Photo scan"), 72)
+            log("Opened photo picker from Scan")
+        } catch (_: Exception) {
+            status.text = when (voiceLanguage) { "hi-IN" -> "फोटो चयन उपलब्ध नहीं"; "en-IN" -> "PHOTO PICKER UNAVAILABLE"; else -> "फोटो निवड उपलब्ध नाही" }
+            speak(when (voiceLanguage) { "hi-IN" -> "फोटो चुनने का विकल्प उपलब्ध नहीं है।"; "en-IN" -> "Photo picker is unavailable."; else -> "फोटो निवडण्याचा पर्याय उपलब्ध नाही." })
+        }
+    }
+
+    private fun analyzeSelectedPhoto(uri: Uri) {
+        val prompt = when (voiceLanguage) {
+            "hi-IN" -> "इस फोटो का ध्यान से विश्लेषण करें। दिखाई देने वाली वस्तुओं, सब्ज़ियों या फलों के नाम और उनकी स्थिति बताएं। जो स्पष्ट नहीं है उसका अनुमान न लगाएं।"
+            "en-IN" -> "Carefully analyze this photo. Identify visible objects, vegetables or fruits and describe their condition. Do not guess about anything unclear."
+            else -> "या फोटोचे काळजीपूर्वक निरीक्षण करा. दिसणाऱ्या वस्तू, भाज्या किंवा फळांची नावे आणि त्यांची स्थिती सांगा. जे स्पष्ट दिसत नाही त्याबद्दल अंदाज बांधू नका."
+        }
+        aiResponse.text = when (voiceLanguage) { "hi-IN" -> "फोटो का विश्लेषण हो रहा है..."; "en-IN" -> "Analyzing photo..."; else -> "फोटोचे विश्लेषण सुरू आहे..." }
+        status.text = when (voiceLanguage) { "hi-IN" -> "GEMINI AI • फोटो का विश्लेषण"; "en-IN" -> "GEMINI AI • ANALYZING PHOTO"; else -> "GEMINI AI • फोटो विश्लेषण" }
+        log("Photo selected; sending image for AI analysis")
+        askGemini(prompt, uri)
+    }
+
+    private fun photoPickerIntent(): Intent
 
     private fun photoPickerIntent(): Intent {
         // Use Android's privacy-preserving system Photo Picker on Android 13+.
@@ -1648,29 +1705,49 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (resultCode == RESULT_OK) {
                 val uri = data?.data
                 if (uri != null) {
-                    // Keep only read access to the user-selected photo; no gallery-wide permission.
                     try {
                         val readFlag = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        if ((data.flags and readFlag) != 0) {
-                            contentResolver.takePersistableUriPermission(uri, readFlag)
-                        }
+                        if ((data.flags and readFlag) != 0) contentResolver.takePersistableUriPermission(uri, readFlag)
                     } catch (_: SecurityException) {
-                        // Some picker providers issue temporary rather than persistable grants.
+                        // Picker may grant temporary read access only.
                     }
-                    aiResponse.text = "फोटो तपासत आहे..."
-                    status.text = "GEMINI AI • ANALYZING PHOTO"
-                    log("Photo selected; sending image for AI analysis")
-                    askGemini("या फोटोचे निरीक्षण करून मराठीत समजावून सांगा. दिसणाऱ्या वस्तू, भाज्या/फळे असल्यास त्यांची नावे आणि स्थिती सांगा. जे स्पष्ट दिसत नाही त्याबद्दल अंदाज बांधू नका.", uri)
+                    analyzeSelectedPhoto(uri)
                 } else {
-                    status.text = "PHOTO NOT AVAILABLE"
-                    aiResponse.text = "निवडलेला फोटो उघडता आला नाही. कृपया पुन्हा निवडा."
+                    status.text = when (voiceLanguage) { "hi-IN" -> "फोटो उपलब्ध नहीं"; "en-IN" -> "PHOTO UNAVAILABLE"; else -> "फोटो उपलब्ध नाही" }
+                    aiResponse.text = when (voiceLanguage) { "hi-IN" -> "चुना हुआ फोटो नहीं खुला। फिर से चुनें।"; "en-IN" -> "The selected photo could not be opened. Please choose again."; else -> "निवडलेला फोटो उघडता आला नाही. पुन्हा निवडा." }
                 }
             } else {
-                status.text = "PHOTO SELECTION CANCELLED"
-                aiResponse.text = "फोटो निवडणे रद्द केले."
+                status.text = when (voiceLanguage) { "hi-IN" -> "फोटो चयन रद्द"; "en-IN" -> "PHOTO SELECTION CANCELLED"; else -> "फोटो निवड रद्द केली" }
+            }
+        } else if (requestCode == 73) {
+            if (resultCode == RESULT_OK) {
+                val thumbnail = data?.extras?.get("data") as? android.graphics.Bitmap
+                if (thumbnail == null) {
+                    status.text = when (voiceLanguage) { "hi-IN" -> "कैमरे से फोटो नहीं मिला"; "en-IN" -> "CAMERA PHOTO NOT RECEIVED"; else -> "कॅमेऱ्यातून फोटो मिळाला नाही" }
+                    Toast.makeText(this, when (voiceLanguage) { "hi-IN" -> "फोटो फिर से लें या गैलरी से चुनें।"; "en-IN" -> "Retake the photo or choose one from gallery."; else -> "पुन्हा फोटो काढा किंवा गॅलरीमधून निवडा." }, Toast.LENGTH_LONG).show()
+                    return
+                }
+                try {
+                    val photoFile = java.io.File(cacheDir, "jarvis_scan_${System.currentTimeMillis()}.jpg")
+                    java.io.FileOutputStream(photoFile).use { out ->
+                        if (!thumbnail.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)) {
+                            throw IllegalStateException("JPEG compression failed")
+                        }
+                    }
+                    thumbnail.recycle()
+                    // Cache URI is private to this app and read by ContentResolver for Gemini upload.
+                    analyzeSelectedPhoto(Uri.fromFile(photoFile))
+                } catch (e: Exception) {
+                    status.text = when (voiceLanguage) { "hi-IN" -> "फोटो सेव नहीं हुआ"; "en-IN" -> "PHOTO SAVE FAILED"; else -> "फोटो जतन झाला नाही" }
+                    Toast.makeText(this, e.message ?: "Could not prepare photo", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                status.text = when (voiceLanguage) { "hi-IN" -> "कैमरा रद्द"; "en-IN" -> "CAMERA CANCELLED"; else -> "कॅमेरा रद्द केला" }
             }
         }
     }
+
+    private fun showAccessibilityDisclosure()
 
     private fun showAccessibilityDisclosure() {
         AlertDialog.Builder(this)
