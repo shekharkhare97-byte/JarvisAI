@@ -45,8 +45,11 @@ object JarvisSpeakerIdentity {
     @Volatile private var manager: SpeakerEmbeddingManager? = null
     @Volatile private var initializedModelPath: String? = null
 
-    fun hasProfile(context: Context): Boolean =
-        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("ciphertext", null).isNullOrBlank()
+    fun hasProfile(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return !prefs.getString("iv", null).isNullOrBlank() &&
+            !prefs.getString("ciphertext", null).isNullOrBlank()
+    }
 
     fun enroll(
         context: Context,
@@ -101,8 +104,17 @@ object JarvisSpeakerIdentity {
     }
 
     fun deleteProfile(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        // Clear encrypted data before deleting its wrapping key.
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         synchronized(this) { manager?.remove(OWNER) }
+        try {
+            KeyStore.getInstance("AndroidKeyStore").apply {
+                load(null)
+                if (containsAlias(KEY_ALIAS)) deleteEntry(KEY_ALIAS)
+            }
+        } catch (e: Exception) {
+            throw IllegalStateException("Voice profile key हटवता आला नाही: ${e.message ?: "अज्ञात त्रुटी"}", e)
+        }
     }
 
     private fun ensureModel(context: Context, progress: (String) -> Unit): File {
