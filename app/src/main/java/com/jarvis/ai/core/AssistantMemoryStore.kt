@@ -8,6 +8,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Durable, on-device activity memory for completed and pending assistant tasks.
@@ -122,6 +124,50 @@ class AssistantMemoryStore(context: Context) :
 
     fun savedNotes(limit: Int = 50): List<ActivityRecord> =
         readEvents("kind=?", arrayOf("personal_note"), limit.coerceIn(1, 100))
+
+    fun exportPersonalNotesJson(): String {
+        val notes = JSONArray()
+        savedNotes(100).forEach { note ->
+            if (!containsCredentialLikeText(note.title)) {
+                notes.put(JSONObject()
+                    .put("title", note.title)
+                    .put("occurred_at", note.occurredAt))
+            }
+        }
+        return JSONObject()
+            .put("format", "JARVIS_PERSONAL_MEMORIES")
+            .put("version", 1)
+            .put("notes", notes)
+            .toString()
+    }
+
+    fun importPersonalNotesJson(json: String): Int {
+        if (json.length > 1_000_000) throw IllegalArgumentException("Backup file is too large.")
+        val root = JSONObject(json)
+        if (root.optString("format") != "JARVIS_PERSONAL_MEMORIES" ||
+            root.optInt("version", -1) != 1) {
+            throw IllegalArgumentException("This is not a supported JARVIS memory backup.")
+        }
+        val items = root.optJSONArray("notes") ?: JSONArray()
+        if (items.length() > 500) throw IllegalArgumentException("Backup contains too many notes.")
+        val existing = savedNotes(100).map { it.title.lowercase() }.toMutableSet()
+        var imported = 0
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            val title = item.optString("title").trim().take(500)
+            if (title.isBlank() || containsCredentialLikeText(title) ||
+                !existing.add(title.lowercase())) continue
+            rememberNote(title, item.optLong("occurred_at", System.currentTimeMillis()))
+            imported++
+        }
+        return imported
+    }
+
+    private fun containsCredentialLikeText(value: String): Boolean {
+        val lower = value.lowercase()
+        return listOf("password", "पासवर्ड", "upi pin", "cvv", "otp", "ओटीपी",
+            "पिन", "pin code", "bank password").any(lower::contains)
+    }
 
     fun clearPersonalNotes(): Int =
         writableDatabase.delete("activity_log", "kind=?", arrayOf("personal_note"))

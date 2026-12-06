@@ -63,6 +63,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     @Volatile private var continuousVoiceMode = false
     private var voiceLanguage = "mr-IN"
     private var pendingTorchOn: Boolean? = null
+    private var pendingMemoryBackupPayload: String? = null
     private var orbRing: View? = null
     private var orbCore: TextView? = null
     private var orbCaption: TextView? = null
@@ -1900,6 +1901,45 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             } else {
                 status.text = when (voiceLanguage) { "hi-IN" -> "कैमरा रद्द"; "en-IN" -> "CAMERA CANCELLED"; else -> "कॅमेरा रद्द केला" }
             }
+        } else if (requestCode == 7401) {
+            if (resultCode == RESULT_OK && data?.data != null) {
+                val uri = data.data!!
+                try {
+                    val payload = pendingMemoryBackupPayload ?: throw IllegalStateException("Backup data is missing.")
+                    contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(payload) }
+                        ?: throw IllegalStateException("Could not write the backup file.")
+                    pendingMemoryBackupPayload = null
+                    Toast.makeText(this, "Encrypted personal-memory backup saved.", Toast.LENGTH_LONG).show()
+                    log("Encrypted personal-memory backup exported")
+                } catch (e: Exception) {
+                    Toast.makeText(this, e.message ?: "Backup save failed.", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                pendingMemoryBackupPayload = null
+            }
+        } else if (requestCode == 7402) {
+            if (resultCode == RESULT_OK && data?.data != null) {
+                try {
+                    val uri = data.data!!
+                    val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > 2_000_000) throw IllegalArgumentException("Backup file is too large.")
+                            out.write(buffer, 0, read)
+                        }
+                        out.toByteArray()
+                    } ?: throw IllegalStateException("Could not read backup file.")
+                    pendingMemoryBackupPayload = bytes.toString(Charsets.UTF_8)
+                    promptMemoryBackupPassword(true)
+                } catch (e: Exception) {
+                    Toast.makeText(this, e.message ?: "Backup file could not be read.", Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 
@@ -2718,6 +2758,60 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         return listOf(personalNotes, taskNotes).filter { it.isNotBlank() }.joinToString("\n")
     }
 
+    private fun promptMemoryBackupPassword(restore: Boolean) {
+        val hi = voiceLanguage == "hi-IN"
+        val en = voiceLanguage == "en-IN"
+        fun tr(mr: String, hindi: String, english: String) = when { hi -> hindi; en -> english; else -> mr }
+        val password = EditText(this).apply {
+            hint = tr("Backup पासफ्रेज (किमान 8 अक्षरे)","Backup पासफ़्रेज़ (कम से कम 8 अक्षर)","Backup passphrase (at least 8 characters)")
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (restore) tr("Backup उघडा","Backup खोलें","Unlock backup") else tr("Encrypted Backup","Encrypted Backup","Create encrypted backup"))
+            .setView(password)
+            .setNegativeButton(tr("रद्द करा","रद्द करें","Cancel"), null)
+            .setPositiveButton(if (restore) tr("Restore","Restore","Restore") else tr("पुढे","आगे","Continue")) { _, _ ->
+                val passphrase = password.text.toString()
+                try {
+                    if (restore) {
+                        val encrypted = pendingMemoryBackupPayload ?: throw IllegalStateException("Backup file is missing.")
+                        val plain = com.jarvis.ai.core.MemoryBackupCrypto.decrypt(encrypted, passphrase)
+                        val count = taskMemory.importPersonalNotesJson(plain)
+                        pendingMemoryBackupPayload = null
+                        Toast.makeText(this, tr("$count आठवणी Restore केल्या.","$count यादें Restore हुईं.","Restored $count memories."), Toast.LENGTH_LONG).show()
+                        log("Personal memories restored from encrypted backup")
+                    } else {
+                        pendingMemoryBackupPayload = com.jarvis.ai.core.MemoryBackupCrypto.encrypt(
+                            taskMemory.exportPersonalNotesJson(), passphrase
+                        )
+                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_TITLE, "jarvis-memory-backup.json")
+                        }
+                        startActivityForResult(intent, 7401)
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(this, e.message ?: tr("Backup मध्ये अडचण आली.","Backup में समस्या आई।","Backup operation failed."), Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    private fun chooseMemoryBackupFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+        }
+        try {
+            startActivityForResult(intent, 7402)
+        } catch (_: Exception) {
+            Toast.makeText(this, "File picker उपलब्ध नाही.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showMemoriesDialog() {
         val hi = voiceLanguage == "hi-IN"
         val en = voiceLanguage == "en-IN"
@@ -2742,6 +2836,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val history = if (saved.isEmpty()) tr("अजून कोणतीही आठवण सेव्ह केलेली नाही.","अभी तक कोई याद सेव नहीं है।","No memories saved yet.") else
                 saved.asReversed().joinToString("\\n") { "• $it" }
             addView(text(history, 14, Color.rgb(220, 228, 242), false, Gravity.START).apply { setPadding(0, dp(16), 0, dp(8)) })
+            addView(actionButton(tr("Encrypted Backup तयार करा","Encrypted Backup बनाएँ","Create encrypted backup"), false) {
+                promptMemoryBackupPassword(false)
+            })
+            addView(actionButton(tr("Backup Restore करा","Backup Restore करें","Restore backup"), false) {
+                chooseMemoryBackupFile()
+            })
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle("✦  JARVIS • " + tr("आठवणी","यादें","Memories"))
