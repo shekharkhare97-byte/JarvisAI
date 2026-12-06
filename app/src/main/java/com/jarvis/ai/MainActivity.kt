@@ -51,6 +51,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     @Volatile private var activeSpeechId: String? = null
     private var recognizer: SpeechRecognizer? = null
     private val voiceHandler = Handler(Looper.getMainLooper())
+    private val deviceStatusHandler = Handler(Looper.getMainLooper())
+    private val deviceStatusRefresh = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            updateDeviceStatus()
+            deviceStatusHandler.postDelayed(this, 15_000L)
+        }
+    }
     @Volatile private var continuousVoiceMode = false
     private var voiceLanguage = "mr-IN"
     private var pendingTorchOn: Boolean? = null
@@ -157,6 +165,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onStop() {
+        deviceStatusHandler.removeCallbacks(deviceStatusRefresh)
         if (voiceStateReceiverRegistered) {
             try { unregisterReceiver(voiceStateReceiver) } catch (_: Exception) {}
             voiceStateReceiverRegistered = false
@@ -166,6 +175,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        deviceStatusHandler.removeCallbacks(deviceStatusRefresh)
+        updateDeviceStatus()
+        deviceStatusHandler.postDelayed(deviceStatusRefresh, 15_000L)
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
         val voiceModeEnabled = prefs.getBoolean("wake_word_enabled", false) ||
             prefs.getBoolean("conversation_mode_enabled", false)
