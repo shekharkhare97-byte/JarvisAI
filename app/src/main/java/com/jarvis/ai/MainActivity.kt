@@ -2201,14 +2201,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     1 -> requestWakeWordPermissionIfNeeded()
                     2 -> try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
                     3 -> if (!microphone) requestWakeWordPermissionIfNeeded() else startVoiceServiceWithCallSafetyPrompt()
-                    4 -> openTextToSpeechSettings()
-                    5 -> try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) { showNotificationCenter() }
-                    6 -> configureMessageAnnouncements()
-                    7 -> showAccessibilityDisclosure()
-                    8 -> openPhotoForScan()
-                    9 -> showMemoriesDialog()
-                    10 -> requestCallPhonePermission()
-                    11 -> openBackgroundBatterySettings()
+                    4 -> if (speakerProfileReady) testSpeakerIdentity() else showSpeakerEnrollment()
+                    5 -> openTextToSpeechSettings()
+                    6 -> try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) { showNotificationCenter() }
+                    7 -> configureMessageAnnouncements()
+                    8 -> showAccessibilityDisclosure()
+                    9 -> openPhotoForScan()
+                    10 -> showMemoriesDialog()
+                    11 -> requestCallPhonePermission()
+                    12 -> openBackgroundBatterySettings()
                 }
             }
             .setNegativeButton(tr("बंद करा","बंद करें","Close"), null)
