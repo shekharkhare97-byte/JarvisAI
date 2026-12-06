@@ -212,7 +212,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         ).firstOrNull()
         if (preferred != null) engine.voice = preferred else engine.language = locale
         engine.setSpeechRate(1.06f)
-        engine.setPitch(1.03f)
+        engine.setPitch(1.08f)
     }
 
     private fun cleanSpeechText(value: String): String = value

@@ -2097,18 +2097,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 it.quality >= android.speech.tts.Voice.QUALITY_NORMAL -> "standard quality"
                 else -> "basic quality"
             }
-            "${it.name} • $quality • ${if (it.isNetworkConnectionRequired) "online" else "offline"}"
+            "${it.name} • $quality • ${if (it.isNetworkConnectionRequired) "online (may sound richer; needs internet)" else "offline (faster response)"}"
         }.toTypedArray()
         val saved = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_name", null)
         val selected = voices.indexOfFirst { it.name == saved }.coerceAtLeast(0)
-        AlertDialog.Builder(this).setTitle("J.A.R.V.I.S • Choose voice")
+        AlertDialog.Builder(this).setTitle("J.A.R.V.I.S • Natural voice")
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 try {
                     engine.voice = voices[which]
                     getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                         .putString("voice_name", voices[which].name).apply()
-                    engine.setSpeechRate(0.96f)
-                    engine.setPitch(1.0f)
+                    engine.setSpeechRate(1.06f)
+                    engine.setPitch(1.08f)
                     status.text = "VOICE SELECTED"
                     log("Installed speech voice selected: ${voices[which].name}")
                     restartActiveVoiceListenerForSettingsChange()
