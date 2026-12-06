@@ -249,7 +249,7 @@ class AssistantMemoryStore(context: Context) :
             "debit card number", "bank account number"
         )
         if (sensitiveWords.any(lower::contains)) return true
-        return Regex("""\\bpin\\b|\\bpin code\\b|\\bपासकोड\\b""")
+        return Regex("""\bpin\b|\bpin code\b|\bपासकोड\b""")
             .containsMatchIn(lower)
     }
 
