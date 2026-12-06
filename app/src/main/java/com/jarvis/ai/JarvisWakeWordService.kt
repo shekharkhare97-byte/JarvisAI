@@ -333,11 +333,11 @@ class JarvisWakeWordService : Service() {
                 updateNotification(if (conversationMode) "संभाषण सुरू • बोला" else "ऐकत आहे • Hey JARVIS")
             }
         } catch (e: Exception) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putBoolean(KEY_ENABLED, false)
-                .putBoolean(KEY_CONVERSATION, false)
-                .apply()
-            stopSelf()
+            // Surface foreground-service/provider startup failures in the dashboard
+            // and release any wake lock or recognizer state consistently.
+            stopVoiceModeWithMessage(
+                "Hey JARVIS microphone service सुरू झाले नाही • App पुन्हा उघडा, Microphone परवानगी आणि फोनच्या Battery settings तपासा"
+            )
             Toast.makeText(this, "Hey JARVIS microphone service सुरू झाले नाही.", Toast.LENGTH_LONG).show()
         }
         return START_STICKY
@@ -396,18 +396,10 @@ class JarvisWakeWordService : Service() {
                     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
                         android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         // Permission may be revoked while the microphone service is active.
-                        // Do not retry forever or keep a foreground mic notification alive.
-                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                            .putBoolean(KEY_ENABLED, false)
-                            .putBoolean(KEY_CONVERSATION, false)
-                            .apply()
-                        handler.removeCallbacksAndMessages(null)
-                        try { recognizer?.destroy() } catch (_: Exception) {}
-                        recognizer = null
-                        releaseCpuWakeLock()
-                        broadcastVoiceState(STATE_STOPPED)
-                        stopForeground(true)
-                        stopSelf()
+                        // Stop cleanly and tell the dashboard exactly what the user must fix.
+                        stopVoiceModeWithMessage(
+                            "Microphone परवानगी काढून घेतली आहे • App Settings मध्ये Microphone Allow करा आणि पुन्हा Hands-free सुरू करा"
+                        )
                         return
                     }
                     val voiceModeActive = getSharedPreferences(PREFS, MODE_PRIVATE).let { prefs ->
