@@ -2277,6 +2277,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun restoreOrbAfterSpeech() {
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        val handsFreeEnabled = prefs.getBoolean("wake_word_enabled", false) ||
+            prefs.getBoolean("conversation_mode_enabled", false)
+        setOrbListening(handsFreeEnabled)
+        if (::status.isInitialized) {
+            status.text = if (handsFreeEnabled) "HANDS-FREE • JARVIS ऐकत आहे" else "JARVIS • READY"
+        }
+    }
+
     override fun onInit(result: Int) {
         if (result == TextToSpeech.SUCCESS) {
             configureJarvisVoice()
@@ -2288,15 +2298,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 }
                 override fun onDone(utteranceId: String?) {
-                    if (utteranceId == "jarvis") runOnUiThread {
-                        if (::status.isInitialized) status.text = "JARVIS • READY"
-                        setOrbListening(false)
-                    }
+                    if (utteranceId == "jarvis") runOnUiThread { restoreOrbAfterSpeech() }
                 }
                 override fun onError(utteranceId: String?) {
                     if (utteranceId == "jarvis") runOnUiThread {
                         if (::status.isInitialized) status.text = "VOICE OUTPUT ERROR"
-                        setOrbListening(false)
+                        restoreOrbAfterSpeech()
                     }
                     log("Text-to-speech playback error")
                 }
