@@ -349,8 +349,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                 return
             }
             when {
-                low in setOf("हो", "होय", "कर", "लाव", "लावा", "yes", "yeah", "yep", "confirm", "कॉल कर", "फोन लाव") ||
-                    low.startsWith("हो ") || low.startsWith("होय ") || low.startsWith("yes ") -> {
+                // A pending call must be confirmed with a clear affirmative phrase.
+                // Generic words such as "कर" or "yes ..." can occur in unrelated
+                // speech, so they must never authorize dialing by themselves.
+                low in setOf(
+                    "हो", "होय", "yes", "yeah", "yep", "confirm",
+                    "हो कॉल कर", "हो फोन लाव", "हो कॉल लावा",
+                    "yes call", "yes please call", "confirm call"
+                ) -> {
                     val displayName = callPrefs.getString("pending_call_name", pendingCall) ?: pendingCall
                     callPrefs.edit().remove("pending_call_number").remove("pending_call_name")
                         .remove("pending_call_requested_at").apply()
@@ -358,7 +364,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     return
                 }
                 low in setOf("नाही", "नको", "रद्द", "cancel", "no", "don't", "stop") ||
-                    low.startsWith("नाही ") || low.startsWith("नको ") || low.startsWith("no ") || low.startsWith("cancel ") -> {
+                    low.startsWith("नाही ") || low.startsWith("नको ") || low == "no please" || low == "cancel call" -> {
                     callPrefs.edit().remove("pending_call_number").remove("pending_call_name")
                         .remove("pending_call_requested_at").apply()
                     speakAndResume("ठीक आहे सर, कॉल रद्द केला.")
