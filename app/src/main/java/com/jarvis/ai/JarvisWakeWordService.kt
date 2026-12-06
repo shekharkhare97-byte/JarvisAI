@@ -598,9 +598,12 @@ class JarvisWakeWordService : Service() {
         // Do not wake merely because a TV/video sentence mentions "Jarvis"
         // later in the sentence. This reduces ambient false activations;
         // it is not speaker authentication and cannot prove who is speaking.
+        // Require an explicit attention phrase. A bare name at the start of
+        // television dialogue (for example, "Jarvis, ...") is too easy to
+        // mistake for a command. Speaker identity is still not verified.
         val wakeWords = listOf(
             "hey jarvis", "हे जार्विस", "ए जार्विस", "हॅलो जार्विस",
-            "jarvis", "जार्विस", "जर्विस", "जार्वीस"
+            "हाय जार्विस", "हॅय जार्विस"
         )
         val wake = wakeWords.any { phrase ->
             normalized == phrase || normalized.startsWith("$phrase ")
