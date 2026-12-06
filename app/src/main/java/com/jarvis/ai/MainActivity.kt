@@ -373,6 +373,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun buildDashboard() {
+        val isHindi = voiceLanguage == "hi-IN"
+        val isEnglish = voiceLanguage == "en-IN"
+        val uiLocale = when (voiceLanguage) {
+            "hi-IN" -> Locale("hi", "IN")
+            "en-IN" -> Locale("en", "IN")
+            else -> Locale("mr", "IN")
+        }
+        fun ui(mr: String, hi: String, en: String) = when {
+            isHindi -> hi
+            isEnglish -> en
+            else -> mr
+        }
         val pageBg = Color.rgb(3, 4, 8)
         val ink = Color.rgb(245, 247, 255)
         val blue = Color.rgb(65, 155, 255)
@@ -473,17 +485,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val greetWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greetingText = when {
-            hour < 12 -> "Good morning,"
-            hour < 17 -> "Good afternoon,"
-            else -> "Good evening,"
+            hour < 12 -> ui("शुभ सकाळ,","सुप्रभात,","Good morning,")
+            hour < 17 -> ui("शुभ दुपार,","नमस्कार,","Good afternoon,")
+            else -> ui("शुभ संध्याकाळ,","शुभ संध्या,","Good evening,")
         }
         greetWords.addView(text(greetingText, 21, Color.rgb(185, 199, 226), true, Gravity.START))
-        greetWords.addView(text("How can I help?", 27, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
-        greetWords.addView(text("Your voice-first AI companion", 12, Color.rgb(132, 151, 181), false, Gravity.START).apply {
+        greetWords.addView(text(ui("मी काय मदत करू?","मैं क्या मदद करूँ?","How can I help?"), 27, ink, true, Gravity.START).apply { setPadding(0, dp(3), 0, 0) })
+        greetWords.addView(text(ui("तुमचा आवाजावर चालणारा AI साथी","आपका आवाज़ से चलने वाला AI साथी","Your voice-first AI companion"), 12, Color.rgb(132, 151, 181), false, Gravity.START).apply {
             setPadding(0, dp(6), 0, 0)
         })
         greeting.addView(greetWords, LinearLayout.LayoutParams(0, dp(92), 1f))
-        val energy = text("✦  JARVIS\nREADY", 14, ink, true, Gravity.CENTER).apply {
+        val energy = text("✦  JARVIS\n" + ui("तयार","तैयार","READY"), 14, ink, true, Gravity.CENTER).apply {
             background = cardBackground(25)
             elevation = dp(7).toFloat()
             setPadding(dp(18), dp(10), dp(18), dp(10))
@@ -537,7 +549,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         orbArea.addView(orb, FrameLayout.LayoutParams(dp(184), dp(184), Gravity.CENTER))
         orbCore = orb
-        orbCaption = text("READY WHEN YOU ARE", 10, Color.rgb(111, 177, 235), true, Gravity.CENTER).apply {
+        orbCaption = text(ui("तुमच्या आदेशाची वाट पाहतोय","आपके आदेश की प्रतीक्षा","READY WHEN YOU ARE"), 10, Color.rgb(111, 177, 235), true, Gravity.CENTER).apply {
             letterSpacing = 0.18f
         }
         orbArea.addView(orbCaption, FrameLayout.LayoutParams(-1, dp(28), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -562,17 +574,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(orbArea)
 
         val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        quick.addView(pill("Gaane", "♫") { runCommand("गाणी लावा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { rightMargin = dp(6) })
-        quick.addView(pill("Padhai", "▤") { runCommand("अभ्यासासाठी मदत करा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
-        quick.addView(pill("Journal", "✎") { runCommand("माझे journal उघडा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { leftMargin = dp(6) })
+        quick.addView(pill(ui("गाणी","गाने","Music"), "♫") { runCommand("गाणी लावा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { rightMargin = dp(6) })
+        quick.addView(pill(ui("अभ्यास","पढ़ाई","Study"), "▤") { runCommand("अभ्यासासाठी मदत करा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
+        quick.addView(pill(ui("दैनंदिनी","डायरी","Journal"), "✎") { runCommand("माझे journal उघडा") }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { leftMargin = dp(6) })
         page.addView(quick)
 
         val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val now = SimpleDateFormat("d", Locale.getDefault()).format(Date())
-        val day = SimpleDateFormat("EEE, MMM", Locale.getDefault()).format(Date())
-        val weatherTile = infoTile("✦", "Quick Ask", "Ask JARVIS", "Tap to start voice").apply { setOnClickListener { listen() } }; tiles.addView(weatherTile, LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
+        val day = SimpleDateFormat("EEE, MMM", uiLocale).format(Date())
+        val weatherTile = infoTile("✦", ui("विचारा","पूछें","Quick Ask"), ui("JARVIS ला विचारा","JARVIS से पूछें","Ask JARVIS"), ui("बोलण्यासाठी टॅप करा","बोलने के लिए टैप करें","Tap to start voice")).apply { setOnClickListener { listen() } }; tiles.addView(weatherTile, LinearLayout.LayoutParams(0, dp(174), 1f).apply { rightMargin = dp(6); topMargin = dp(18) })
         tiles.addView(infoTile("▣", "Aaj", now, day), LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(3); rightMargin = dp(3); topMargin = dp(18) })
-        tiles.addView(infoTile("✦", "Talk to JARVIS", "Ready", "Tap to start voice").apply { setOnClickListener { listen() } }, LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(6); topMargin = dp(18) })
+        tiles.addView(infoTile("✦", ui("JARVIS शी बोला","JARVIS से बात करें","Talk to JARVIS"), ui("तयार","तैयार","Ready"), ui("बोलण्यासाठी टॅप करा","बोलने के लिए टैप करें","Tap to start voice")).apply { setOnClickListener { listen() } }, LinearLayout.LayoutParams(0, dp(174), 1f).apply { leftMargin = dp(6); topMargin = dp(18) })
         page.addView(tiles)
 
         val chatRow = LinearLayout(this).apply {
@@ -588,7 +600,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         chatRow.addView(text("♧", 22, Color.rgb(150, 174, 210), false, Gravity.CENTER), LinearLayout.LayoutParams(dp(32), dp(54)))
         command = EditText(this).apply {
-            hint = "JARVIS se kuch bhi poochho..."
+            hint = ui("JARVIS ला काहीही विचारा...","JARVIS से कुछ भी पूछें...","Ask JARVIS anything...")
             setHintTextColor(Color.rgb(130, 145, 172))
             setTextColor(ink)
             textSize = 16f
@@ -614,14 +626,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         chatRow.addView(send, LinearLayout.LayoutParams(dp(54), dp(54)))
         page.addView(chatRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
 
-        aiResponse = text("JARVIS ka jawab yahan dikhega...", 14, ink, false, Gravity.START).apply {
+        aiResponse = text(ui("JARVIS चे उत्तर येथे दिसेल...","JARVIS का जवाब यहाँ दिखेगा...","JARVIS's response will appear here..."), 14, ink, false, Gravity.START).apply {
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = cardBackground(18)
         }
         page.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        status = text("●  SYSTEM ONLINE", 12, Color.rgb(77, 220, 154), true, Gravity.CENTER)
+        status = text("●  " + ui("सिस्टम सुरू आहे","सिस्टम चालू है","SYSTEM ONLINE"), 12, Color.rgb(77, 220, 154), true, Gravity.CENTER)
         page.addView(status, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(8) })
-        accessibilityStatus = text("●  Phone Control: Setup pending", 11, Color.rgb(160, 174, 198), true, Gravity.CENTER)
+        accessibilityStatus = text("●  " + ui("फोन नियंत्रण: सेटअप बाकी","फोन नियंत्रण: सेटअप बाकी","Phone Control: Setup pending"), 11, Color.rgb(160, 174, 198), true, Gravity.CENTER)
         page.addView(accessibilityStatus, LinearLayout.LayoutParams(-1, dp(24)))
         activityLog = text("JARVIS ready", 10, Color.rgb(160, 174, 198), false, Gravity.CENTER)
 
@@ -629,9 +641,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         network = text("--", 12, ink, true, Gravity.CENTER)
         val deviceLine = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            addView(text("Battery  ", 12, Color.rgb(160, 174, 198), false, Gravity.CENTER))
+            addView(text(ui("बॅटरी  ","बैटरी  ","Battery  "), 12, Color.rgb(160, 174, 198), false, Gravity.CENTER))
             addView(battery)
-            addView(text("     Network  ", 12, Color.rgb(160, 174, 198), false, Gravity.CENTER))
+            addView(text(ui("     नेटवर्क  ","     नेटवर्क  ","     Network  "), 12, Color.rgb(160, 174, 198), false, Gravity.CENTER))
             addView(network)
         }
         page.addView(deviceLine, LinearLayout.LayoutParams(-1, dp(34)))
@@ -643,7 +655,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             elevation = dp(12).toFloat()
             setPadding(dp(5), dp(7), dp(5), dp(7))
         }
-        val navItems = listOf("⌂\nHome", "◎\nScan", "🎙\nMic", "✿\nYaadein", "▣\nChat")
+        val navItems = listOf("⌂\n"+ui("मुख्य","होम","Home"), "◎\n"+ui("स्कॅन","स्कैन","Scan"), "🎙\n"+ui("माइक","माइक","Mic"), "✿\n"+ui("आठवणी","यादें","Memories"), "▣\n"+ui("चॅट","चैट","Chat"))
         val navViews = mutableListOf<TextView>()
         fun paintNavSelection(selectedIndex: Int) {
             navViews.forEachIndexed { itemIndex, navItem ->
