@@ -317,13 +317,20 @@ object JarvisSpeakerIdentity {
             bytes.putInt(vector.size)
             vector.forEach(bytes::putFloat)
         }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val encrypted = cipher.doFinal(bytes.array())
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .apply()
+        val rawProfile = bytes.array()
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+            val encrypted = cipher.doFinal(rawProfile)
+            val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                .commit()
+            check(saved) { "Encrypted voice profile फोनमध्ये सेव्ह करता आला नाही." }
+            encrypted.fill(0)
+        } finally {
+            rawProfile.fill(0)
+        }
     }
 
     private fun readEncrypted(context: Context, expectedDimension: Int): List<FloatArray> {
