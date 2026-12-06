@@ -246,6 +246,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             override fun onDone(id: String?) {
                 if (id == utteranceId) finishOnce()
             }
+            override fun onStop(id: String?, interrupted: Boolean) {
+                if (id == utteranceId) finishOnce()
+            }
             @Deprecated("Deprecated in Java")
             override fun onError(id: String?) {
                 if (id == utteranceId) finishOnce()
