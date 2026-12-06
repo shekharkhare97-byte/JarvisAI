@@ -891,8 +891,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         askGemini(prompt, uri)
     }
 
-    private fun photoPickerIntent(): Intent
-
     private fun photoPickerIntent(): Intent {
         // Use Android's privacy-preserving system Photo Picker on Android 13+.
         // Older supported devices use the Storage Access Framework without broad
