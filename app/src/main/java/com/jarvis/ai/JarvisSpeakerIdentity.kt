@@ -269,7 +269,7 @@ object JarvisSpeakerIdentity {
             check(magnitude.isFinite() && magnitude > 1.0e-8) {
                 "आवाजाचा नमुना ओळखण्यासाठी पुरेसा स्पष्ट नाही."
             }
-            embedding
+            return embedding
         } finally {
             try { if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop() } catch (_: Exception) {}
             recorder.release()
