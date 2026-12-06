@@ -105,7 +105,9 @@ object JarvisSpeakerIdentity {
 
     fun deleteProfile(context: Context) {
         // Clear encrypted data before deleting its wrapping key.
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()) {
+            "Encrypted voice profile हटवता आला नाही."
+        }
         synchronized(this) { manager?.remove(OWNER) }
         try {
             KeyStore.getInstance("AndroidKeyStore").apply {
