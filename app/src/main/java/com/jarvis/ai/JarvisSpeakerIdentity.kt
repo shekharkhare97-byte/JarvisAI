@@ -32,7 +32,7 @@ object JarvisSpeakerIdentity {
     private const val RECORD_MILLIS = 4200L
     private const val MODEL_FILE = "jarvis-speaker-eres2net.onnx"
     private const val MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
-    private const val MODEL_SHA256 = "c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee"
+    private const val MODEL_SHA256 = "c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
     private const val KEY_ALIAS = "jarvis_owner_voice_embedding_v1"
     private const val PREFS = "jarvis_voice_identity"
     private const val OWNER = "jarvis-owner"
