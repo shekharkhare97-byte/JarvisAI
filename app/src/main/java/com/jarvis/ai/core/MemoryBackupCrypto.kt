@@ -16,6 +16,7 @@ object MemoryBackupCrypto {
     private const val MAX_BACKUP_CHARS = 2_000_000
 
     fun encrypt(plainText: String, passphrase: String): String {
+        require(plainText.toByteArray(Charsets.UTF_8).size <= 1_500_000) { "Memory backup is too large." }
         require(passphrase.length >= 8) { "Use a backup passphrase with at least 8 characters." }
         val random = SecureRandom()
         val salt = ByteArray(16).also(random::nextBytes)
@@ -64,7 +65,7 @@ object MemoryBackupCrypto {
         return try {
             val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
                 .generateSecret(spec).encoded
-            SecretKeySpec(bytes, "AES")
+            try { SecretKeySpec(bytes, "AES") } finally { bytes.fill(0) }
         } finally {
             spec.clearPassword()
         }
