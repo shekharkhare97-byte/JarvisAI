@@ -339,22 +339,34 @@ class PhoneAccessibilityService : AccessibilityService() {
         val callPrefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
         val pendingCall = callPrefs.getString("pending_call_number", null)
         if (!pendingCall.isNullOrBlank()) {
+            val requestedAt = callPrefs.getLong("pending_call_requested_at", 0L)
+            val isExpired = requestedAt <= 0L ||
+                System.currentTimeMillis() - requestedAt > 60_000L
+            if (isExpired) {
+                callPrefs.edit().remove("pending_call_number").remove("pending_call_name")
+                    .remove("pending_call_requested_at").apply()
+                speakAndResume("सर, कॉलची परवानगी विचारून 60 सेकंद झाले. सुरक्षिततेसाठी जुनी विनंती रद्द केली आहे. पुन्हा कॉल सांगाल का?")
+                return
+            }
             when {
-                low in setOf("हो", "होय", "कर", "लाव", "लावा", "yes", "yeah", "yep", "confirm", "call", "कॉल कर", "फोन लाव") ||
+                low in setOf("हो", "होय", "कर", "लाव", "लावा", "yes", "yeah", "yep", "confirm", "कॉल कर", "फोन लाव") ||
                     low.startsWith("हो ") || low.startsWith("होय ") || low.startsWith("yes ") -> {
                     val displayName = callPrefs.getString("pending_call_name", pendingCall) ?: pendingCall
-                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
+                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name")
+                        .remove("pending_call_requested_at").apply()
                     speakThen("ठीक आहे सर, $displayName यांना कॉल लावत आहे.") { callPhoneNumber(pendingCall) }
                     return
                 }
                 low in setOf("नाही", "नको", "रद्द", "cancel", "no", "don't", "stop") ||
                     low.startsWith("नाही ") || low.startsWith("नको ") || low.startsWith("no ") || low.startsWith("cancel ") -> {
-                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
+                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name")
+                        .remove("pending_call_requested_at").apply()
                     speakAndResume("ठीक आहे सर, कॉल रद्द केला.")
                     return
                 }
                 else -> {
-                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name").apply()
+                    callPrefs.edit().remove("pending_call_number").remove("pending_call_name")
+                        .remove("pending_call_requested_at").apply()
                 }
             }
         }
@@ -990,7 +1002,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                 arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
                 while (cursor.moveToNext() && !found) {
                     val saved = cursor.getString(0).orEmpty().filter { it.isDigit() }.takeLast(10)
-                    found = saved.length >= 7 && (saved == wanted || saved.endsWith(wanted) || wanted.endsWith(saved))
+                    // Compare full last-10-digit numbers only; partial suffix matches
+                    // can accidentally select a different contact.
+                    found = wanted.length == 10 && saved.length == 10 && saved == wanted
                 }
             }
             found
@@ -1011,6 +1025,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE).edit()
                     .putString("pending_call_number", number)
                     .putString("pending_call_name", displayName)
+                    .putLong("pending_call_requested_at", System.currentTimeMillis())
                     .apply()
                 speakAndResume("हो सर, $displayName हा नंबर Contacts मध्ये सापडला. आता कॉल लावू का? हो किंवा नाही सांगा.")
             }
@@ -1063,17 +1078,20 @@ class PhoneAccessibilityService : AccessibilityService() {
         try {
             if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
                 startActivity(Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                speak("Calling $number")
+                recordActionOutcome("Call contact", "requested", "Android accepted the call intent; connection is not verified")
+                speak("कॉलची विनंती फोनला दिली आहे. कॉल जोडला गेला आहे याची मला खात्री नाही.")
             } else {
                 // If direct-call permission was not granted, open the dialer without placing the call.
                 startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                speak("Dialer opened. Please tap call to continue.")
+                recordActionOutcome("Call contact", "awaiting_user", "Dialer opened; user must tap Call")
+                speak("Dialer उघडला आहे. कॉल करण्यासाठी तुम्ही Call दाबा.")
             }
         } catch (_: SecurityException) {
             startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             speak("Dialer opened. Please tap call to continue.")
         } catch (_: Exception) {
-            speak("Could not open phone dialer")
+            recordActionOutcome("Call contact", "failed", "Android could not open the phone dialer")
+            speak("फोन डायलर उघडता आला नाही.")
         }
     }
 
