@@ -564,8 +564,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 val retryable = lastApiError.startsWith("HTTP 503") ||
                     lastApiError.startsWith("HTTP 502") ||
                     lastApiError.startsWith("HTTP 504") ||
-                    lastApiError.startsWith("HTTP 500") ||
-                    lastApiError.startsWith("Connection timed out.")
+                    lastApiError.startsWith("HTTP 500")
                 if (modelMissing) break
                 if (!retryable) return null
 
@@ -598,7 +597,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 doOutput = true
                 // Fail over quickly on slow mobile networks; try the low-latency model first.
                 connectTimeout = 12000
-                readTimeout = 45000
+                readTimeout = 25000
             }
             val body = JSONObject().apply {
                 put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))

@@ -1628,7 +1628,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         conn = (endpoint.openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"
                             connectTimeout = 12000
-                            readTimeout = 45000
+                            readTimeout = 25000
                             doOutput = true
                             useCaches = false
                             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
@@ -1652,8 +1652,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                         throw failure
                     } catch (e: java.net.SocketTimeoutException) {
+                        // Do not wait through a second model after a slow response; return promptly.
                         lastFailure = e
-                        if (index == models.lastIndex) throw e
+                        throw e
                     } finally {
                         conn?.disconnect()
                     }

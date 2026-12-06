@@ -90,7 +90,7 @@ class JarvisNotificationListener : NotificationListenerService() {
         ).firstOrNull()
         if (selected != null) engine.voice = selected else engine.language = locale
         engine.setSpeechRate(1.06f)
-        engine.setPitch(1.08f)
+        engine.setPitch(1.03f)
     }
 
     override fun onDestroy() {
