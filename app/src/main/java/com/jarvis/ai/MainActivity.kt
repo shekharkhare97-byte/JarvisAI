@@ -1689,7 +1689,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Read SMS / WhatsApp messages aloud",
             "Grant Contacts permission / संपर्क परवानगी",
             "Allow JARVIS to place calls / कॉल करण्याची परवानगी",
-            "Phone call safety permission / कॉल सुरक्षितता परवानगी"
+            "Phone call safety permission / कॉल सुरक्षितता परवानगी",
+            "Voice diagnostics / Voice तपासणी"
         )
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Settings")
@@ -1715,9 +1716,58 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     13 -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 7104)
                     14 -> requestCallPhonePermission()
                     15 -> requestPhoneCallSafetyPermission()
+                    16 -> showVoiceDiagnostics()
                 }
                 dialog.dismiss()
             }
+            .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    private fun showVoiceDiagnostics() {
+        val microphoneGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val recognitionAvailable = try {
+            SpeechRecognizer.isRecognitionAvailable(this)
+        } catch (_: Exception) {
+            false
+        }
+        val serviceRunning = JarvisWakeWordService.isRunning()
+        val savedVoice = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            .getString("voice_name", null)
+        val installedVoice = try {
+            tts?.voice?.name ?: "Android TTS अजून तयार नाही"
+        } catch (_: Exception) {
+            "Voice माहिती उपलब्ध नाही"
+        }
+        val languageLabel = when (voiceLanguage) {
+            "hi-IN" -> "हिंदी"
+            "en-IN" -> "English"
+            else -> "मराठी"
+        }
+        val details = TextView(this).apply {
+            text = buildString {
+                append(if (microphoneGranted) "● Microphone permission: दिलेली आहे" else "○ Microphone permission: दिलेली नाही")
+                append("\n")
+                append(if (recognitionAvailable) "● Speech Recognition: उपलब्ध" else "○ Speech Recognition: उपलब्ध नाही")
+                append("\n")
+                append(if (serviceRunning) "● Hands-free service: चालू" else "○ Hands-free service: बंद")
+                append("\nVoice language: $languageLabel")
+                append("\nSelected TTS voice: ${savedVoice ?: installedVoice}")
+                append("\nActive TTS voice: ${installedVoice}")
+                append("\n\nVoice सुरू न झाल्यास Microphone permission, Google Speech Services आणि भाषा Voice Pack तपासा.")
+            }
+            setTextColor(Color.rgb(225, 235, 248))
+            textSize = 14f
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Voice diagnostics")
+            .setView(details)
+            .setPositiveButton("RESTART HEY JARVIS") { _, _ ->
+                requestWakeWordPermissionIfNeeded()
+                log("User requested voice listener restart from diagnostics")
+            }
+            .setNeutralButton("VOICE PACK SETTINGS") { _, _ -> openTextToSpeechSettings() }
             .setNegativeButton("CLOSE", null)
             .show()
     }
