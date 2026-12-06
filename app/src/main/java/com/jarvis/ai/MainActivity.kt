@@ -1190,6 +1190,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             speak(summary)
             return
         }
+        val asksTaskSearch = listOf(
+            "काम शोध", "काम शोधा", "मागचे काम", "आधीचे काम", "जुने काम",
+            "search tasks", "search my work", "find my task", "previous task",
+            "what did i do about", "what work did i do"
+        ).any(s::contains)
+        if (asksTaskSearch) {
+            val query = q.replace(Regex("(?i)^(jarvis[, ]*)?"), "")
+                .replace(Regex("काम शोधा?|मागचे काम|आधीचे काम|जुने काम|search tasks|search my work|find my task|previous task|what did i do about|what work did i do", RegexOption.IGNORE_CASE), "")
+                .trim().trim(',', ':', ' ')
+            val matches = if (query.isBlank()) taskMemory.recentTasks(15) else taskMemory.searchTasks(query, 15)
+            val answer = if (matches.isEmpty()) {
+                "त्या शब्दांशी जुळणारी जुनी कामांची नोंद सापडली नाही."
+            } else {
+                matches.asReversed().joinToString("\\n") { item ->
+                    val time = java.text.SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(item.occurredAt))
+                    "$time • ${item.title} — ${item.status}"
+                }
+            }
+            aiResponse.text = "J.A.R.V.I.S • कामांचा इतिहास\\n\\n$answer"
+            speak(if (matches.isEmpty()) answer else "सर, ${matches.size} नोंदी सापडल्या.")
+            return
+        }
         val number = q.filter { it.isDigit() || it == '+' }
         val saveContact = s.contains("save") || s.contains("सेव्ह") ||
             s.contains("जतन") || s.contains("सहेज") || s.contains("contact")
@@ -2676,21 +2698,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun buildMemoryContext(): String {
-        val notes = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
-            .getStringSet("notes", emptySet())
-            ?.map { it.trim() }
-            ?.filter { it.isNotBlank() }
-            ?.sorted()
-            ?.take(20)
-            .orEmpty()
-        val savedNotes = notes.joinToString("\n") { "- ${it.take(350)}" }
+        // SQLite is the single source of truth. Legacy SharedPreferences notes
+        // are imported once during taskMemory initialization and are not read again.
         val personalNotes = taskMemory.savedNotes(30).joinToString("\n") {
             "- [remembered by user] ${it.title.take(350)}"
         }
         val taskNotes = taskMemory.recentTasks(12).joinToString("\n") {
             "- [${it.status}] ${it.title} (${it.kind})"
         }
-        return listOf(savedNotes, personalNotes, taskNotes).filter { it.isNotBlank() }.joinToString("\n")
+        return listOf(personalNotes, taskNotes).filter { it.isNotBlank() }.joinToString("\n")
     }
 
     private fun showMemoriesDialog() {
