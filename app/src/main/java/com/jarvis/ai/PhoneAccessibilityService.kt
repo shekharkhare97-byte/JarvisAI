@@ -913,8 +913,36 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun isNumberSavedInContacts(number: String): Boolean? {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
+        val wanted = number.filter { it.isDigit() }.takeLast(10)
+        if (wanted.length < 7) return false
+        return try {
+            var found = false
+            contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
+                while (cursor.moveToNext() && !found) {
+                    val saved = cursor.getString(0).orEmpty().filter { it.isDigit() }.takeLast(10)
+                    found = saved.length >= 7 && (saved == wanted || saved.endsWith(wanted) || wanted.endsWith(saved))
+                }
+            }
+            found
+        } catch (_: Exception) { false }
+    }
+
     @SuppressLint("MissingPermission")
     private fun callPhoneNumber(number: String) {
+        when (isNumberSavedInContacts(number)) {
+            null -> {
+                speakAndResume("हो सर, नंबर तपासण्यासाठी Contacts परवानगी द्या. परवानगीशिवाय मी हा नंबर यादीत आहे की नाही सांगू शकत नाही.")
+                return
+            }
+            false -> {
+                speakAndResume("हो सर, हा नंबर आपल्या Contacts यादीत नाही: $number. कृपया हा नंबर नावासह Contacts मध्ये जोडा. झाल्यावर पुन्हा कॉल सांगितला की मी कॉलसाठी Dialer उघडतो.")
+                return
+            }
+            true -> Unit
+        }
         val uri = Uri.fromParts("tel", number, null)
         try {
             if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
@@ -953,7 +981,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
         }
         when {
-            matches.isEmpty() -> speak("Contact $name not found")
+            matches.isEmpty() -> speakAndResume(
+                "हो सर, $name नावाचा संपर्क आपल्या Contacts यादीत सापडला नाही. कृपया त्यांचा फोन नंबर सांगा; मी नंबर तपासून तुम्हाला पुढचे पाऊल विचारेन."
+            )
             matches.size > 1 -> speak("या नावाचे अनेक नंबर सापडले. कृपया संपर्काचे पूर्ण नाव किंवा नंबरचे शेवटचे चार अंक सांगा.")
             else -> {
                 val entry = matches.entries.first()
@@ -1029,7 +1059,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 service.speakAndResume("Banking किंवा payment app मध्ये voice automation थांबवले आहे.")
                 return true
             }
-            service.speakThen("हो, सांगा.") { service.startVoiceCommandCapture() }
+            service.speakThen("हो सर, बोला. काय करायचे आहे?") { service.startVoiceCommandCapture() }
             return true
         }
 
