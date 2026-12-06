@@ -360,29 +360,33 @@ object JarvisSpeakerIdentity {
             GCMParameterSpec(128, iv)
         )
         val rawProfile = cipher.doFinal(encrypted)
-        val bytes = ByteBuffer.wrap(rawProfile)
-        require(bytes.remaining() >= 4) { "Voice profile header अपूर्ण आहे." }
-        val count = bytes.int
-        require(count == 3) { "Voice profile मध्ये तीन नोंदी अपेक्षित आहेत." }
-        require(expectedDimension in 1..4096) { "Voice model dimension चुकीचा आहे." }
-        val result = ArrayList<FloatArray>(count)
-        repeat(count) {
-            require(bytes.remaining() >= 4) { "Voice profile vector header अपूर्ण आहे." }
-            val size = bytes.int
-            require(size == expectedDimension && bytes.remaining() >= size * 4) {
-                "Voice profile या speaker model शी जुळत नाही."
+        try {
+            val bytes = ByteBuffer.wrap(rawProfile)
+            require(bytes.remaining() >= 4) { "Voice profile header अपूर्ण आहे." }
+            val count = bytes.int
+            require(count == 3) { "Voice profile मध्ये तीन नोंदी अपेक्षित आहेत." }
+            require(expectedDimension in 1..4096) { "Voice model dimension चुकीचा आहे." }
+            val result = ArrayList<FloatArray>(count)
+            repeat(count) {
+                require(bytes.remaining() >= 4) { "Voice profile vector header अपूर्ण आहे." }
+                val size = bytes.int
+                require(size == expectedDimension && bytes.remaining() >= size * 4) {
+                    "Voice profile या speaker model शी जुळत नाही."
+                }
+                val vector = FloatArray(size) { bytes.float }
+                require(vector.all { it.isFinite() }) { "Voice profile मध्ये invalid values आहेत." }
+                val magnitude = kotlin.math.sqrt(vector.sumOf { it.toDouble() * it.toDouble() })
+                require(magnitude.isFinite() && magnitude > 1.0e-8) {
+                    "Voice profile embedding रिकामे किंवा खराब आहे."
+                }
+                result += vector
             }
-            val vector = FloatArray(size) { bytes.float }
-            require(vector.all { it.isFinite() }) { "Voice profile मध्ये invalid values आहेत." }
-            val magnitude = kotlin.math.sqrt(vector.sumOf { it.toDouble() * it.toDouble() })
-            require(magnitude.isFinite() && magnitude > 1.0e-8) {
-                "Voice profile embedding रिकामे किंवा खराब आहे."
-            }
-            result += vector
+            require(!bytes.hasRemaining()) { "Voice profile मध्ये अतिरिक्त किंवा खराब data आहे." }
+            return result
+        } finally {
+            rawProfile.fill(0)
+            encrypted.fill(0)
+            iv.fill(0)
         }
-        require(!bytes.hasRemaining()) { "Voice profile मध्ये अतिरिक्त किंवा खराब data आहे." }
-        rawProfile.fill(0)
-        encrypted.fill(0)
-        return result
     }
 }
