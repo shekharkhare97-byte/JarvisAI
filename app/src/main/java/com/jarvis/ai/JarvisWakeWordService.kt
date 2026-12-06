@@ -36,6 +36,7 @@ class JarvisWakeWordService : Service() {
         const val STATE_LISTENING = "listening"
         const val STATE_PROCESSING = "processing"
         const val STATE_STOPPED = "stopped"
+        const val STATE_RETRYING = "retrying"
         private const val CHANNEL_ID = "jarvis_wake_word"
         private const val NOTIFICATION_ID = 7103
         private const val PREFS = "jarvis_settings"
@@ -435,11 +436,16 @@ class JarvisWakeWordService : Service() {
                             else 1200L
                         }
                     }
-                    if (retryDelay >= 8000L) {
-                        updateNotification("Voice सेवा तात्पुरती उपलब्ध नाही • पुन्हा प्रयत्न सुरू")
+                    val voiceModeActive = getSharedPreferences(PREFS, MODE_PRIVATE).let { prefs ->
+                        prefs.getBoolean(KEY_ENABLED, false) || prefs.getBoolean(KEY_CONVERSATION, false)
                     }
-                    broadcastVoiceState(STATE_STOPPED)
-                    scheduleRestart(retryDelay)
+                    if (voiceModeActive) {
+                        updateNotification("Voice सेवा पुन्हा जोडत आहे • कृपया थांबा")
+                        broadcastVoiceState(STATE_RETRYING)
+                        scheduleRestart(retryDelay)
+                    } else {
+                        broadcastVoiceState(STATE_STOPPED)
+                    }
                 }
                 override fun onResults(results: Bundle?) {
                     // Older providers return one final phrase; API 33+ may also return

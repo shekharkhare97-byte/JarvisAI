@@ -90,6 +90,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         aiResponse.text = "J.A.R.V.I.S • विचार करत आहे...\n\n$finalText"
                     }
                 }
+                JarvisWakeWordService.STATE_RETRYING -> {
+                    setOrbListening(false)
+                    status.text = "VOICE RECONNECTING • पुन्हा प्रयत्न सुरू"
+                    aiResponse.text = "J.A.R.V.I.S • Voice सेवा पुन्हा जोडत आहे...\n\nकृपया थोडा वेळ थांबा."
+                }
                 JarvisWakeWordService.STATE_STOPPED -> {
                     setOrbListening(false)
                     status.text = "VOICE INPUT STOPPED"
