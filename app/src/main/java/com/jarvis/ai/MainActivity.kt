@@ -1190,6 +1190,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             speak(summary)
             return
         }
+        val asksAboutToday = (s.contains("आज") || s.contains("aaj") || s.contains("today")) &&
+            (s.contains("काम") || s.contains("kam") || s.contains("केले") || s.contains("किया") ||
+                s.contains("what did i do"))
+        if (asksAboutToday) {
+            val summary = taskMemory.formatSummary(taskMemory.today(), voiceLanguage)
+            aiResponse.text = "J.A.R.V.I.S • आजची कामे\n\n$summary"
+            speak(summary)
+            return
+        }
         val asksTaskSearch = listOf(
             "काम शोध", "काम शोधा", "मागचे काम", "आधीचे काम", "जुने काम",
             "search tasks", "search my work", "find my task", "previous task",
@@ -1203,7 +1212,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val answer = if (matches.isEmpty()) {
                 "त्या शब्दांशी जुळणारी जुनी कामांची नोंद सापडली नाही."
             } else {
-                matches.asReversed().joinToString("\\n") { item ->
+                matches.asReversed().joinToString("\n") { item ->
                     val time = java.text.SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(item.occurredAt))
                     "$time • ${item.title} — ${item.status}"
                 }

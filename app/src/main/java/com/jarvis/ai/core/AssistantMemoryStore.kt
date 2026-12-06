@@ -94,6 +94,13 @@ class AssistantMemoryStore(context: Context) :
             arrayOf(key.take(80)), null, null, null
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
+    fun today(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): List<ActivityRecord> {
+        val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return readEvents("occurred_at>=? AND occurred_at<?", arrayOf(start.toString(), end.toString()))
+    }
+
     fun yesterday(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): List<ActivityRecord> {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val start = today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
