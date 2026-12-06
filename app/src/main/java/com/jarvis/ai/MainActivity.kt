@@ -2301,6 +2301,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showChatHistoryDialog() {
+        val hi = voiceLanguage == "hi-IN"
+        val en = voiceLanguage == "en-IN"
+        fun tr(mr: String, hindi: String, english: String) = when { hi -> hindi; en -> english; else -> mr }
         val prefs = getSharedPreferences("jarvis_chat", MODE_PRIVATE)
         val history = try { JSONArray(prefs.getString("history", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         val scroll = ScrollView(this)
@@ -2309,7 +2312,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         if (history.length() == 0) {
-            list.addView(text("अजून Chat history नाही. खालील chat box मधून JARVIS ला प्रश्न विचारा.", 14, Color.LTGRAY, false, Gravity.CENTER))
+            list.addView(text(tr("अजून Chat history नाही. खालील chat box मधून JARVIS ला प्रश्न विचारा.","अभी कोई चैट इतिहास नहीं है। नीचे चैट बॉक्स से JARVIS से पूछें।","No chat history yet. Ask JARVIS using the chat box below."), 14, Color.LTGRAY, false, Gravity.CENTER))
         } else {
             for (i in 0 until history.length()) {
                 val item = history.optJSONObject(i) ?: continue
@@ -2318,7 +2321,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (message.isBlank()) continue
                 val mine = role == "You"
                 val bubble = TextView(this).apply {
-                    text = (if (mine) "YOU" else "✦ JARVIS") + "\n" + message
+                    text = (if (mine) tr("तुम्ही","आप","You") else "✦ JARVIS") + "\n" + message
                     textSize = 14f
                     setTextColor(Color.rgb(238, 243, 255))
                     setPadding(dp(14), dp(11), dp(14), dp(11))
@@ -2337,20 +2340,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         scroll.addView(list)
         val dialog = AlertDialog.Builder(this)
-            .setTitle("✦  JARVIS • Chat History")
+            .setTitle("✦ JARVIS • " + tr("चॅट इतिहास","चैट इतिहास","Chat History"))
             .setView(scroll)
-            .setNegativeButton("Close", null)
-            .setNeutralButton("Clear history", null)
+            .setNegativeButton(tr("बंद करा","बंद करें","Close"), null)
+            .setNeutralButton(tr("इतिहास पुसा","इतिहास मिटाएँ","Clear history"), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 AlertDialog.Builder(this)
-                    .setMessage("संपूर्ण chat history पुसायची आहे?")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Clear") { _, _ ->
+                    .setMessage(tr("संपूर्ण chat history पुसायची आहे?","क्या पूरा चैट इतिहास मिटाना है?","Clear the entire chat history?"))
+                    .setNegativeButton(tr("रद्द करा","रद्द करें","Cancel"), null)
+                    .setPositiveButton(tr("पुसा","मिटाएँ","Clear")) { _, _ ->
                         prefs.edit().remove("history").apply()
                         dialog.dismiss()
-                        Toast.makeText(this, "Chat history clear केली.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, tr("Chat history पुसली.","चैट इतिहास मिटा दिया गया।","Chat history cleared."), Toast.LENGTH_SHORT).show()
                     }
                     .show()
             }
@@ -2359,6 +2362,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showNotificationCenter() {
+        val hi = voiceLanguage == "hi-IN"
+        val en = voiceLanguage == "en-IN"
+        fun tr(mr: String, hindi: String, english: String) = when { hi -> hindi; en -> english; else -> mr }
         val component = android.content.ComponentName(this, JarvisNotificationListener::class.java)
         val enabledListeners = android.provider.Settings.Secure.getString(
             contentResolver, "enabled_notification_listeners"
@@ -2368,49 +2374,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
         val readAloud = prefs.getBoolean("announce_messages", false)
-        val statusText = if (accessEnabled) "● Notification access: ENABLED" else "○ Notification access: NOT ENABLED"
-        val readText = if (readAloud) "● Read SMS / WhatsApp aloud: ON" else "○ Read SMS / WhatsApp aloud: OFF"
+        val statusText = if (accessEnabled) tr("● Notification access: सुरू","● Notification access: चालू","● Notification access: ENABLED") else tr("○ Notification access: बंद","○ Notification access: बंद","○ Notification access: NOT ENABLED")
+        val readText = if (readAloud) tr("● SMS / WhatsApp वाचन: सुरू","● SMS / WhatsApp पढ़ना: चालू","● Read SMS / WhatsApp aloud: ON") else tr("○ SMS / WhatsApp वाचन: बंद","○ SMS / WhatsApp पढ़ना: बंद","○ Read SMS / WhatsApp aloud: OFF")
         AlertDialog.Builder(this)
-            .setTitle("🔔  JARVIS • Notifications")
-            .setMessage("$statusText\n$readText\n\nMessages are read aloud only when you enable this option. JARVIS does not send replies automatically.")
+            .setTitle("🔔 JARVIS • " + tr("सूचना","सूचनाएँ","Notifications"))
+            .setMessage("$statusText\n$readText\n\n" + tr("तुम्ही परवानगी दिल्यावरच संदेश मोठ्याने वाचले जातील. JARVIS आपोआप उत्तर पाठवत नाही.","संदेश केवल आपकी अनुमति पर पढ़े जाएँगे। JARVIS अपने आप जवाब नहीं भेजता।","Messages are read aloud only when enabled. JARVIS does not send replies automatically."))
             .setItems(arrayOf(
-                if (accessEnabled) "Notification access is enabled" else "Enable notification access",
-                if (readAloud) "Turn OFF message read-aloud" else "Turn ON message read-aloud",
-                "Open app notification settings"
+                if (accessEnabled) tr("Notification access सुरू आहे","Notification access चालू है","Notification access is enabled") else tr("Notification access सुरू करा","Notification access चालू करें","Enable notification access"),
+                if (readAloud) tr("संदेश वाचन बंद करा","संदेश पढ़ना बंद करें","Turn OFF message read-aloud") else tr("संदेश वाचन सुरू करा","संदेश पढ़ना चालू करें","Turn ON message read-aloud"),
+                tr("अॅप Notification सेटिंग्ज उघडा","ऐप Notification सेटिंग्स खोलें","Open app notification settings")
             )) { _, which ->
                 when (which) {
-                    0 -> {
-                        if (!accessEnabled) {
-                            try {
-                                startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
-                            } catch (_: Exception) {
-                                speak("Notification access settings उघडता आले नाही.")
-                            }
-                        } else {
-                            Toast.makeText(this, "Notification access आधीच सुरू आहे.", Toast.LENGTH_SHORT).show()
-                        }
+                    0 -> if (!accessEnabled) try {
+                        startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                    } catch (_: Exception) {
+                        Toast.makeText(this, tr("Notification सेटिंग्ज उघडता आल्या नाहीत.","Notification सेटिंग्स नहीं खुलीं।","Could not open notification settings."), Toast.LENGTH_LONG).show()
                     }
-                    1 -> {
-                        if (!accessEnabled && !readAloud) {
-                            Toast.makeText(this, "आधी Notification access सुरू करा.", Toast.LENGTH_LONG).show()
-                            try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
-                        } else {
-                            prefs.edit().putBoolean("announce_messages", !readAloud).apply()
-                            val message = if (!readAloud) "SMS आणि WhatsApp notifications मोठ्याने वाचणे सुरू केले." else "Messages मोठ्याने वाचणे बंद केले."
-                            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                            speak(message)
-                        }
-                    }
-                    2 -> {
-                        try {
-                            startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
-                        } catch (_: Exception) {
-                            openSystemSettings(android.provider.Settings.ACTION_SETTINGS, "Notification Settings")
-                        }
+                    1 -> configureMessageAnnouncements()
+                    2 -> try {
+                        startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                    } catch (_: Exception) {
+                        Toast.makeText(this, tr("सेटिंग्ज उघडता आल्या नाहीत.","सेटिंग्स नहीं खुलीं।","Could not open settings."), Toast.LENGTH_LONG).show()
                     }
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(tr("बंद करा","बंद करें","Close"), null)
             .show()
     }
 
@@ -2426,10 +2414,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showMemoriesDialog() {
+        val hi = voiceLanguage == "hi-IN"
+        val en = voiceLanguage == "en-IN"
+        fun tr(mr: String, hindi: String, english: String) = when { hi -> hindi; en -> english; else -> mr }
         val prefs = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
         val saved = prefs.getStringSet("notes", emptySet())?.toMutableList() ?: mutableListOf()
         val input = EditText(this).apply {
-            hint = "आजची आठवण किंवा महत्त्वाची नोंद लिहा..."
+            hint = tr("आजची आठवण किंवा महत्त्वाची नोंद लिहा...","आज की याद या ज़रूरी नोट लिखें...","Write a memory or important note...")
             setTextColor(Color.WHITE)
             setHintTextColor(Color.LTGRAY)
             minLines = 2
@@ -2444,42 +2435,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(4))
             addView(input, LinearLayout.LayoutParams(-1, -2))
-            val history = if (saved.isEmpty()) "अजून कोणतीही आठवण सेव्ह केलेली नाही." else saved.asReversed().joinToString("  •  ")
+            val history = if (saved.isEmpty()) tr("अजून कोणतीही आठवण सेव्ह केलेली नाही.","अभी तक कोई याद सेव नहीं है।","No memories saved yet.") else saved.asReversed().joinToString("  •  ")
             addView(text(history, 14, Color.rgb(220, 228, 242), false, Gravity.START).apply { setPadding(0, dp(16), 0, dp(8)) })
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("✦  JARVIS • Yaadein")
+            .setTitle("✦  JARVIS • " + tr("आठवणी","यादें","Memories"))
             .setView(content)
-            .setPositiveButton("Save memory", null)
-            .setNegativeButton("Close", null)
-            .setNeutralButton("Clear memories", null)
+            .setPositiveButton(tr("जतन करा","सेव करें","Save memory"), null)
+            .setNegativeButton(tr("बंद करा","बंद करें","Close"), null)
+            .setNeutralButton(tr("आठवणी पुसा","यादें मिटाएँ","Clear memories"), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val note = input.text.toString().trim()
                 when {
-                    note.isBlank() -> input.error = "आठवण लिहा"
-                    note.length > 500 -> input.error = "आठवण 500 अक्षरांपेक्षा लहान ठेवा"
-                    saved.size >= 50 -> Toast.makeText(this, "जास्तीत जास्त 50 आठवणी सेव्ह करता येतील.", Toast.LENGTH_LONG).show()
-                    saved.any { it.equals(note, ignoreCase = true) } -> Toast.makeText(this, "ही आठवण आधीच सेव्ह आहे.", Toast.LENGTH_SHORT).show()
+                    note.isBlank() -> input.error = tr("आठवण लिहा","याद लिखें","Enter a memory")
+                    note.length > 500 -> input.error = tr("आठवण 500 अक्षरांपेक्षा लहान ठेवा","याद 500 अक्षरों से छोटी रखें","Keep the memory under 500 characters")
+                    saved.size >= 50 -> Toast.makeText(this, tr("जास्तीत जास्त 50 आठवणी सेव्ह करता येतील.","अधिकतम 50 यादें सेव कर सकते हैं।","You can save up to 50 memories."), Toast.LENGTH_LONG).show()
+                    saved.any { it.equals(note, ignoreCase = true) } -> Toast.makeText(this, tr("ही आठवण आधीच सेव्ह आहे.","यह याद पहले से सेव है।","This memory is already saved."), Toast.LENGTH_SHORT).show()
                     else -> {
                         saved.add(note)
                         prefs.edit().putStringSet("notes", saved.toSet()).apply()
                         log("A memory was saved")
-                        speak("ही आठवण सेव्ह केली आहे.")
+                        speak(tr("ही आठवण जतन केली आहे.","यह याद सेव कर ली गई है।","Memory saved."))
                         dialog.dismiss()
                     }
                 }
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 AlertDialog.Builder(this)
-                    .setTitle("सर्व आठवणी पुसायच्या?")
-                    .setMessage("JARVIS मधील सेव्ह केलेल्या सर्व आठवणी हटवल्या जातील.")
-                    .setNegativeButton("रद्द करा", null)
-                    .setPositiveButton("हो, पुसा") { _, _ ->
+                    .setTitle(tr("सर्व आठवणी पुसायच्या?","सभी यादें मिटाएँ?","Clear all memories?"))
+                    .setMessage(tr("JARVIS मधील सेव्ह केलेल्या सर्व आठवणी हटवल्या जातील.","JARVIS में सेव की गई सभी यादें मिट जाएँगी।","All memories saved in JARVIS will be deleted."))
+                    .setNegativeButton(tr("रद्द करा","रद्द करें","Cancel"), null)
+                    .setPositiveButton(tr("हो, पुसा","हाँ, मिटाएँ","Yes, clear")) { _, _ ->
                         prefs.edit().remove("notes").apply()
                         log("All saved memories were cleared")
-                        Toast.makeText(this, "सर्व आठवणी पुसल्या.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, tr("सर्व आठवणी पुसल्या.","सभी यादें मिटा दी गईं।","All memories cleared."), Toast.LENGTH_SHORT).show()
                         dialog.dismiss()
                     }
                     .show()
