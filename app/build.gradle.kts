@@ -31,4 +31,7 @@ android {
     }
 }
 
-dependencies { }
+dependencies {
+    // Local offline speaker embeddings and verification (native Android runtime).
+    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.3")
+}
