@@ -268,12 +268,12 @@ class AssistantMemoryStore(context: Context) :
     }
 
     fun recentTasks(limit: Int = 30): List<ActivityRecord> =
-        readEvents(null, null, limit.coerceIn(1, 100))
+        readEvents(null, null, limit.coerceIn(1, 500))
 
     private fun readEvents(
         selection: String?,
         args: Array<String>?,
-        limit: Int = 100
+        limit: Int = 500
     ): List<ActivityRecord> {
         val rows = mutableListOf<ActivityRecord>()
         readableDatabase.query(
