@@ -287,8 +287,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .apply()
             requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7106)
         } else {
-            // The user previously declined; voice mode remains usable without call-state protection.
-            startWakeWordService()
+            // Call-state access is required so JARVIS never leaves its microphone
+            // running through a phone call when call state cannot be monitored.
+            stopWakeWordService()
+            prefs.edit()
+                .putBoolean("wake_word_enabled", false)
+                .putBoolean("conversation_mode_enabled", false)
+                .apply()
+            Toast.makeText(
+                this,
+                "कॉलदरम्यान Microphone सुरक्षितपणे बंद ठेवण्यासाठी Phone State permission आवश्यक आहे. Settings मधून परवानगी द्या.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -1049,8 +1059,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val pendingStart = prefs.getBoolean("pending_call_safety_start", false)
             prefs.edit().putBoolean("pending_call_safety_start", false).apply()
             if (pendingStart) {
-                if (!granted) Toast.makeText(this, "JARVIS voice सुरू राहील; पण कॉलदरम्यान microphone आपोआप pause होणार नाही.", Toast.LENGTH_LONG).show()
-                startWakeWordService()
+                if (granted) {
+                    startWakeWordService()
+                } else {
+                    prefs.edit()
+                        .putBoolean("wake_word_enabled", false)
+                        .putBoolean("conversation_mode_enabled", false)
+                        .apply()
+                    stopWakeWordService()
+                    Toast.makeText(
+                        this,
+                        "Phone State permission शिवाय सुरक्षित Background Listening सुरू केलेले नाही.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             } else if (granted &&
                 (prefs.getBoolean("wake_word_enabled", false) || prefs.getBoolean("conversation_mode_enabled", false))) {
                 // Permission may have been granted from Settings while the service was already running.

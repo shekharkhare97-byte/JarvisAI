@@ -280,6 +280,10 @@ class JarvisWakeWordService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            stopVoiceModeWithMessage("Phone State permission आवश्यक आहे • कॉलदरम्यान JARVIS microphone सुरक्षितपणे थांबवण्यासाठी App Settings मध्ये परवानगी द्या")
+            return START_NOT_STICKY
+        }
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             stopVoiceModeWithMessage("Microphone परवानगी नाही • App Settings मध्ये Microphone Allow करा आणि पुन्हा सुरू करा")
             return START_NOT_STICKY
