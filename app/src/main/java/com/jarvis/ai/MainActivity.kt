@@ -1760,12 +1760,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 14f
             setPadding(dp(20), dp(18), dp(20), dp(18))
         }
+        val primaryAction = when {
+            !microphoneGranted -> "GRANT MICROPHONE"
+            !recognitionAvailable -> "OPEN ANDROID SETTINGS"
+            else -> "RESTART HEY JARVIS"
+        }
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Voice diagnostics")
             .setView(details)
-            .setPositiveButton("RESTART HEY JARVIS") { _, _ ->
-                requestWakeWordPermissionIfNeeded()
-                log("User requested voice listener restart from diagnostics")
+            .setPositiveButton(primaryAction) { _, _ ->
+                if (!microphoneGranted || recognitionAvailable) {
+                    requestWakeWordPermissionIfNeeded()
+                    log("User requested voice listener restart from diagnostics")
+                } else {
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                        log("Opened Android Settings because speech recognition is unavailable")
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Android Settings उघडता आले नाही.", Toast.LENGTH_LONG).show()
+                    }
+                }
             }
             .setNeutralButton("VOICE PACK SETTINGS") { _, _ -> openTextToSpeechSettings() }
             .setNegativeButton("CLOSE", null)
