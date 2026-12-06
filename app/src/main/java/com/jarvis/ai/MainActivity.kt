@@ -2213,3 +2213,346 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val trimmed = JSONArray()
             for (i in maxOf(0, history.length() - 40) until history.length()) trimmed.put(history.getJSONObject(i))
             prefs.edit().putString("history", trimmed.toString()).apply()
+        } catch (_: Exception) {
+            log("Chat history could not be saved")
+        }
+    }
+
+    private fun showChatHistoryDialog() {
+        val prefs = getSharedPreferences("jarvis_chat", MODE_PRIVATE)
+        val history = try { JSONArray(prefs.getString("history", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        if (history.length() == 0) {
+            list.addView(text("अजून Chat history नाही. खालील chat box मधून JARVIS ला प्रश्न विचारा.", 14, Color.LTGRAY, false, Gravity.CENTER))
+        } else {
+            for (i in 0 until history.length()) {
+                val item = history.optJSONObject(i) ?: continue
+                val role = item.optString("role", "JARVIS")
+                val message = item.optString("message", "")
+                if (message.isBlank()) continue
+                val mine = role == "You"
+                val bubble = TextView(this).apply {
+                    text = (if (mine) "YOU" else "✦ JARVIS") + "\n" + message
+                    textSize = 14f
+                    setTextColor(Color.rgb(238, 243, 255))
+                    setPadding(dp(14), dp(11), dp(14), dp(11))
+                    background = GradientDrawable().apply {
+                        setColor(if (mine) Color.rgb(19, 47, 76) else Color.rgb(25, 29, 42))
+                        cornerRadius = dp(16).toFloat()
+                        setStroke(dp(1), if (mine) Color.rgb(42, 119, 190) else Color.rgb(63, 75, 101))
+                    }
+                }
+                list.addView(bubble, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(9)
+                    leftMargin = if (mine) dp(30) else 0
+                    rightMargin = if (mine) 0 else dp(30)
+                })
+            }
+        }
+        scroll.addView(list)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("✦  JARVIS • Chat History")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Clear history", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                AlertDialog.Builder(this)
+                    .setMessage("संपूर्ण chat history पुसायची आहे?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear") { _, _ ->
+                        prefs.edit().remove("history").apply()
+                        dialog.dismiss()
+                        Toast.makeText(this, "Chat history clear केली.", Toast.LENGTH_SHORT).show()
+                    }
+                    .show()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showNotificationCenter() {
+        val component = android.content.ComponentName(this, JarvisNotificationListener::class.java)
+        val enabledListeners = android.provider.Settings.Secure.getString(
+            contentResolver, "enabled_notification_listeners"
+        ).orEmpty()
+        val accessEnabled = enabledListeners.split(':').any {
+            it.equals(component.flattenToString(), ignoreCase = true)
+        }
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        val readAloud = prefs.getBoolean("announce_messages", false)
+        val statusText = if (accessEnabled) "● Notification access: ENABLED" else "○ Notification access: NOT ENABLED"
+        val readText = if (readAloud) "● Read SMS / WhatsApp aloud: ON" else "○ Read SMS / WhatsApp aloud: OFF"
+        AlertDialog.Builder(this)
+            .setTitle("🔔  JARVIS • Notifications")
+            .setMessage("$statusText\n$readText\n\nMessages are read aloud only when you enable this option. JARVIS does not send replies automatically.")
+            .setItems(arrayOf(
+                if (accessEnabled) "Notification access is enabled" else "Enable notification access",
+                if (readAloud) "Turn OFF message read-aloud" else "Turn ON message read-aloud",
+                "Open app notification settings"
+            )) { _, which ->
+                when (which) {
+                    0 -> {
+                        if (!accessEnabled) {
+                            try {
+                                startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                            } catch (_: Exception) {
+                                speak("Notification access settings उघडता आले नाही.")
+                            }
+                        } else {
+                            Toast.makeText(this, "Notification access आधीच सुरू आहे.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    1 -> {
+                        if (!accessEnabled && !readAloud) {
+                            Toast.makeText(this, "आधी Notification access सुरू करा.", Toast.LENGTH_LONG).show()
+                            try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
+                        } else {
+                            prefs.edit().putBoolean("announce_messages", !readAloud).apply()
+                            val message = if (!readAloud) "SMS आणि WhatsApp notifications मोठ्याने वाचणे सुरू केले." else "Messages मोठ्याने वाचणे बंद केले."
+                            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                            speak(message)
+                        }
+                    }
+                    2 -> {
+                        try {
+                            startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                        } catch (_: Exception) {
+                            openSystemSettings(android.provider.Settings.ACTION_SETTINGS, "Notification Settings")
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun buildMemoryContext(): String {
+        val notes = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
+            .getStringSet("notes", emptySet())
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.sorted()
+            ?.take(20)
+            .orEmpty()
+        return notes.joinToString("\n") { "- ${it.take(350)}" }
+    }
+
+    private fun showMemoriesDialog() {
+        val prefs = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
+        val saved = prefs.getStringSet("notes", emptySet())?.toMutableList() ?: mutableListOf()
+        val input = EditText(this).apply {
+            hint = "आजची आठवण किंवा महत्त्वाची नोंद लिहा..."
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            minLines = 2
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 29, 40))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(65, 155, 255))
+            }
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+            addView(input, LinearLayout.LayoutParams(-1, -2))
+            val history = if (saved.isEmpty()) "अजून कोणतीही आठवण सेव्ह केलेली नाही." else saved.asReversed().joinToString("  •  ")
+            addView(text(history, 14, Color.rgb(220, 228, 242), false, Gravity.START).apply { setPadding(0, dp(16), 0, dp(8)) })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("✦  JARVIS • Yaadein")
+            .setView(content)
+            .setPositiveButton("Save memory", null)
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Clear memories", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val note = input.text.toString().trim()
+                when {
+                    note.isBlank() -> input.error = "आठवण लिहा"
+                    note.length > 500 -> input.error = "आठवण 500 अक्षरांपेक्षा लहान ठेवा"
+                    saved.size >= 50 -> Toast.makeText(this, "जास्तीत जास्त 50 आठवणी सेव्ह करता येतील.", Toast.LENGTH_LONG).show()
+                    saved.any { it.equals(note, ignoreCase = true) } -> Toast.makeText(this, "ही आठवण आधीच सेव्ह आहे.", Toast.LENGTH_SHORT).show()
+                    else -> {
+                        saved.add(note)
+                        prefs.edit().putStringSet("notes", saved.toSet()).apply()
+                        log("A memory was saved")
+                        speak("ही आठवण सेव्ह केली आहे.")
+                        dialog.dismiss()
+                    }
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                AlertDialog.Builder(this)
+                    .setTitle("सर्व आठवणी पुसायच्या?")
+                    .setMessage("JARVIS मधील सेव्ह केलेल्या सर्व आठवणी हटवल्या जातील.")
+                    .setNegativeButton("रद्द करा", null)
+                    .setPositiveButton("हो, पुसा") { _, _ ->
+                        prefs.edit().remove("notes").apply()
+                        log("All saved memories were cleared")
+                        Toast.makeText(this, "सर्व आठवणी पुसल्या.", Toast.LENGTH_SHORT).show()
+                        dialog.dismiss()
+                    }
+                    .show()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun log(message: String) {
+        val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+        activityLog.text = "✓  $message\n✓  Last update: $time"
+    }
+
+    private fun currentVoiceLocale(): Locale = when (voiceLanguage) {
+        "hi-IN" -> Locale("hi", "IN")
+        "en-IN" -> Locale("en", "IN")
+        else -> Locale("mr", "IN")
+    }
+
+    // Prefer a locally installed feminine-sounding voice when the speech engine exposes one.
+    // Voice names/gender are provider-defined, so always retain a language-matched fallback.
+    private fun configureJarvisVoice() {
+        val engine = tts ?: return
+        val locale = currentVoiceLocale()
+        val available = try { engine.voices.orEmpty().filter { it.locale.language == locale.language } } catch (_: Exception) { emptyList() }
+        val exactRegion = available.filter { it.locale.country.equals(locale.country, true) }
+        val candidates = if (exactRegion.isNotEmpty()) exactRegion else available
+        val preferredName = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_name", null)
+        val preferred = candidates.firstOrNull { it.name == preferredName }
+        val selected = preferred ?: candidates.sortedWith(
+            compareByDescending<android.speech.tts.Voice> { it.quality }
+                .thenByDescending { it.isNetworkConnectionRequired }
+                .thenBy { it.name }
+        ).firstOrNull()
+        if (selected != null) engine.voice = selected else engine.language = locale
+        engine.setSpeechRate(0.96f)
+        engine.setPitch(1.0f)
+    }
+
+    private fun cleanSpeechText(value: String): String {
+        return value
+            .replace(Regex("https?://\\S+"), " ")
+            .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
+            .replace(Regex("[*_`~]"), "")
+            .replace(Regex("(?m)^\\s*[-•]\\s+"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    private fun speak(value: String) {
+        val engine = tts ?: return
+        val spoken = cleanSpeechText(value)
+        if (spoken.isBlank()) return
+        configureJarvisVoice()
+        val utteranceId = "jarvis-${System.nanoTime()}"
+        activeSpeechId = utteranceId
+        val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        if (result == TextToSpeech.ERROR) {
+            if (activeSpeechId == utteranceId) activeSpeechId = null
+            log("Speech output failed. Check the selected Android TTS engine and language voice pack.")
+            runOnUiThread {
+                if (activeSpeechId == null && ::status.isInitialized) status.text = "VOICE OUTPUT ERROR • CHECK TTS SETTINGS"
+                restoreOrbAfterSpeech()
+            }
+        }
+    }
+
+    private fun restoreOrbAfterSpeech() {
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        val voiceModeConfigured = prefs.getBoolean("wake_word_enabled", false) ||
+            prefs.getBoolean("conversation_mode_enabled", false)
+        val handsFreeEnabled = voiceModeConfigured && JarvisWakeWordService.isRunning()
+        setOrbListening(handsFreeEnabled)
+        if (::status.isInitialized) {
+            status.text = if (handsFreeEnabled) "HANDS-FREE • JARVIS ऐकत आहे" else "JARVIS • READY"
+        }
+    }
+
+    override fun onInit(result: Int) {
+        if (result == TextToSpeech.SUCCESS) {
+            configureJarvisVoice()
+            tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    if (utteranceId != null && utteranceId == activeSpeechId) runOnUiThread {
+                        if (utteranceId == activeSpeechId) {
+                            if (::status.isInitialized) status.text = "JARVIS • SPEAKING"
+                            setOrbSpeaking()
+                        }
+                    }
+                }
+                override fun onDone(utteranceId: String?) {
+                    if (utteranceId != null && utteranceId == activeSpeechId) runOnUiThread {
+                        if (utteranceId == activeSpeechId) {
+                            activeSpeechId = null
+                            restoreOrbAfterSpeech()
+                        }
+                    }
+                }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    if (utteranceId != null && utteranceId == activeSpeechId) runOnUiThread {
+                        if (utteranceId == activeSpeechId) {
+                            activeSpeechId = null
+                            restoreOrbAfterSpeech()
+                        }
+                    }
+                }
+                override fun onError(utteranceId: String?) {
+                    if (utteranceId != null && utteranceId == activeSpeechId) runOnUiThread {
+                        if (utteranceId == activeSpeechId) {
+                            activeSpeechId = null
+                            if (::status.isInitialized) status.text = "VOICE OUTPUT ERROR"
+                            restoreOrbAfterSpeech()
+                        }
+                        log("Text-to-speech playback error")
+                    }
+                }
+            })
+            val localeStatus = tts?.isLanguageAvailable(currentVoiceLocale()) ?: TextToSpeech.ERROR
+            if (localeStatus < TextToSpeech.LANG_AVAILABLE) {
+                runOnUiThread {
+                    if (::status.isInitialized) status.text = "VOICE PACK MISSING • INSTALL IN TTS SETTINGS"
+                }
+            }
+        } else {
+            runOnUiThread {
+                if (::status.isInitialized) status.text = "TTS ENGINE NOT READY • CHECK ANDROID SETTINGS"
+            }
+        }
+    }
+
+    private fun text(value: String, size: Int, color: Int, bold: Boolean, gravityValue: Int) = TextView(this).apply {
+        text = value; textSize = size.toFloat(); setTextColor(color); gravity = gravityValue
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun actionButton(value: String, primary: Boolean, click: () -> Unit) = Button(this).apply {
+        text = value; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+        background = rounded(if (primary) Color.rgb(0, 92, 140) else Color.rgb(12, 35, 60), 15, cyan)
+        setOnClickListener { click() }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+    }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), stroke)
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        recognizer?.destroy()
+        ringAnimator?.cancel()
+        innerRingAnimator?.cancel()
+        pulseAnimator?.cancel()
+        activeSpeechId = null
+        tts?.shutdown()
+        super.onDestroy()
+    }
+}
