@@ -1745,8 +1745,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun showAccessibilityDisclosure()
-
     private fun showAccessibilityDisclosure() {
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Phone Control Disclosure")
