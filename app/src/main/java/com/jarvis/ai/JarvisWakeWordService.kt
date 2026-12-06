@@ -667,6 +667,14 @@ class JarvisWakeWordService : Service() {
     private fun verifyOwnerVoice() {
         JarvisSpeakerIdentity.verify(this) { accepted, message ->
             handler.post {
+                // The owner check runs on a worker thread. A phone call may begin
+                // while the microphone sample is being verified; never open the
+                // command recognizer until the call has ended.
+                if (runningInstance !== this@JarvisWakeWordService || callInProgress) {
+                    commandInProgress = false
+                    if (!callInProgress) scheduleRestart(1000L)
+                    return@post
+                }
                 if (accepted) {
                     updateNotification("आवाज जुळला • कमांड ऐकत आहे")
                     val started = PhoneAccessibilityService.beginVoiceCommand()
