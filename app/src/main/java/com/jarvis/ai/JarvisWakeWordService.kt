@@ -215,7 +215,7 @@ class JarvisWakeWordService : Service() {
                 .thenBy { it.name }
             ).firstOrNull()
             if (voice != null) engine.voice = voice else engine.language = locale
-            engine.setSpeechRate(0.96f)
+            engine.setSpeechRate(1.08f)
             engine.setPitch(1.0f)
         } catch (_: Exception) {
             try { engine.language = locale } catch (_: Exception) {}

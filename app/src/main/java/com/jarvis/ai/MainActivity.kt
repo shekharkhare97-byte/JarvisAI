@@ -2108,8 +2108,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     engine.voice = voices[which]
                     getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                         .putString("voice_name", voices[which].name).apply()
-                    engine.setSpeechRate(1.06f)
-                    engine.setPitch(1.08f)
+                    engine.setSpeechRate(1.12f)
+                    engine.setPitch(1.0f)
                     status.text = "VOICE SELECTED"
                     log("Installed speech voice selected: ${voices[which].name}")
                     restartActiveVoiceListenerForSettingsChange()
@@ -2653,8 +2653,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .thenBy { it.name }
         ).firstOrNull()
         if (selected != null) engine.voice = selected else engine.language = locale
-        engine.setSpeechRate(1.06f)
-        engine.setPitch(1.03f)
+        engine.setSpeechRate(1.12f)
+        engine.setPitch(1.0f)
     }
 
     private fun cleanSpeechText(value: String): String {

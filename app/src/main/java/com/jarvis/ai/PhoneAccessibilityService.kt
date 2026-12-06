@@ -211,8 +211,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 .thenBy { it.name }
         ).firstOrNull()
         if (preferred != null) engine.voice = preferred else engine.language = locale
-        engine.setSpeechRate(1.06f)
-        engine.setPitch(1.08f)
+        engine.setSpeechRate(1.12f)
+        engine.setPitch(1.0f)
     }
 
     private fun cleanSpeechText(value: String): String = value
