@@ -69,7 +69,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var innerRingAnimator: ObjectAnimator? = null
     private var pulseAnimator: ObjectAnimator? = null
     @Volatile private var geminiRequestInFlight = false
-    private val taskMemory by lazy { com.jarvis.ai.core.AssistantMemoryStore(this) }
+    private val taskMemory by lazy {
+        val store = com.jarvis.ai.core.AssistantMemoryStore(this)
+        val migration = getSharedPreferences("jarvis_memory_migration", MODE_PRIVATE)
+        if (!migration.getBoolean("legacy_history_imported", false)) {
+            try {
+                val history = JSONArray(getSharedPreferences("jarvis_chat", MODE_PRIVATE).getString("history", "[]") ?: "[]")
+                for (i in 0 until history.length()) {
+                    val item = history.optJSONObject(i) ?: continue
+                    val role = item.optString("role", "Chat")
+                    val message = item.optString("message", "").trim()
+                    if (message.isNotBlank()) store.recordTask(
+                        kind = "legacy_chat",
+                        title = role + ": " + message.take(280),
+                        status = "imported",
+                        occurredAt = item.optLong("time", System.currentTimeMillis())
+                    )
+                }
+            } catch (_: Exception) { }
+            migration.edit().putBoolean("legacy_history_imported", true).apply()
+        }
+        store
+    }
 
     private val bg = Color.rgb(2, 10, 23)
     private val panel = Color.rgb(5, 22, 42)
