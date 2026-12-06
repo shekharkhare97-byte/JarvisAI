@@ -28,6 +28,7 @@ import java.util.Locale
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityEvent
 import com.jarvis.ai.core.AssistantMemoryStore
+import com.jarvis.ai.core.AssistantPolicy
 
 class PhoneAccessibilityService : AccessibilityService() {
     private val voiceCommandMemory by lazy { AssistantMemoryStore(this) }
@@ -359,6 +360,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
 
         if (isFinancialOrCredentialRequest(goal)) {
+            recordActionOutcome(goal, "blocked", "Financial or credential safety gate")
             speakAndResume("माफ करा सर, सुरक्षिततेसाठी मी UPI, बँक व्यवहार, पैसे पाठवणे, PIN किंवा OTP संबंधित कृती करू शकत नाही.")
             return
         }
@@ -419,8 +421,13 @@ class PhoneAccessibilityService : AccessibilityService() {
             listOf("open ", "open the ", "launch ", "start ", "उघड ", "उघडा ", "उघडून ", "चालू कर ", "चालू करा ", "खोलो ", "खोल "),
             listOf(" open", " open kar", " open karo", " launch", " launch kar", " start", " उघड", " उघडून", " चालू कर", " खोलो"))
         if (!openTarget.isNullOrBlank()) {
-            if (launchAppByName(openTarget)) speakAndResume("$openTarget उघडले.")
-            else speakAndResume("$openTarget अॅप सापडले नाही किंवा नाव अस्पष्ट आहे. पूर्ण नाव सांगा.")
+            if (launchAppByName(openTarget)) {
+                recordActionOutcome(goal, "requested", "Android accepted app launch request: $openTarget")
+                speakAndResume("$openTarget उघडले.")
+            } else {
+                recordActionOutcome(goal, "failed", "App not found or ambiguous: $openTarget")
+                speakAndResume("$openTarget अॅप सापडले नाही किंवा नाव अस्पष्ट आहे. पूर्ण नाव सांगा.")
+            }
             return
         }
 
@@ -437,6 +444,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (typePrefix != null) {
             val toType = goal.substring(typePrefix.length).trim()
             val typed = toType.isNotEmpty() && typeIntoFocusedOrEditable(toType)
+            if (typed) recordActionOutcome(goal, "verified", "Accessibility editable field accepted the text")
+            else if (toType.isNotBlank()) recordActionOutcome(goal, "failed", "No editable field accepted the text")
             speakAndResume(
                 when {
                     toType.isBlank() -> "काय लिहायचे ते सांगा."
@@ -523,7 +532,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             return
         }
         if (step >= 10) { speakAndResume("Task stopped"); return }
-        if (financialAppActive) { speakAndResume("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे."); return }
+        if (isFinancialOrCredentialRequest(goal) || financialAppActive) {
+            speakAndResume("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे.")
+            recordActionOutcome(goal, "blocked", "Financial or credential safety gate")
+            return
+        }
         val apiKey = ApiKeyVault.read(this).orEmpty()
         val modelId = "gemini-3.8-flash"
         if (apiKey.isBlank()) { speakAndResume("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा."); return }
@@ -1006,14 +1019,31 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun isFinancialOrCredentialRequest(goal: String): Boolean {
         val value = goal.lowercase(Locale.ROOT)
-        val terms = listOf(
-            "upi", "payment", "pay ", "transfer money", "bank transfer", "send money",
-            "credit card", "debit card", "transaction", "password", "pin", "otp",
-            "पैसे पाठव", "पैसे पाठवा", "पैसे भर", "पैसे भरा", "रक्कम पाठव",
-            "बँक व्यवहार", "बँकेतून पैसे", "ओटीपी", "पासवर्ड", "पिन",
-            "पैसे भेज", "पैसे भेजो", "भुगतान", "बैंक ट्रांसफर", "ओटीपी", "पिन"
+        val localTerms = listOf(
+            "send money", "money transfer", "banking", "account number", "cvv",
+            "security code", "पासवर्ड", "पिन", "ओटीपी", "पैसे भेज", "भुगतान",
+            "बैंक ट्रांसफर", "पैसे ट्रांसफर", "बँकिंग", "खाते क्रमांक",
+            "सीव्हीव्ही", "पैसे ट्रान्सफर"
         )
-        return terms.any(value::contains)
+        return AssistantPolicy.isFinancialOrCredentialAction(goal, goal) ||
+            localTerms.any(value::contains)
+    }
+
+    private fun recordActionOutcome(goal: String, status: String, detail: String) {
+        try {
+            val safeGoal = if (isFinancialOrCredentialRequest(goal)) {
+                "Sensitive financial or credential request"
+            } else {
+                goal.replace(Regex("[0-9]{8,}"), "••••")
+                    .take(300)
+            }
+            voiceCommandMemory.recordTask(
+                kind = "action_result",
+                title = safeGoal,
+                details = detail.take(1000),
+                status = status
+            )
+        } catch (_: Exception) { }
     }
 
     @SuppressLint("MissingPermission")
