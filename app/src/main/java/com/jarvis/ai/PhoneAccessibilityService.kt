@@ -349,7 +349,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             listOf(" open", " open kar", " open karo", " launch", " launch kar", " start", " उघड", " उघडून", " चालू कर", " खोलो"))
         if (!openTarget.isNullOrBlank()) {
             if (launchAppByName(openTarget)) speakAndResume("$openTarget उघडले.")
-            else speakAndResume("$openTarget अॅप सापडले नाही. अॅप इन्स्टॉल आहे का ते तपासा.")
+            else speakAndResume("$openTarget अॅप सापडले नाही किंवा नाव अस्पष्ट आहे. पूर्ण नाव सांगा.")
             return
         }
 
@@ -525,7 +525,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                         releaseCapturedNodes()
                         Thread.sleep(2200)
                         runAgentLoop(goal, step + 1, history)
-                    } else speakAndResume("App $target not found")
+                    } else speakAndResume("App $target not found or name is ambiguous. Please say the exact app name.")
                 }
                 "click" -> {
                     if (idx in capturedNodes.indices && clickNodeOrParent(capturedNodes[idx])) {
@@ -585,10 +585,12 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "call" -> callContactByName(target)
                 "sms" -> openSmsComposer(target, text)
                 "uninstall" -> {
-                    uninstallAppByName(target)
+                    val openedConfirmation = uninstallAppByName(target)
                     releaseCapturedNodes()
-                    Thread.sleep(1500)
-                    runAgentLoop(goal, step + 1, history)
+                    if (openedConfirmation) {
+                        Thread.sleep(1500)
+                        runAgentLoop(goal, step + 1, history)
+                    } else speakAndResume("अॅप सापडले नाही किंवा नाव अस्पष्ट आहे. पूर्ण अॅप नाव सांगा.")
                 }
                 "done" -> if (reply.isNotEmpty()) speakAndResume(reply) else speakAndResume("Done sir")
             }
@@ -802,26 +804,34 @@ class PhoneAccessibilityService : AccessibilityService() {
             .joinToString(", ") { it.loadLabel(packageManager).toString() }
     }
 
+    private fun resolveLauncherApp(name: String): android.content.pm.ResolveInfo? {
+        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(query, 0)
+        val wanted = name.trim().lowercase(Locale.ROOT)
+        if (wanted.isBlank()) return null
+        // Exact label first; accept partial labels only when uniquely matched.
+        val exact = apps.filter { it.loadLabel(packageManager).toString().trim().lowercase(Locale.ROOT) == wanted }
+        if (exact.size == 1) return exact.first()
+        if (exact.size > 1) return null
+        val partial = apps.filter { it.loadLabel(packageManager).toString().trim().lowercase(Locale.ROOT).contains(wanted) }
+        return partial.singleOrNull()
+    }
+
     private fun launchAppByName(name: String): Boolean {
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val match = packageManager.queryIntentActivities(i, 0).firstOrNull {
-            it.loadLabel(packageManager).toString().contains(name, ignoreCase = true)
-        } ?: return false
+        val match = resolveLauncherApp(name) ?: return false
         val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(launch)
         return true
     }
 
-    private fun uninstallAppByName(name: String) {
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val match = packageManager.queryIntentActivities(i, 0).firstOrNull {
-            it.loadLabel(packageManager).toString().contains(name, ignoreCase = true)
-        } ?: return
-        val del = Intent(Intent.ACTION_DELETE, Uri.parse("package:${match.activityInfo.packageName}")).apply {
+    private fun uninstallAppByName(name: String): Boolean {
+        val match = resolveLauncherApp(name) ?: return false
+        val del = Intent(Intent.ACTION_DELETE, Uri.parse("package:" + match.activityInfo.packageName)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(del)
+        return true
     }
 
     private fun openSmsComposer(recipient: String, body: String) {
