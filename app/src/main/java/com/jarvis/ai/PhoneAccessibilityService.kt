@@ -217,10 +217,10 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun cleanSpeechText(value: String): String = value
         .replace(Regex("https?://\\S+"), " ")
-        .replace(Regex("(?m)^\s{0,3}#{1,6}\s*"), "")
+        .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
         .replace(Regex("[*_~]|\\u0060"), "")
-        .replace(Regex("(?m)^\s*[-•]\s+"), "")
-        .replace(Regex("\s+"), " ")
+        .replace(Regex("(?m)^\\s*[-•]\\s+"), "")
+        .replace(Regex("\\s+"), " ")
         .trim()
 
     private fun buildAgentMemoryContext(): String {
@@ -824,7 +824,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
-                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+                "\${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
                 arrayOf("%$recipient%"), null
             )?.use { cursor -> if (cursor.moveToFirst()) found = cursor.getString(0) }
             found ?: run {
@@ -1000,7 +1000,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     if (ok) "स्क्रीन वर स्क्रोल केली." else "स्क्रोल करता आले नाही."
                 }
                 s.startsWith("tap ") || s.startsWith("tap on ") || s.startsWith("click ") || s.startsWith("click on ") || s.startsWith("दाब ") || s.startsWith("दाबा ") || s.startsWith("क्लिक करा ") -> {
-                    val targetText = q.substringAfter(' ').replace(Regex("(?i)^(on\s+|करा\s*)"), "").trim()
+                    val targetText = q.substringAfter(' ').replace(Regex("(?i)^(on\\s+|करा\\s*)"), "").trim()
                     val root = service.rootInActiveWindow
                     val protectedAction = listOf(
                         "pay", "payment", "send", "submit", "confirm", "approve",
