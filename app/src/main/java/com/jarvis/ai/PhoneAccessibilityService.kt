@@ -820,16 +820,29 @@ class PhoneAccessibilityService : AccessibilityService() {
                 speakAndResume("संपर्क शोधण्यासाठी Contacts permission द्या.")
                 return
             }
-            var found: String? = null
+            val matches = linkedMapOf<String, String>()
             contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
-                "\${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
                 arrayOf("%$recipient%"), null
-            )?.use { cursor -> if (cursor.moveToFirst()) found = cursor.getString(0) }
-            found ?: run {
-                speakAndResume("संपर्क $recipient सापडला नाही.")
-                return
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val displayName = cursor.getString(0).orEmpty()
+                    val phone = cursor.getString(1).orEmpty()
+                    if (phone.isNotBlank()) matches.putIfAbsent(phone, displayName)
+                }
+            }
+            when {
+                matches.isEmpty() -> {
+                    speakAndResume("संपर्क $recipient सापडला नाही.")
+                    return
+                }
+                matches.size > 1 -> {
+                    speakAndResume("या नावाचे अनेक नंबर सापडले. कृपया पूर्ण नाव किंवा शेवटचे चार अंक सांगा.")
+                    return
+                }
+                else -> matches.keys.first()
             }
         }
         try {
@@ -870,19 +883,29 @@ class PhoneAccessibilityService : AccessibilityService() {
             speak("Contacts permission द्या; मी नंबर शोधू शकत नाही.")
             return
         }
+        val matches = linkedMapOf<String, String>()
         contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
             arrayOf("%$name%"), null
-        )?.use { c ->
-            if (c.moveToFirst()) {
-                val num = c.getString(1)
-                val uri = Uri.parse("tel:$num")
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val displayName = cursor.getString(0).orEmpty()
+                val number = cursor.getString(1).orEmpty()
+                if (number.isNotBlank()) matches.putIfAbsent(number, displayName)
+            }
+        }
+        when {
+            matches.isEmpty() -> speak("Contact $name not found")
+            matches.size > 1 -> speak("या नावाचे अनेक नंबर सापडले. कृपया संपर्काचे पूर्ण नाव किंवा नंबरचे शेवटचे चार अंक सांगा.")
+            else -> {
+                val entry = matches.entries.first()
+                val uri = Uri.parse("tel:${entry.key}")
                 try {
                     if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
                         startActivity(Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        speak("Calling ${c.getString(0)}")
+                        speak("Calling ${entry.value}")
                     } else {
                         startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         speak("Dialer opened. कृपया Call स्वतः दाबा.")
@@ -891,10 +914,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                     startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     speak("Dialer opened. कृपया Call स्वतः दाबा.")
                 }
-            } else speak("Contact $name not found")
+            }
         }
     }
-
 
     companion object {
         @Volatile private var active: PhoneAccessibilityService? = null
