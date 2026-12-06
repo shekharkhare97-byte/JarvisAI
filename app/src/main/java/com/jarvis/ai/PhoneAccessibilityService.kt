@@ -37,6 +37,22 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
+        // Ask Android for richer screen data and interactive windows. The XML
+        // configuration is also updated, but applying flags here makes the
+        // active service request them immediately after reconnecting.
+        try {
+            serviceInfo = serviceInfo.apply {
+                eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+                    AccessibilityEvent.TYPE_VIEW_FOCUSED or
+                    AccessibilityEvent.TYPE_VIEW_CLICKED or
+                    AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED or
+                    AccessibilityEvent.TYPE_VIEW_SCROLLED
+                flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                    AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                notificationTimeout = 100
+            }
+        } catch (_: Exception) { }
         // Accessibility can connect after the wake-word service was recreated
         // during an ongoing call. Initialize the safety gate from live phone state.
         phoneCallActive = isPhoneCallCurrentlyActive()
@@ -454,7 +470,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (step >= 10) { speakAndResume("Task stopped"); return }
         if (financialAppActive) { speakAndResume("Banking किंवा payment app मध्ये phone automation सुरक्षिततेसाठी थांबवले आहे."); return }
         val apiKey = ApiKeyVault.read(this).orEmpty()
-        val modelId = "gemini-3.5-flash-lite"
+        val modelId = "gemini-3.8-flash"
         if (apiKey.isBlank()) { speakAndResume("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा."); return }
 
         val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
@@ -614,7 +630,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
         lastApiError = "No response from Gemini."
         // Try the selected model first, then the supported low-latency Flash-Lite fallback.
-        val models = listOf("gemini-3.5-flash-lite", primary).distinct()
+        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
         for (m in models) {
             for (attempt in 0..1) {
                 val res = callGemini(apiKey, m, prompt)
@@ -718,13 +734,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return "Empty screen"
         val sb = StringBuilder()
         fun walk(n: AccessibilityNodeInfo?) {
-            if (n == null || outNodes.size >= 60) return
+            if (n == null || outNodes.size >= 100) return
             val txt = n.text?.toString()?.trim() ?: ""
             val desc = n.contentDescription?.toString()?.trim() ?: ""
             if (txt.isNotEmpty() || desc.isNotEmpty() || n.isEditable || n.isClickable) {
                 val i = outNodes.size
                 outNodes.add(AccessibilityNodeInfo.obtain(n))
-                sb.append("[$i] text=\"$txt\" desc=\"$desc\" click=${n.isClickable} edit=${n.isEditable}\n")
+                val viewId = n.viewIdResourceName?.substringAfterLast('/')?.take(60).orEmpty()
+                val className = n.className?.toString()?.substringAfterLast('.')?.take(35).orEmpty()
+                sb.append("[$i] text=\"$txt\" desc=\"$desc\" id=\"$viewId\" class=\"$className\" click=${n.isClickable} edit=${n.isEditable}\n")
             }
             for (index in 0 until n.childCount) {
                 val child = n.getChild(index) ?: continue
