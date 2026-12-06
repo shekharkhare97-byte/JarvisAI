@@ -3,6 +3,7 @@ package com.jarvis.ai
 import android.Manifest
 import android.annotation.SuppressLint
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
