@@ -258,7 +258,18 @@ object JarvisSpeakerIdentity {
             chunks.forEach { stream.acceptWaveform(it, SAMPLE_RATE) }
             stream.inputFinished()
             check(engine.isReady(stream)) { "आवाजाचा नमुना पुरेसा स्पष्ट नाही. पुन्हा प्रयत्न करा." }
-            return engine.compute(stream)
+            val embedding = engine.compute(stream)
+            check(embedding.size == engine.dim()) {
+                "Voice model कडून embedding ची लांबी चुकीची मिळाली."
+            }
+            check(embedding.isNotEmpty() && embedding.all { it.isFinite() }) {
+                "Voice model ने invalid आवाज डेटा दिला. पुन्हा प्रयत्न करा."
+            }
+            val magnitude = kotlin.math.sqrt(embedding.sumOf { it.toDouble() * it.toDouble() })
+            check(magnitude.isFinite() && magnitude > 1.0e-8) {
+                "आवाजाचा नमुना ओळखण्यासाठी पुरेसा स्पष्ट नाही."
+            }
+            embedding
         } finally {
             try { if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop() } catch (_: Exception) {}
             recorder.release()
