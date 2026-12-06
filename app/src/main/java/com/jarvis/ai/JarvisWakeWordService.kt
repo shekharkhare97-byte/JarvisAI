@@ -260,17 +260,11 @@ class JarvisWakeWordService : Service() {
             return START_NOT_STICKY
         }
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            stopSelf()
+            stopVoiceModeWithMessage("Microphone परवानगी नाही • App Settings मध्ये Microphone Allow करा आणि पुन्हा सुरू करा")
             return START_NOT_STICKY
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putBoolean(KEY_ENABLED, false)
-                .putBoolean(KEY_CONVERSATION, false)
-                .apply()
-            releaseCpuWakeLock()
-            Toast.makeText(this, "या फोनवर Voice Recognition सेवा उपलब्ध नाही.", Toast.LENGTH_LONG).show()
-            stopSelf()
+            stopVoiceModeWithMessage("या फोनवर Speech Recognition सेवा उपलब्ध नाही • Google Speech Services तपासा किंवा दुसरा Speech Provider निवडा")
             return START_NOT_STICKY
         }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -371,20 +365,12 @@ class JarvisWakeWordService : Service() {
             android.content.pm.PackageManager.PERMISSION_GRANTED
         val recognitionAvailable = SpeechRecognizer.isRecognitionAvailable(this)
         if (!microphoneGranted || !recognitionAvailable) {
-            // Do not leave a foreground microphone service and wake lock running
-            // forever when Android revokes permission or its speech provider vanishes.
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putBoolean(KEY_ENABLED, false)
-                .putBoolean(KEY_CONVERSATION, false)
-                .apply()
-            handler.removeCallbacksAndMessages(null)
-            try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
-            recognizer = null
-            listening = false
-            releaseCpuWakeLock()
-            broadcastVoiceState(STATE_STOPPED)
-            stopForeground(true)
-            stopSelf()
+            val reason = if (!microphoneGranted) {
+                "Microphone परवानगी बंद आहे • App Settings मध्ये Microphone Allow करा"
+            } else {
+                "Speech Recognition सेवा उपलब्ध नाही • Google Speech Services तपासा किंवा दुसरा Provider निवडा"
+            }
+            stopVoiceModeWithMessage(reason)
             return
         }
         try {
