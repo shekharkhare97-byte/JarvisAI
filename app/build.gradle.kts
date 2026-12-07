@@ -36,6 +36,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     // Sherpa-ONNX is downloaded and SHA-256 verified by the CI workflow.
     implementation(files("libs/sherpa-onnx.aar"))
 }
