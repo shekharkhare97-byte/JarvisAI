@@ -185,7 +185,7 @@ class AssistantMemoryStore(context: Context) :
     /** Accept a progress update only when the user explicitly names a step and its state. */
     fun updateLatestPlanStepFromUser(message: String): Boolean {
         val text = message.lowercase().trim()
-        val number = Regex("""(?:step|टप्पा)\\s*(\\d+)""")
+        val number = Regex("""(?:step|टप्पा)\s*(\d+)""")
             .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val ordinalMap = mapOf(
             "first" to 1, "pahila" to 1, "pahili" to 1, "पहिला" to 1, "पहिली" to 1,
