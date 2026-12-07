@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
-import android.app.KeyguardManager
 import android.Manifest
 import android.content.pm.PackageManager
 import android.telephony.TelephonyManager
@@ -25,15 +24,14 @@ class JarvisNotificationListener : NotificationListenerService() {
     private var safetyReceiverRegistered = false
     private val announced = LinkedHashSet<String>()
 
-    // Stop an in-progress spoken message immediately if a call starts or the
-    // display locks. The pre-speech checks alone cannot cover these later events.
+    // Stop speech once a call is answered/connected. Locking the display must
+    // not suppress announcements: the user explicitly enabled this feature.
     private val safetyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> tts?.stop()
                 TelephonyManager.ACTION_PHONE_STATE_CHANGED -> {
                     val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE)
-                    if (state != TelephonyManager.EXTRA_STATE_IDLE) tts?.stop()
+                    if (state == TelephonyManager.EXTRA_STATE_OFFHOOK) tts?.stop()
                 }
             }
         }
@@ -42,7 +40,6 @@ class JarvisNotificationListener : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         val safetyFilter = IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
             if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
                 addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
             }
@@ -66,17 +63,25 @@ class JarvisNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
+        val notification = sbn.notification ?: return
         if (sbn.isOngoing || sbn.packageName == packageName) return
-        // Message content must never be spoken aloud over a locked screen or phone call.
-        if (!isSafeToAnnounce()) return
-        if (sbn.notification?.visibility == Notification.VISIBILITY_SECRET) return
-        if (!isSupportedMessageApp(sbn.packageName)) return
+        if (notification.visibility == Notification.VISIBILITY_SECRET) return
 
-        val extras = sbn.notification?.extras ?: return
+        val prefs = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("announce_messages", false)) return
+
+        val isIncomingCall = notification.category == Notification.CATEGORY_CALL
+        val callState = currentCallState() ?: return
+        if (isIncomingCall) {
+            if (callState != TelephonyManager.CALL_STATE_RINGING) return
+        } else {
+            if (!isSupportedMessageApp(sbn.packageName)) return
+            if (callState != TelephonyManager.CALL_STATE_IDLE) return
+        }
+
+        val extras = notification.extras ?: return
         val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
-        if (body.isBlank() || body == "1 new message" || body == "New message") return
+        if (sender.isBlank()) return
 
         val key = "${sbn.key}:${sbn.postTime}"
         synchronized(announced) {
@@ -84,34 +89,37 @@ class JarvisNotificationListener : NotificationListenerService() {
             while (announced.size > 80) announced.remove(announced.first())
         }
 
-        val prefs = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("announce_messages", false)) return
         val language = prefs.getString("voice_language", "mr-IN") ?: "mr-IN"
-        val prefix = when (language) {
-            "hi-IN" -> "नया संदेश। ${sender.ifBlank { "अज्ञात प्रेषक" }} ने भेजा है।"
-            "en-IN" -> "New message from ${sender.ifBlank { "unknown sender" }}."
-            else -> "नवीन मेसेज. ${sender.ifBlank { "अनोळखी व्यक्ती" }} यांचा मेसेज."
+        val announcement = when {
+            isIncomingCall -> when (language) {
+                "hi-IN" -> "सर, ${sender} का फोन आ रहा है।"
+                "en-IN" -> "Sir, incoming call from ${sender}."
+                else -> "सर, ${sender} यांचा फोन येत आहे."
+            }
+            else -> when (language) {
+                "hi-IN" -> "सर, ${sender} से नया SMS आया है।"
+                "en-IN" -> "Sir, a new message notification from ${sender}."
+                else -> "सर, ${sender} यांच्याकडून नवीन मेसेज आला आहे."
+            }
         }
-        val announcement = "$prefix ${body.take(1200)}"
-        if (ttsReady && isSafeToAnnounce()) {
+        val stillSafe = currentCallState()?.let { state ->
+            if (isIncomingCall) state == TelephonyManager.CALL_STATE_RINGING
+            else state == TelephonyManager.CALL_STATE_IDLE
+        } == true
+        if (ttsReady && stillSafe) {
             applyVoiceLanguage()
             tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "jarvis-notification-${sbn.postTime}")
         }
     }
 
-    private fun isSafeToAnnounce(): Boolean {
-        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        if (keyguard?.isKeyguardLocked != false) return false
-        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-            return false
-        }
+    private fun currentCallState(): Int? {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return null
         return try {
-            val state = (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager).callState
-            state == TelephonyManager.CALL_STATE_IDLE
+            (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager).callState
         } catch (_: SecurityException) {
-            false
+            null
         } catch (_: Exception) {
-            false
+            null
         }
     }
 
