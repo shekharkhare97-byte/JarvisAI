@@ -87,19 +87,19 @@ class JarvisNotificationListener : NotificationListenerService() {
         val language = prefs.getString("voice_language", "mr-IN") ?: "mr-IN"
         val announcement = when {
             isIncomingCall && isTruecaller -> when (language) {
-                "hi-IN" -> "सर, Truecaller पर इस नंबर का नाम ${sender} दिख रहा है। फोन आ रहा है।"
+                "hi-IN" -> "सर, आपको फोन आया है। फोन करने वाले का नाम ${sender} है।"
                 "en-IN" -> "Sir, Truecaller identifies this caller as ${sender}. The phone is ringing."
-                else -> "सर, Truecaller वर या नंबरचे नाव ${sender} दिसत आहे. फोन येत आहे."
+                else -> "सर, तुम्हाला फोन आला आहे. फोन करणाऱ्या व्यक्तीचं नाव ${sender} आहे."
             }
             isIncomingCall -> when (language) {
-                "hi-IN" -> "सर, ${sender} का फोन आ रहा है।"
-                "en-IN" -> "Sir, incoming call from ${sender}."
-                else -> "सर, ${sender} यांचा फोन येत आहे."
+                "hi-IN" -> "सर, आपको ${sender} का फोन आया है।"
+                "en-IN" -> "Sir, you have an incoming call from ${sender}."
+                else -> "सर, तुम्हाला ${sender} यांचा फोन आला आहे."
             }
             else -> when (language) {
-                "hi-IN" -> "सर, ${sender} से नया SMS आया है।"
-                "en-IN" -> "Sir, a new message notification from ${sender}."
-                else -> "सर, ${sender} यांच्याकडून नवीन मेसेज आला आहे."
+                "hi-IN" -> "सर, आपको एक मैसेज आया है। भेजने वाले का नाम ${sender} है।"
+                "en-IN" -> "Sir, you have a new message. The sender's name is ${sender}."
+                else -> "सर, तुम्हाला एक मेसेज आला आहे. पाठवणाऱ्याचं नाव ${sender} आहे."
             }
         }
         val stillSafe = currentCallState()?.let { state ->
