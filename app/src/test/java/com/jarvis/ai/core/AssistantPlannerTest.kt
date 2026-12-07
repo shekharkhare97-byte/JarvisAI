@@ -36,6 +36,15 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun capabilityReviewSeparatesSourcePresenceFromRuntimeStatus() {
+        val review = AssistantPlanner.capabilityReview()
+        assertTrue(review.contains("SOURCE PRESENCE, NOT LIVE DEVICE STATUS"))
+        assertTrue(review.contains("REQUIRES PHONE / ACCOUNT / NETWORK VERIFICATION"))
+        assertTrue(review.contains("cannot edit its own source repository"))
+        assertTrue(review.contains("Payment, banking, UPI"))
+    }
+
+    @Test
     fun blankInputIsNotActionable() {
         assertFalse(AssistantPlanner.isActionableRequest(""))
         assertFalse(AssistantPlanner.isActionableRequest("   "))
