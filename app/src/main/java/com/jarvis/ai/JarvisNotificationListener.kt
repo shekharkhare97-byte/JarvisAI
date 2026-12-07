@@ -107,6 +107,9 @@ class JarvisNotificationListener : NotificationListenerService() {
             else state == TelephonyManager.CALL_STATE_IDLE
         } == true
         if (stillSafe) {
+            if (isIncomingCall) {
+                prefs.edit().putLong("last_named_call_announcement_at", System.currentTimeMillis()).apply()
+            }
             val spoken = JarvisNaturalSpeech.prepare(announcement, language)
             GeminiCloudVoice.speak(
                 this, spoken, language,
