@@ -151,19 +151,34 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun startVoiceCommandCapture() {
-        // A delayed TTS completion callback must never reopen the command mic
-        // while an incoming or active phone call is using the audio route.
-        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
-            val callState = try {
-                (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState
-            } catch (_: Exception) { TelephonyManager.CALL_STATE_OFFHOOK }
-            if (callState != TelephonyManager.CALL_STATE_IDLE) return
+        // Fail closed: without call-state access, JARVIS cannot safely know
+        // whether a phone call is using the microphone.
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            speakAndResume("Phone State permission द्या. कॉलदरम्यान Microphone सुरक्षित ठेवण्यासाठी ही परवानगी आवश्यक आहे.")
+            return
         }
+        val initialCallState = try {
+            (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState
+        } catch (_: Exception) { TelephonyManager.CALL_STATE_OFFHOOK }
+        if (initialCallState != TelephonyManager.CALL_STATE_IDLE) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             speakAndResume("Microphone permission द्या.")
             return
         }
         mainHandler.post {
+            // Permissions and call state can change between scheduling and
+            // executing this callback. Recheck immediately before opening mic.
+            if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+                speakAndResume("Phone State permission आवश्यक आहे. Microphone सुरू केलेला नाही.")
+                return@post
+            }
+            val latestCallState = try {
+                (getSystemService(TELEPHONY_SERVICE) as TelephonyManager).callState
+            } catch (_: Exception) { TelephonyManager.CALL_STATE_OFFHOOK }
+            if (latestCallState != TelephonyManager.CALL_STATE_IDLE ||
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                return@post
+            }
             try {
                 commandRecognizer?.destroy()
                 commandRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
