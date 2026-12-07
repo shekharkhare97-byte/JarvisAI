@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Gemini-generated speech. API keys stay on the HTTPS backend; no Android TTS fallback is used. */
 object GeminiCloudVoice {
+    const val DEFAULT_ENDPOINT = "https://jarvis-gemini-tts-oyza.onrender.com/api/tts"
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val sequence = AtomicInteger(0)
@@ -23,8 +24,9 @@ object GeminiCloudVoice {
 
     fun speak(context: Context, text: String, language: String, onComplete: () -> Unit, onUnavailable: () -> Unit) {
         val prefs = context.getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
-        val endpoint = prefs.getString("gemini_tts_url", "").orEmpty().trim()
-        if (!endpoint.startsWith("https://") || text.isBlank()) {
+        val enabled = prefs.getBoolean("gemini_tts_enabled", true)
+        val endpoint = prefs.getString("gemini_tts_url", DEFAULT_ENDPOINT).orEmpty().trim().ifBlank { DEFAULT_ENDPOINT }
+        if (!enabled || !endpoint.startsWith("https://") || text.isBlank()) {
             main.post { onUnavailable() }
             return
         }
