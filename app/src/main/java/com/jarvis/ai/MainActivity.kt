@@ -2742,7 +2742,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             recognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { status.text = "LISTENING • आता बोला" }
-                override fun onBeginningOfSpeech() {}
+                override fun onBeginningOfSpeech() {
+                    // User speech takes priority over JARVIS audio: cancel cloud synthesis and any active local TTS immediately.
+                    interruptSpeechForUserInput()
+                    status.text = "LISTENING • तुम्ही बोलत आहात"
+                }
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() { status.text = "PROCESSING VOICE..." }
@@ -3226,6 +3230,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .replace(Regex("(?m)^\\s*[-•]\\s+"), "")
             .replace(Regex("\\s+"), " ")
             .trim()
+    }
+
+    private fun interruptSpeechForUserInput() {
+        if (activeSpeechId != null) activeSpeechId = null
+        GeminiCloudVoice.stop()
+        try { tts?.stop() } catch (_: Exception) {}
     }
 
     private fun speak(value: String) {
