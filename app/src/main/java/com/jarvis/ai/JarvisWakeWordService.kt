@@ -401,7 +401,11 @@ class JarvisWakeWordService : Service() {
                     listening = true
                     broadcastVoiceState(STATE_LISTENING)
                 }
-                override fun onBeginningOfSpeech() {}
+                override fun onBeginningOfSpeech() {
+                    // Hands-free speech recognition must yield audio focus to the owner immediately.
+                    GeminiCloudVoice.stop()
+                    broadcastVoiceState(STATE_LISTENING)
+                }
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {
