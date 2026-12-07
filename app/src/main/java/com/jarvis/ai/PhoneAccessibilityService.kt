@@ -32,7 +32,6 @@ import com.jarvis.ai.core.AssistantPolicy
 
 class PhoneAccessibilityService : AccessibilityService() {
     private val voiceCommandMemory by lazy { AssistantMemoryStore(this) }
-    private var agentTts: TextToSpeech? = null
     private var commandRecognizer: SpeechRecognizer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var lastApiError: String = ""
@@ -61,9 +60,6 @@ class PhoneAccessibilityService : AccessibilityService() {
         // Accessibility can connect after the wake-word service was recreated
         // during an ongoing call. Initialize the safety gate from live phone state.
         phoneCallActive = isPhoneCallCurrentlyActive()
-        agentTts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) configureAgentVoice()
-        }
     }
 
     private fun isPhoneCallCurrentlyActive(): Boolean {
@@ -101,7 +97,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         commandRecognizer = null
         try { interruptedRecognizer?.cancel() } catch (_: Exception) {}
         try { interruptedRecognizer?.destroy() } catch (_: Exception) {}
-        try { agentTts?.stop() } catch (_: Exception) {}
+        GeminiCloudVoice.stop()
         activeAgentSpeechId = null
     }
     override fun onDestroy() {
@@ -109,7 +105,6 @@ class PhoneAccessibilityService : AccessibilityService() {
         activeAgentSpeechId = null
         commandRecognizer?.destroy()
         commandRecognizer = null
-        agentTts?.shutdown()
         try { voiceCommandMemory.close() } catch (_: Exception) {}
         super.onDestroy()
     }
@@ -227,36 +222,6 @@ class PhoneAccessibilityService : AccessibilityService() {
         else JarvisWakeWordService.resumeAfterCommand()
     }
 
-    private fun configureAgentVoice() {
-        val engine = agentTts ?: return
-        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-        val lang = prefs.getString("voice_language", "mr-IN") ?: "mr-IN"
-        val locale = when (lang) {
-            "hi-IN" -> Locale("hi", "IN")
-            "en-IN" -> Locale("en", "IN")
-            else -> Locale("mr", "IN")
-        }
-        val voices = try { engine.voices.orEmpty().filter { it.locale.language == locale.language } }
-            catch (_: Exception) { emptyList() }
-        val regional = voices.filter { it.locale.country.equals(locale.country, true) }
-        val candidates = if (regional.isNotEmpty()) regional else voices
-        val selectedName = prefs.getString("voice_name", null)
-        val selected = candidates.firstOrNull { it.name == selectedName }
-        val preferred = selected ?: candidates.sortedWith(
-            compareByDescending<android.speech.tts.Voice> { it.quality }
-                .thenByDescending { it.isNetworkConnectionRequired }
-                .thenBy { it.name }
-        ).firstOrNull()
-        if (preferred != null) engine.voice = preferred else engine.language = locale
-        // Keep the always-available accessibility voice aligned with the app's natural speech output.
-        engine.setAudioAttributes(AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANT)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build())
-        engine.setSpeechRate(0.96f)
-        engine.setPitch(1.0f)
-    }
-
     private fun cleanSpeechText(value: String): String = value
         .replace(Regex("https?://\\S+"), " ")
         .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
@@ -286,46 +251,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (activeAgentSpeechId == utteranceId) activeAgentSpeechId = null
         }, onUnavailable = {
             mainHandler.post {
-                if (activeAgentSpeechId == utteranceId) speakWithAndroidTts(spoken, utteranceId) {
-                    if (activeAgentSpeechId == utteranceId) activeAgentSpeechId = null
-                }
+                if (activeAgentSpeechId == utteranceId) activeAgentSpeechId = null
+                getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                    .putString("last_voice_error", "Natural Gemini voice unavailable").apply()
             }
         })
-    }
-
-    private fun speakWithAndroidTts(spoken: String, utteranceId: String, onFinished: (() -> Unit)? = null) {
-        configureAgentVoice()
-        val engine = agentTts
-        if (engine == null) {
-            onFinished?.invoke()
-            return
-        }
-        if (onFinished != null) {
-            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                private val done = java.util.concurrent.atomic.AtomicBoolean(false)
-                private fun finish() {
-                    if (done.compareAndSet(false, true) && activeAgentSpeechId == utteranceId) {
-                        activeAgentSpeechId = null
-                        onFinished()
-                    }
-                }
-                override fun onStart(id: String?) {}
-                override fun onDone(id: String?) { if (id == utteranceId) finish() }
-                override fun onStop(id: String?, interrupted: Boolean) { if (id == utteranceId) finish() }
-                @Deprecated("Deprecated in Java")
-                override fun onError(id: String?) { if (id == utteranceId) finish() }
-                override fun onError(id: String?, errorCode: Int) { if (id == utteranceId) finish() }
-            })
-        }
-        val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-        if (result == TextToSpeech.ERROR && onFinished != null) {
-            mainHandler.postDelayed({
-                if (activeAgentSpeechId == utteranceId) {
-                    activeAgentSpeechId = null
-                    onFinished()
-                }
-            }, 1200L)
-        }
     }
 
     private fun speakThen(message: String, onFinished: () -> Unit) {
@@ -348,7 +278,12 @@ class PhoneAccessibilityService : AccessibilityService() {
             onComplete = { finishOnce() },
             onUnavailable = {
                 mainHandler.post {
-                    if (activeAgentSpeechId == utteranceId) speakWithAndroidTts(spoken, utteranceId) { finishOnce() }
+                    if (activeAgentSpeechId == utteranceId) {
+                        activeAgentSpeechId = null
+                        getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                            .putString("last_voice_error", "Natural Gemini voice unavailable").apply()
+                        finishOnce()
+                    }
                 }
             })
     }
