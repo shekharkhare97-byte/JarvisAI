@@ -286,7 +286,7 @@ class AssistantMemoryStore(context: Context) :
     fun exportFullMemoryJson(): String {
         val root = JSONObject()
             .put("format", "JARVIS_PERSONAL_MEMORIES")
-            .put("version", 2)
+            .put("version", 3)
         val notes = JSONArray()
         savedNotes(100).forEach { note ->
             if (!containsCredentialLikeText(note.title)) {
@@ -304,7 +304,19 @@ class AssistantMemoryStore(context: Context) :
                     .put("status", item.status.take(40)))
             }
         }
-        return root.put("notes", notes).put("tasks", tasks).toString()
+        val plans = JSONArray()
+        recentTasks(500).filter { it.kind == "assistant_task" }.forEach { parent ->
+            planStepsForTask(parent.id).forEach { step ->
+                plans.put(JSONObject()
+                    .put("parent_kind", parent.kind)
+                    .put("parent_title", parent.title.take(300))
+                    .put("parent_occurred_at", parent.occurredAt)
+                    .put("step_order", step.order)
+                    .put("title", step.title.take(300))
+                    .put("status", step.status))
+            }
+        }
+        return root.put("notes", notes).put("tasks", tasks).put("plans", plans).toString()
     }
 
     /** Restore v1 note-only backups and v2 full-history backups without duplicating rows. */
@@ -312,13 +324,15 @@ class AssistantMemoryStore(context: Context) :
         if (json.length > 1_500_000) throw IllegalArgumentException("Backup file is too large.")
         val root = JSONObject(json)
         val version = root.optInt("version", -1)
-        if (root.optString("format") != "JARVIS_PERSONAL_MEMORIES" || version !in 1..2) {
+        if (root.optString("format") != "JARVIS_PERSONAL_MEMORIES" || version !in 1..3) {
             throw IllegalArgumentException("This is not a supported JARVIS memory backup.")
         }
         val notes = root.optJSONArray("notes") ?: JSONArray()
         val tasks = if (version >= 2) root.optJSONArray("tasks") ?: JSONArray() else JSONArray()
+        val plans = if (version >= 3) root.optJSONArray("plans") ?: JSONArray() else JSONArray()
         if (notes.length() > 500) throw IllegalArgumentException("Backup contains too many notes.")
         if (tasks.length() > 500) throw IllegalArgumentException("Backup contains too many task records.")
+        if (plans.length() > 1000) throw IllegalArgumentException("Backup contains too many plan steps.")
 
         // Validate the complete payload before writing anything, so a malformed
         // task section cannot leave a partially restored notes-only backup.
@@ -373,6 +387,35 @@ class AssistantMemoryStore(context: Context) :
                     }
                     if (db.insert("activity_log", null, values) != -1L) imported++
                 }
+            }
+            for (index in 0 until plans.length()) {
+                val item = plans.optJSONObject(index) ?: continue
+                val parentKind = item.optString("parent_kind").take(40)
+                val parentTitle = item.optString("parent_title").trim().take(300)
+                val parentTime = item.optLong("parent_occurred_at", 0L)
+                val order = item.optInt("step_order", 0)
+                val title = item.optString("title").trim().take(300)
+                val status = item.optString("status", "planned").lowercase()
+                if (parentKind != "assistant_task" || parentTitle.isBlank() || parentTime <= 0L ||
+                    order !in 1..10 || title.isBlank() || containsCredentialLikeText(title) ||
+                    status !in setOf("planned", "in_progress", "awaiting_confirmation", "blocked", "completed", "failed")) continue
+                val parentId = db.query(
+                    "activity_log", arrayOf("id"),
+                    "kind=? AND title=? AND occurred_at=?",
+                    arrayOf(parentKind, parentTitle, parentTime.toString()),
+                    null, null, null, "1"
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
+                if (parentId <= 0L) continue
+                val values = ContentValues().apply {
+                    put("parent_task_id", parentId)
+                    put("step_order", order)
+                    put("title", title)
+                    put("status", status)
+                    put("updated_at", System.currentTimeMillis())
+                }
+                if (db.insertWithOnConflict(
+                    "task_plan_steps", null, values, SQLiteDatabase.CONFLICT_IGNORE
+                ) != -1L) imported++
             }
             db.setTransactionSuccessful()
         } finally {
@@ -480,6 +523,7 @@ class AssistantMemoryStore(context: Context) :
     }
 
     fun deleteAllMemory() {
+        writableDatabase.delete("task_plan_steps", null, null)
         writableDatabase.delete("activity_log", null, null)
         writableDatabase.delete("approved_facts", null, null)
     }
