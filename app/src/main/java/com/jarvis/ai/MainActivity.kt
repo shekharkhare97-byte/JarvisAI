@@ -1791,6 +1791,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         geminiRequestInFlight = true
         saveChatTurn("You", prompt + if (imageUri != null) "  [फोटो जोडला]" else "")
+        // Brain continuity ledger: track this reasoning turn and its verified outcome.
+        val brainTurnId = taskMemory.recordTask(
+            kind = "assistant_turn",
+            title = prompt.take(280),
+            details = if (imageUri != null) "User request includes an image." else "User request sent for reasoning.",
+            status = "in_progress"
+        )
         status.text = "GEMINI AI • CONNECTING..."
         if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connecting..."; aiConnectionState.setTextColor(cyan) }
         log("Connecting to Gemini; fallback enabled")
@@ -1945,6 +1952,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     log("Gemini replied using $usedModel")
                     aiResponse.text = answer
                     saveChatTurn("JARVIS", answer)
+                    if (brainTurnId > 0L) taskMemory.updateTaskResult(
+                        brainTurnId, "Gemini generated a response successfully.", "answered"
+                    )
                     speak(answer)
                 }
             } catch (e: Exception) {
@@ -1958,6 +1968,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     log("Gemini failed: $message")
                     aiResponse.text = "Gemini Error: $message"
                     saveChatTurn("JARVIS", "Gemini Error: $message")
+                    if (brainTurnId > 0L) taskMemory.updateTaskResult(
+                        brainTurnId, "Response failed: ${message.take(300)}", "failed"
+                    )
                     speak("Gemini शी जोडताना अडचण आली. $message")
                 }
             } finally {
