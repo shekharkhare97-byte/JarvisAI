@@ -475,8 +475,7 @@ class JarvisWakeWordService : Service() {
                     // segmented phrases during a long-lived session.
                     if (Build.VERSION.SDK_INT < 33 || !segmentedResultSeen) {
                         listening = false
-                        val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty().trim()
+                        val finalText = bestSpeechHypothesis(results)
                         broadcastVoiceState(STATE_PROCESSING, finalText)
                         if (isConversationMode()) handleConversationResult(results)
                         else handleWakeWordResult(results)
@@ -490,8 +489,7 @@ class JarvisWakeWordService : Service() {
                 override fun onSegmentResults(segmentResults: Bundle) {
                     consecutiveStartFailures = 0
                     segmentedResultSeen = true
-                    val finalText = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull().orEmpty().trim()
+                    val finalText = bestSpeechHypothesis(segmentResults)
                     broadcastVoiceState(STATE_PROCESSING, finalText)
                     if (isConversationMode()) handleConversationResult(segmentResults)
                     else handleWakeWordResult(segmentResults)
@@ -575,7 +573,215 @@ class JarvisWakeWordService : Service() {
         stopSelf()
     }
 
+    private fun bestSpeechHypothesis(results: Bundle?): String {
+        val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+        if (phrases.isEmpty()) return ""
+        val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+        val bestIndex = if (scores != null && scores.size == phrases.size) {
+            scores.indices.filter { scores[it].isFinite() && scores[it] >= 0f }.maxByOrNull { scores[it] }
+        } else null
+        return phrases.getOrNull(bestIndex ?: 0).orEmpty().trim()
+    }
+
     private fun isConversationMode(): Boolean =
+        getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false)
+
+    private fun handleConversationResult(results: Bundle?) {
+        val spoken = bestSpeechHypothesis(results)
+        if (spoken.isBlank() || commandInProgress) return
+        commandInProgress = true
+        // Release the always-on recognizer before the accessibility agent starts
+        // its own speech capture or speaks a reply; Android providers may otherwise
+        // keep the microphone session alive and contend with the command recognizer.
+        try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
+        listening = false
+        updateNotification("कमांडवर काम सुरू • संभाषण सुरूच")
+        broadcastVoiceState(STATE_PROCESSING)
+        val started = PhoneAccessibilityService.startAgent(spoken)
+        if (!started) {
+            speakCloudNotice("फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+                commandInProgress = false
+                scheduleRestart(600L)
+            }
+        }
+    }
+
+    private fun handleWakeWordResult(results: Bundle?) {
+        // Segmented speech providers can deliver more than one result for the
+        // same utterance. Once a wake phrase has started command handling,
+        // ignore later segments so JARVIS does not open duplicate command mics.
+        if (commandInProgress) return
+        val spoken = bestSpeechHypothesis(results)
+        val normalized = spoken.lowercase()
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        // Require the wake phrase at the beginning of the utterance.
+        // Do not wake merely because a TV/video sentence mentions "Jarvis"
+        // later in the sentence. This reduces ambient false activations;
+        // it is not speaker authentication and cannot prove who is speaking.
+        // Require an explicit attention phrase. A bare name at the start of
+        // television dialogue (for example, "Jarvis, ...") is too easy to
+        // mistake for a command. A separate owner-speaker check follows this wake phrase.
+        val wakeWords = listOf(
+            "hey jarvis", "हे जार्विस", "ए जार्विस", "हॅलो जार्विस",
+            "हाय जार्विस", "हॅय जार्विस"
+        )
+        val wake = wakeWords.any { phrase ->
+            normalized == phrase || normalized.startsWith("$phrase ")
+        }
+        if (!wake) return
+
+        commandInProgress = true
+        updateNotification("Hey JARVIS ऐकले • तुमची कमांड ऐकत आहे")
+        broadcastVoiceState(STATE_PROCESSING)
+        try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
+        listening = false
+        beginOwnerSpeakerVerification()
+    }
+
+
+    private fun beginOwnerSpeakerVerification() {
+        if (!JarvisSpeakerIdentity.hasProfile(this)) {
+            speakCloudNotice(
+                "सर, अजून तुमचा आवाज नोंदवलेला नाही. Settings मधून माझा आवाज नोंदवा. तोपर्यंत मी कमांड चालवणार नाही.",
+                "jarvis-speaker-no-profile"
+            ) {
+                commandInProgress = false
+                scheduleRestart(1200L)
+            }
+            return
+        }
+        updateNotification("आवाजाची ओळख तपासत आहे • कृपया बोला")
+        speakCloudNotice("हो सर, कृपया आवाज ओळखण्यासाठी काही सेकंद स्पष्ट बोला.", "jarvis-speaker-prompt") {
+            verifyOwnerVoice()
+        }
+    }
+
+    private fun verifyOwnerVoice() {
+        JarvisSpeakerIdentity.verify(this) { accepted, message ->
+            handler.post {
+                // The owner check runs on a worker thread. A phone call may begin
+                // while the microphone sample is being verified; never open the
+                // command recognizer until the call has ended.
+                if (runningInstance !== this@JarvisWakeWordService || callInProgress) {
+                    commandInProgress = false
+                    if (!callInProgress) scheduleRestart(1000L)
+                    return@post
+                }
+                if (accepted) {
+                    updateNotification("आवाज जुळला • कमांड ऐकत आहे")
+                    val started = PhoneAccessibilityService.beginVoiceCommand()
+                    if (!started) {
+                        speakCloudNotice("फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+                            commandInProgress = false
+                            scheduleRestart(600L)
+                        }
+                    } else {
+                        updateNotification("कमांडवर काम सुरू आहे")
+                    }
+                } else {
+                    updateNotification("आवाज जुळला नाही • पुन्हा प्रयत्न करा")
+                    val failureText = if (message.contains("जुळला नाही")) {
+                        "माफ करा सर, आवाज जुळला नाही. कृपया पुन्हा Hey JARVIS बोला."
+                    } else {
+                        "माफ करा सर, आवाज पडताळता आला नाही. Microphone परवानगी आणि आवाज पुन्हा तपासा."
+                    }
+                    speakCloudNotice(failureText, "jarvis-speaker-rejected") {
+                        commandInProgress = false
+                        scheduleRestart(1200L)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun broadcastVoiceState(state: String, partialText: String? = null, errorMessage: String? = null) {
+        val update = Intent(ACTION_VOICE_STATE).setPackage(packageName)
+            .putExtra(EXTRA_VOICE_STATE, state)
+        if (!partialText.isNullOrBlank()) update.putExtra(EXTRA_PARTIAL_TEXT, partialText)
+        if (!errorMessage.isNullOrBlank()) update.putExtra(EXTRA_VOICE_ERROR, errorMessage)
+        sendBroadcast(update)
+    }
+
+    private fun updateNotification(message: String) {
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(message))
+    }
+
+    private fun scheduleRestart(delay: Long) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ENABLED, false) || prefs.getBoolean(KEY_CONVERSATION, false)) {
+            handler.removeCallbacksAndMessages(null)
+            handler.postDelayed({
+                // A delayed retry may race with an incoming/outgoing phone call
+                // or a service teardown. Never reopen the microphone during a call.
+                if (runningInstance !== this || callInProgress) return@postDelayed
+                if (isPhoneCallActiveNow()) {
+                    callInProgress = true
+                    return@postDelayed
+                }
+                val latestPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                if (!latestPrefs.getBoolean(KEY_ENABLED, false) &&
+                    !latestPrefs.getBoolean(KEY_CONVERSATION, false)) return@postDelayed
+                commandInProgress = false
+                beginRecognition()
+            }, delay)
+        }
+    }
+
+    private fun stopRecognition() {
+        handler.removeCallbacksAndMessages(null)
+        try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
+        listening = false
+        broadcastVoiceState(STATE_STOPPED)
+    }
+
+    private fun acquireCpuWakeLock() {
+        try {
+            if (cpuWakeLock?.isHeld != true) {
+                val power = getSystemService(POWER_SERVICE) as PowerManager
+                cpuWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JarvisAI:WakeWord").apply {
+                    setReferenceCounted(false)
+                    acquire(6L * 60L * 60L * 1000L)
+                }
+            }
+        } catch (_: Exception) {
+            // Android may deny/restrict wake locks; the foreground service still runs.
+        }
+    }
+
+    private fun renewCpuWakeLock() {
+        // Releasing and reacquiring resets the timed lease. Merely checking isHeld
+        // would leave the original six-hour timeout unchanged.
+        try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) {}
+        cpuWakeLock = null
+        acquireCpuWakeLock()
+    }
+
+    private fun releaseCpuWakeLock() {
+        wakeLockHandler.removeCallbacks(wakeLockRenewal)
+        try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) {}
+        cpuWakeLock = null
+    }
+
+    override fun onDestroy() {
+        if (runningInstance === this) runningInstance = null
+        stopRecognition()
+        pendingGenericCallNotice?.let { handler.removeCallbacks(it) }
+        pendingGenericCallNotice = null
+        releaseCpuWakeLock()
+        if (phoneReceiverRegistered) {
+            try { unregisterReceiver(phoneStateReceiver) } catch (_: Exception) {}
+            phoneReceiverRegistered = false
+        }
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
         getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false)
 
     private fun handleConversationResult(results: Bundle?) {
