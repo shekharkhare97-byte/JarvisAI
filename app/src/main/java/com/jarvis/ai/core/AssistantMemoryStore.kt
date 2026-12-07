@@ -16,7 +16,15 @@ import org.json.JSONObject
  * Store only task metadata and user-approved facts; never store passwords, PINs or OTPs.
  */
 class AssistantMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "jarvis_memory.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "jarvis_memory.db", null, 2) {
+
+    data class PlanStep(
+        val id: Long,
+        val parentTaskId: Long,
+        val order: Int,
+        val title: String,
+        val status: String
+    )
 
     data class ActivityRecord(
         val id: Long,
@@ -40,6 +48,18 @@ class AssistantMemoryStore(context: Context) :
         )
         db.execSQL("CREATE INDEX activity_time_idx ON activity_log(occurred_at)")
         db.execSQL(
+            """CREATE TABLE task_plan_steps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                parent_task_id INTEGER NOT NULL,
+                step_order INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                status TEXT NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(parent_task_id, step_order)
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX plan_parent_idx ON task_plan_steps(parent_task_id, step_order)")
+        db.execSQL(
             """CREATE TABLE approved_facts (
                 fact_key TEXT PRIMARY KEY,
                 fact_value TEXT NOT NULL,
@@ -49,7 +69,20 @@ class AssistantMemoryStore(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Future migrations must preserve the user's existing history.
+        if (oldVersion < 2) {
+            db.execSQL(
+                """CREATE TABLE task_plan_steps (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    parent_task_id INTEGER NOT NULL,
+                    step_order INTEGER NOT NULL,
+                    title TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL,
+                    UNIQUE(parent_task_id, step_order)
+                )""".trimIndent()
+            )
+            db.execSQL("CREATE INDEX plan_parent_idx ON task_plan_steps(parent_task_id, step_order)")
+        }
     }
 
     fun recordTask(
@@ -77,6 +110,76 @@ class AssistantMemoryStore(context: Context) :
             put("status", status.take(40))
         }
         writableDatabase.update("activity_log", values, "id=?", arrayOf(id.toString()))
+    }
+
+    /** Save a generated plan once; existing step progress is never overwritten. */
+    fun savePlanSteps(parentTaskId: Long, steps: List<String>): Int {
+        if (parentTaskId <= 0L) return 0
+        val cleanSteps = steps.map { it.trim().take(300) }
+            .filter { it.isNotBlank() && !containsCredentialLikeText(it) }
+            .distinctBy { it.lowercase() }
+            .take(10)
+        if (cleanSteps.isEmpty()) return 0
+        val db = writableDatabase
+        val parentExists = db.query(
+            "activity_log", arrayOf("id"), "id=?",
+            arrayOf(parentTaskId.toString()), null, null, null, "1"
+        ).use { it.moveToFirst() }
+        if (!parentExists) return 0
+        val existingCount = db.query(
+            "task_plan_steps", arrayOf("id"), "parent_task_id=?",
+            arrayOf(parentTaskId.toString()), null, null, null
+        ).use { it.count }
+        if (existingCount > 0) return existingCount
+        var saved = 0
+        db.beginTransaction()
+        try {
+            cleanSteps.forEachIndexed { index, title ->
+                val values = ContentValues().apply {
+                    put("parent_task_id", parentTaskId)
+                    put("step_order", index + 1)
+                    put("title", title)
+                    put("status", "planned")
+                    put("updated_at", System.currentTimeMillis())
+                }
+                if (db.insert("task_plan_steps", null, values) != -1L) saved++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return saved
+    }
+
+    fun planStepsForTask(parentTaskId: Long): List<PlanStep> {
+        val rows = mutableListOf<PlanStep>()
+        readableDatabase.query(
+            "task_plan_steps",
+            arrayOf("id", "parent_task_id", "step_order", "title", "status"),
+            "parent_task_id=?", arrayOf(parentTaskId.toString()),
+            null, null, "step_order ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) rows += PlanStep(
+                cursor.getLong(0), cursor.getLong(1), cursor.getInt(2),
+                cursor.getString(3), cursor.getString(4)
+            )
+        }
+        return rows
+    }
+
+    fun updatePlanStep(stepId: Long, status: String): Boolean {
+        val safeStatus = status.lowercase()
+        if (stepId <= 0L || safeStatus !in setOf(
+                "planned", "in_progress", "awaiting_confirmation",
+                "blocked", "completed", "failed"
+            )) return false
+        val values = ContentValues().apply {
+            put("status", safeStatus)
+            put("updated_at", System.currentTimeMillis())
+        }
+        return writableDatabase.update(
+            "task_plan_steps", values, "id=?", arrayOf(stepId.toString())
+        ) > 0
     }
 
     fun rememberApprovedFact(key: String, value: String, now: Long = System.currentTimeMillis()) {
@@ -306,7 +409,7 @@ class AssistantMemoryStore(context: Context) :
     /** Tasks explicitly left open are surfaced before ordinary activity during continuity recall. */
     fun unfinishedTasks(limit: Int = 20): List<ActivityRecord> =
         readEvents(
-            "LOWER(status) IN ('started','pending','in_progress','blocked','needs_approval')",
+            "LOWER(status) IN ('started','pending','in_progress','planned','awaiting_confirmation','blocked','needs_approval')",
             emptyArray(),
             limit.coerceIn(1, 100)
         )
