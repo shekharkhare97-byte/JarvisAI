@@ -19,8 +19,35 @@ object GeminiCloudVoice {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val sequence = AtomicInteger(0)
+    private val lastWarmUpAt = java.util.concurrent.atomic.AtomicLong(0L)
     @Volatile private var player: MediaPlayer? = null
     @Volatile private var audioFile: File? = null
+
+    /** Warm a sleeping free-tier Render instance before the first spoken reply. */
+    fun warmUp(context: Context) {
+        val now = System.currentTimeMillis()
+        val previous = lastWarmUpAt.get()
+        if (now - previous < 8 * 60 * 1000L || !lastWarmUpAt.compareAndSet(previous, now)) return
+        val prefs = context.getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
+        val endpoint = prefs.getString("gemini_tts_url", DEFAULT_ENDPOINT).orEmpty().trim().ifBlank { DEFAULT_ENDPOINT }
+        if (!endpoint.startsWith("https://")) return
+        worker.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                val healthUrl = endpoint.substringBefore("/api/tts").trimEnd('/') + "/health"
+                connection = (URL(healthUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 7000
+                    readTimeout = 30000
+                }
+                connection.responseCode
+            } catch (_: Exception) {
+                // Warm-up is best-effort; it must never block microphone or chat work.
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
 
     fun speak(context: Context, text: String, language: String, onComplete: () -> Unit, onUnavailable: () -> Unit, onPlaybackStarted: () -> Unit = {}) {
         val prefs = context.getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
