@@ -381,6 +381,16 @@ class JarvisWakeWordService : Service() {
     }
 
     private fun beginRecognition() {
+        // Permission can be revoked while the foreground service is already alive.
+        // Do not interpret missing phone-state access as an idle phone: fail closed
+        // before opening the always-on microphone.
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            stopVoiceModeWithMessage(
+                "Phone State permission काढून घेतली आहे • कॉलदरम्यान Microphone सुरक्षित ठेवण्यासाठी App Settings मध्ये परवानगी द्या"
+            )
+            return
+        }
         if (isPhoneCallActiveNow()) {
             callInProgress = true
             return
