@@ -2082,7 +2082,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             hint = "https://your-server.example/api/tts"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-            setText(prefs.getString("gemini_tts_url", ""))
+            setText(prefs.getString("gemini_tts_url", GeminiCloudVoice.DEFAULT_ENDPOINT)?.takeIf { it.isNotBlank() } ?: GeminiCloudVoice.DEFAULT_ENDPOINT)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         val content = LinearLayout(this).apply {
@@ -2106,14 +2106,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     endpoint.error = "सुरक्षित HTTPS URL आवश्यक आहे"
                 } else {
                     prefs.edit().putString("gemini_tts_url", value)
-                        .putString("gemini_tts_voice", "Leda").apply()
+                        .putString("gemini_tts_voice", "Leda").putBoolean("gemini_tts_enabled", true).apply()
                     dialog.dismiss()
-                    Toast.makeText(this, if (value.isBlank()) "Cloud voice URL रिकामा आहे; आवाज उपलब्ध होणार नाही." else "फक्त Leda नैसर्गिक आवाज सेट झाला.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, if (value.isBlank()) "Default JARVIS voice server सेट झाला." else "फक्त Leda नैसर्गिक आवाज सेट झाला.", Toast.LENGTH_LONG).show()
                     log(if (value.isBlank()) "Gemini cloud voice disabled" else "Gemini cloud voice endpoint configured")
                 }
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                prefs.edit().remove("gemini_tts_url").apply()
+                prefs.edit().putBoolean("gemini_tts_enabled", false).apply()
                 dialog.dismiss()
                 Toast.makeText(this, "Cloud voice बंद केला; जुना Android आवाज वापरला जाणार नाही.", Toast.LENGTH_LONG).show()
             }
