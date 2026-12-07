@@ -279,7 +279,6 @@ class PhoneAccessibilityService : AccessibilityService() {
             onUnavailable = {
                 mainHandler.post {
                     if (activeAgentSpeechId == utteranceId) {
-                        activeAgentSpeechId = null
                         getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                             .putString("last_voice_error", "Natural Gemini voice unavailable").apply()
                         finishOnce()
