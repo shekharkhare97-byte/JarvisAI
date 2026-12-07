@@ -1791,13 +1791,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         geminiRequestInFlight = true
         saveChatTurn("You", prompt + if (imageUri != null) "  [फोटो जोडला]" else "")
-        // Brain continuity ledger: track this reasoning turn and its verified outcome.
-        val brainTurnId = taskMemory.recordTask(
-            kind = "assistant_turn",
-            title = prompt.take(280),
-            details = if (imageUri != null) "User request includes an image." else "User request sent for reasoning.",
-            status = "in_progress"
-        )
+        // Keep casual Q&A out of OPEN WORK; only track requests that imply an action.
+        val brainTurnId = if (com.jarvis.ai.core.AssistantPlanner.isActionableRequest(prompt)) {
+            taskMemory.recordTask(
+                kind = "assistant_task",
+                title = prompt.take(280),
+                details = if (imageUri != null) "Action request includes an image." else "Action request sent for planning.",
+                status = "in_progress"
+            )
+        } else {
+            -1L
+        }
         status.text = "GEMINI AI • CONNECTING..."
         if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connecting..."; aiConnectionState.setTextColor(cyan) }
         log("Connecting to Gemini; fallback enabled")
