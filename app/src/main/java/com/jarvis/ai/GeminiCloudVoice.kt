@@ -12,6 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /** Gemini-generated speech. API keys stay on the HTTPS backend; no Android TTS fallback is used. */
 object GeminiCloudVoice {
@@ -21,6 +22,8 @@ object GeminiCloudVoice {
     private val warmupWorker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val sequence = AtomicInteger(0)
+    // Interrupting speech must also cancel the in-flight network request, not just playback.
+    private val activeConnection = AtomicReference<HttpURLConnection?>(null)
     private val lastWarmUpAt = java.util.concurrent.atomic.AtomicLong(0L)
     @Volatile private var player: MediaPlayer? = null
     @Volatile private var audioFile: File? = null
@@ -71,6 +74,11 @@ object GeminiCloudVoice {
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
                 }
+                if (requestId != sequence.get()) {
+                    connection.disconnect()
+                    return@execute
+                }
+                activeConnection.set(connection)
                 val responseText: String
                 try {
                     val body = JSONObject()
@@ -81,8 +89,10 @@ object GeminiCloudVoice {
                     if (connection.responseCode !in 200..299) throw IllegalStateException("TTS HTTP error")
                     responseText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 } finally {
+                    activeConnection.compareAndSet(connection, null)
                     connection.disconnect()
                 }
+                if (requestId != sequence.get()) return@execute
                 val json = JSONObject(responseText)
                 val encoded = json.optString("audioBase64")
                 if (encoded.isBlank()) throw IllegalStateException("Audio missing")
@@ -133,6 +143,11 @@ object GeminiCloudVoice {
 
     fun stop() {
         sequence.incrementAndGet()
+        // Abort Gemini generation immediately so a follow-up command is not queued
+        // behind the response the user has already interrupted.
+        activeConnection.getAndSet(null)?.let { connection ->
+            try { connection.disconnect() } catch (_: Exception) {}
+        }
         main.post { stopPlayerOnly() }
     }
 
