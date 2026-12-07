@@ -64,18 +64,20 @@ class JarvisNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         val notification = sbn.notification ?: return
-        if (sbn.isOngoing || sbn.packageName == packageName) return
+        if (sbn.packageName == packageName) return
         if (notification.visibility == Notification.VISIBILITY_SECRET) return
 
         val prefs = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("announce_messages", false)) return
 
+        val isTruecaller = sbn.packageName.equals("com.truecaller", ignoreCase = true)
         val isIncomingCall = notification.category == Notification.CATEGORY_CALL
         val callState = currentCallState() ?: return
         if (isIncomingCall) {
             if (callState != TelephonyManager.CALL_STATE_RINGING) return
+            // Incoming-call notifications may be ongoing; retain them while ringing.
         } else {
-            if (!isSupportedMessageApp(sbn.packageName)) return
+            if (sbn.isOngoing || !isSupportedMessageApp(sbn.packageName)) return
             if (callState != TelephonyManager.CALL_STATE_IDLE) return
         }
 
@@ -91,6 +93,11 @@ class JarvisNotificationListener : NotificationListenerService() {
 
         val language = prefs.getString("voice_language", "mr-IN") ?: "mr-IN"
         val announcement = when {
+            isIncomingCall && isTruecaller -> when (language) {
+                "hi-IN" -> "सर, Truecaller पर इस नंबर का नाम ${sender} दिख रहा है। फोन आ रहा है।"
+                "en-IN" -> "Sir, Truecaller identifies this caller as ${sender}. The phone is ringing."
+                else -> "सर, Truecaller वर या नंबरचे नाव ${sender} दिसत आहे. फोन येत आहे."
+            }
             isIncomingCall -> when (language) {
                 "hi-IN" -> "सर, ${sender} का फोन आ रहा है।"
                 "en-IN" -> "Sir, incoming call from ${sender}."
