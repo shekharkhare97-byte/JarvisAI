@@ -1079,6 +1079,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 startWakeWordService()
             }
         }
+        if (requestCode == 7107) {
+            val granted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+            val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            val pendingEnable = prefs.getBoolean("pending_message_announcement_enable", false)
+            prefs.edit().putBoolean("pending_message_announcement_enable", false).apply()
+            if (pendingEnable && granted) {
+                enableMessageAnnouncements()
+            } else if (pendingEnable) {
+                Toast.makeText(this, "Message वाचण्यासाठी सुरक्षिततेची Phone State permission आवश्यक आहे. परवानगीशिवाय संदेश मोठ्याने वाचले जाणार नाहीत.", Toast.LENGTH_LONG).show()
+            }
+        }
         if (requestCode == 7104) {
             val granted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
             val message = if (granted) "Contacts permission मिळाली. आता JARVIS संपर्क शोधून Dialer उघडू शकतो." else "Contacts permission दिलेली नाही."
@@ -2377,31 +2388,40 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setTitle("J.A.R.V.I.S • Message announcements")
             .setMessage(
                 "JARVIS can read visible SMS and WhatsApp notification text aloud. " +
-                "Message content is private, so this is OFF by default. Turn it on only if you want this."
+                "Message content is private and stays OFF by default. For call and lock-screen safety, " +
+                "Android Phone State permission is required; announcements happen only while the screen is unlocked and no call is active."
             )
             .setPositiveButton(if (enabled) "TURN OFF" else "TURN ON") { _, _ ->
                 if (enabled) {
                     prefs.edit().putBoolean("announce_messages", false).apply()
                     status.text = "MESSAGE ANNOUNCEMENTS OFF"
                     log("SMS and WhatsApp announcement disabled")
+                } else if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+                    prefs.edit().putBoolean("pending_message_announcement_enable", true).apply()
+                    requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 7107)
                 } else {
-                    prefs.edit().putBoolean("announce_messages", true).apply()
-                    status.text = "ENABLE NOTIFICATION ACCESS"
-                    AlertDialog.Builder(this)
-                        .setTitle("Allow JARVIS notification access")
-                        .setMessage("Android will show a system setting. Select JARVIS and allow notification access. JARVIS can then read visible message notifications aloud.")
-                        .setPositiveButton("OPEN SETTINGS") { _, _ ->
-                            try {
-                                startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
-                            } catch (_: Exception) {
-                                speak("Notification access settings उघडता आले नाही.")
-                            }
-                        }
-                        .setNegativeButton("LATER", null)
-                        .show()
+                    enableMessageAnnouncements()
                 }
             }
             .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun enableMessageAnnouncements() {
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        prefs.edit().putBoolean("announce_messages", true).apply()
+        status.text = "ENABLE NOTIFICATION ACCESS"
+        AlertDialog.Builder(this)
+            .setTitle("Allow JARVIS notification access")
+            .setMessage("Android will show a system setting. Select JARVIS and allow notification access. JARVIS reads supported visible message notifications only while the screen is unlocked and no phone call is active.")
+            .setPositiveButton("OPEN SETTINGS") { _, _ ->
+                try {
+                    startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                } catch (_: Exception) {
+                    speak("Notification access settings उघडता आले नाही.")
+                }
+            }
+            .setNegativeButton("LATER", null)
             .show()
     }
 
