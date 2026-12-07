@@ -33,6 +33,9 @@ import com.jarvis.ai.core.AssistantPolicy
 class PhoneAccessibilityService : AccessibilityService() {
     private val voiceCommandMemory by lazy { AssistantMemoryStore(this) }
     private var commandRecognizer: SpeechRecognizer? = null
+    private var bargeInRecognizer: SpeechRecognizer? = null
+    @Volatile private var currentSpokenReply: String = ""
+    @Volatile private var bargeInTriggered = false
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var lastApiError: String = ""
     @Volatile private var phoneCallActive: Boolean = false
@@ -97,12 +100,14 @@ class PhoneAccessibilityService : AccessibilityService() {
         commandRecognizer = null
         try { interruptedRecognizer?.cancel() } catch (_: Exception) {}
         try { interruptedRecognizer?.destroy() } catch (_: Exception) {}
+        stopBargeInRecognizer()
         GeminiCloudVoice.stop()
         activeAgentSpeechId = null
     }
     override fun onDestroy() {
         if (active === this) active = null
         activeAgentSpeechId = null
+        stopBargeInRecognizer()
         commandRecognizer?.destroy()
         commandRecognizer = null
         try { voiceCommandMemory.close() } catch (_: Exception) {}
@@ -264,11 +269,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         val completionPosted = java.util.concurrent.atomic.AtomicBoolean(false)
         val utteranceId = "jarvis-final-${System.nanoTime()}"
         activeAgentSpeechId = utteranceId
+        currentSpokenReply = spoken.lowercase()
+        bargeInTriggered = false
         val finishOnce = {
             if (completionPosted.compareAndSet(false, true)) {
+                stopBargeInRecognizer()
                 mainHandler.post {
                     if (activeAgentSpeechId == utteranceId) {
                         activeAgentSpeechId = null
+                        currentSpokenReply = ""
                         onFinished()
                     }
                 }
@@ -279,12 +288,85 @@ class PhoneAccessibilityService : AccessibilityService() {
             onUnavailable = {
                 mainHandler.post {
                     if (activeAgentSpeechId == utteranceId) {
+                        stopBargeInRecognizer()
                         getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
                             .putString("last_voice_error", "Natural Gemini voice unavailable").apply()
                         finishOnce()
                     }
                 }
             })
+        startBargeInRecognizer(lang, utteranceId)
+    }
+
+    private fun startBargeInRecognizer(language: String, speechId: String) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED ||
+            isPhoneCallCurrentlyActive()) return
+        mainHandler.post {
+            if (activeAgentSpeechId != speechId || bargeInTriggered || isDestroyed) return@post
+            stopBargeInRecognizer()
+            try {
+                val listener = SpeechRecognizer.createSpeechRecognizer(this)
+                bargeInRecognizer = listener
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                }
+                listener.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {}
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onError(error: Int) { stopBargeInRecognizer() }
+                    override fun onResults(results: Bundle?) {
+                        val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                        interruptForBargeIn(heard, speechId)
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val heard = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                        if (heard.isNotBlank() && heard.lowercase() != currentSpokenReply) {
+                            val words = heard.trim().split(Regex("\\s+"))
+                            if (words.size >= 2) {
+                                bargeInTriggered = true
+                                activeAgentSpeechId = null
+                                GeminiCloudVoice.stop()
+                                currentSpokenReply = ""
+                            }
+                        }
+                    }
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+                listener.startListening(intent)
+            } catch (_: Exception) {
+                stopBargeInRecognizer()
+            }
+        }
+    }
+
+    private fun interruptForBargeIn(heard: String, speechId: String) {
+        if (activeAgentSpeechId != speechId || bargeInTriggered) return
+        val phrase = heard.trim()
+        if (phrase.isBlank()) return
+        val heardLower = phrase.lowercase()
+        val replyLower = currentSpokenReply
+        if (replyLower.startsWith(heardLower) || heardLower == replyLower) return
+        bargeInTriggered = true
+        activeAgentSpeechId = null
+        currentSpokenReply = ""
+        GeminiCloudVoice.stop()
+        stopBargeInRecognizer()
+        executeGoal(phrase)
+    }
+
+    private fun stopBargeInRecognizer() {
+        val old = bargeInRecognizer
+        bargeInRecognizer = null
+        try { old?.cancel() } catch (_: Exception) {}
+        try { old?.destroy() } catch (_: Exception) {}
     }
 
     private fun speakAndResume(message: String) {
