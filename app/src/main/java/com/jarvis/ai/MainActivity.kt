@@ -1956,9 +1956,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     log("Gemini replied using $usedModel")
                     aiResponse.text = answer
                     saveChatTurn("JARVIS", answer)
-                    if (brainTurnId > 0L) taskMemory.updateTaskResult(
-                        brainTurnId, "Gemini generated a response successfully.", "answered"
-                    )
+                    if (brainTurnId > 0L) {
+                        // Persist concise numbered/bulleted plan items so a later turn can resume them.
+                        val planSteps = answer.lineSequence().mapNotNull { line ->
+                            Regex("""^\\s*(?:\\d+[.)]|[-*])\\s+(.+)$""")
+                                .find(line)?.groupValues?.getOrNull(1)?.trim()
+                        }.filter { it.length in 4..300 }.take(10).toList()
+                        val savedSteps = taskMemory.savePlanSteps(brainTurnId, planSteps)
+                        val taskStatus = if (savedSteps > 0) "planned" else "answered"
+                        val outcome = if (savedSteps > 0) {
+                            "Gemini created a $savedSteps-step plan; step progress is stored locally."
+                        } else {
+                            "Gemini generated a response successfully."
+                        }
+                        taskMemory.updateTaskResult(brainTurnId, outcome, taskStatus)
+                    }
                     speak(answer)
                 }
             } catch (e: Exception) {
@@ -3080,8 +3092,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // are imported once during taskMemory initialization and are not read again.
         // Keep open work separate so recent routine activity cannot hide it.
         val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT)
-        val openTasks = taskMemory.unfinishedTasks(12).joinToString("\n") {
-            "- [OPEN • ${it.status} • ${timestampFormat.format(Date(it.occurredAt))}] ${it.title.take(220)}"
+        val openTasks = taskMemory.unfinishedTasks(12).joinToString("\n") { task ->
+            val steps = taskMemory.planStepsForTask(task.id)
+            val stepContext = if (steps.isEmpty()) "" else steps.joinToString("\n") { step ->
+                "    - [STEP ${step.order} • ${step.status}] ${step.title.take(220)}"
+            }
+            "- [OPEN • ${task.status} • ${timestampFormat.format(Date(task.occurredAt))}] ${task.title.take(220)}" +
+                if (stepContext.isBlank()) "" else "\n$stepContext"
         }
         val personalNotes = taskMemory.savedNotes(20).joinToString("\n") {
             "- [USER-APPROVED MEMORY] ${it.title.take(280)}"
