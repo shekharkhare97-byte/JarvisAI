@@ -34,14 +34,16 @@ app.post("/api/tts", rateLimit, async (req, res) => {
     const { text, voice = "Leda", lang = "mr-IN" } = req.body || {};
     if (typeof text !== "string" || !text.trim()) return res.status(400).json({ error: "Text required" });
     if (voice !== "Leda") return res.status(400).json({ error: "Unsupported voice" });
-    if (!["mr-IN", "en-IN"].includes(lang)) return res.status(400).json({ error: "Unsupported language" });
+    if (!["mr-IN", "hi-IN", "en-IN"].includes(lang)) return res.status(400).json({ error: "Unsupported language" });
     const cleanText = text.trim().slice(0, 600);
     const key = voice + ":" + lang + ":" + cleanText;
     if (ttsCache.has(key)) return res.json({ mimeType: "audio/wav", audioBase64: ttsCache.get(key) });
 
     const style = lang === "mr-IN"
       ? "A naturally sweet, melodious, warm Maharashtrian woman speaking directly to one person she cares about, like a wise and affectionate family member chatting comfortably at home. Gentle smiling tone, soft clear feminine resonance, smooth connected phrasing, subtle pitch movement, relaxed unhurried rhythm, small natural pauses at commas and sentence ends. Speak everyday standard Marathi with an authentic Maharashtra accent. Sound sincere, soothing and emotionally present, never like a narrator, announcement, cartoon, singer or robot. Do not exaggerate breathiness or pitch."
-      : "A naturally sweet, warm Indian woman speaking to someone she cares about, like a wise and affectionate family member chatting comfortably at home. Gentle smiling tone, soft clear feminine resonance, smooth connected phrasing, subtle pitch movement, relaxed unhurried rhythm and natural pauses. Sound sincere and soothing, never like a narrator, announcement, cartoon, singer or robot.";
+      : lang === "hi-IN"
+        ? "A naturally sweet, warm Indian woman speaking in everyday Hindi to someone she cares about, like a wise and affectionate family member chatting comfortably at home. Gentle smiling tone, soft clear feminine resonance, smooth connected phrasing, subtle pitch movement, relaxed unhurried rhythm and natural pauses. Sound sincere and soothing, never like a narrator, announcement, cartoon, singer or robot."
+        : "A naturally sweet, warm Indian woman speaking in everyday Indian English to someone she cares about, like a wise and affectionate family member chatting comfortably at home. Gentle smiling tone, soft clear feminine resonance, smooth connected phrasing, subtle pitch movement, relaxed unhurried rhythm and natural pauses. Sound sincere and soothing, never like a narrator, announcement, cartoon, singer or robot.";
     let audioBase64;
     for (const model of ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]) {
       try {
