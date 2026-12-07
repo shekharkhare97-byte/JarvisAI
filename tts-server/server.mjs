@@ -33,7 +33,7 @@ app.post("/api/tts", rateLimit, async (req, res) => {
   try {
     const { text, voice = "Leda", lang = "mr-IN" } = req.body || {};
     if (typeof text !== "string" || !text.trim()) return res.status(400).json({ error: "Text required" });
-    if (!["Leda", "Aoede", "Kore", "Zephyr"].includes(voice)) return res.status(400).json({ error: "Unsupported voice" });
+    if (voice !== "Leda") return res.status(400).json({ error: "Unsupported voice" });
     if (!["mr-IN", "en-IN"].includes(lang)) return res.status(400).json({ error: "Unsupported language" });
     const cleanText = text.trim().slice(0, 600);
     const key = voice + ":" + lang + ":" + cleanText;
