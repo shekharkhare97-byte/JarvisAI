@@ -36,6 +36,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private var bargeInRecognizer: SpeechRecognizer? = null
     @Volatile private var currentSpokenReply: String = ""
     @Volatile private var bargeInTriggered = false
+    @Volatile private var pendingBargeInText: String = ""
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var lastApiError: String = ""
     @Volatile private var phoneCallActive: Boolean = false
@@ -278,6 +279,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         activeAgentSpeechId = utteranceId
         currentSpokenReply = spoken.lowercase()
         bargeInTriggered = false
+        pendingBargeInText = ""
         val finishOnce = {
             if (completionPosted.compareAndSet(false, true)) {
                 stopBargeInRecognizer()
@@ -328,7 +330,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {}
-                    override fun onError(error: Int) { stopBargeInRecognizer() }
+                    override fun onError(error: Int) {
+                        val pending = pendingBargeInText
+                        if (bargeInTriggered && pending.isNotBlank()) {
+                            interruptForBargeIn(pending, speechId)
+                        } else {
+                            stopBargeInRecognizer()
+                        }
+                    }
                     override fun onResults(results: Bundle?) {
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
                         interruptForBargeIn(heard, speechId)
@@ -340,8 +349,16 @@ class PhoneAccessibilityService : AccessibilityService() {
                         val isReplyEcho = replyLower.startsWith(heardLower) ||
                             heardLower.startsWith(replyLower.take(minOf(replyLower.length, 18)))
                         if (heard.isNotBlank() && !isReplyEcho) {
-                            val words = heard.trim().split(Regex("\\s+"))
-                            if (words.size >= 1) {
+                            pendingBargeInText = heard
+                            val words = heard.lowercase()
+                                .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+                                .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                            // Ignore isolated noise/echo, but honor explicit stop words immediately.
+                            val immediateInterruptWords = setOf(
+                                "थांब", "थांबा", "ऐक", "ऐका", "बस", "जार्विस",
+                                "रुक", "रुको", "सुनो", "stop", "wait", "jarvis"
+                            )
+                            if (words.size >= 2 || words.any { it in immediateInterruptWords }) {
                                 bargeInTriggered = true
                                 GeminiCloudVoice.stop()
                                 currentSpokenReply = ""
@@ -366,6 +383,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val replyLower = currentSpokenReply
         if (!wasAlreadyInterrupted && (replyLower.startsWith(heardLower) || heardLower == replyLower)) return
         bargeInTriggered = true
+        pendingBargeInText = ""
         activeAgentSpeechId = null
         currentSpokenReply = ""
         GeminiCloudVoice.stop()
