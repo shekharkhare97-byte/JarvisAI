@@ -17,6 +17,8 @@ import java.util.concurrent.atomic.AtomicInteger
 object GeminiCloudVoice {
     const val DEFAULT_ENDPOINT = "https://jarvis-gemini-tts-oyza.onrender.com/api/tts"
     private val worker = Executors.newSingleThreadExecutor()
+    // Keep health pings off the speech queue so a slow wake-up never delays audio generation.
+    private val warmupWorker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val sequence = AtomicInteger(0)
     private val lastWarmUpAt = java.util.concurrent.atomic.AtomicLong(0L)
@@ -31,14 +33,14 @@ object GeminiCloudVoice {
         val prefs = context.getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
         val endpoint = prefs.getString("gemini_tts_url", DEFAULT_ENDPOINT).orEmpty().trim().ifBlank { DEFAULT_ENDPOINT }
         if (!endpoint.startsWith("https://")) return
-        worker.execute {
+        warmupWorker.execute {
             var connection: HttpURLConnection? = null
             try {
                 val healthUrl = endpoint.substringBefore("/api/tts").trimEnd('/') + "/health"
                 connection = (URL(healthUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 7000
-                    readTimeout = 30000
+                    connectTimeout = 4000
+                    readTimeout = 6000
                 }
                 connection.responseCode
             } catch (_: Exception) {
@@ -63,8 +65,8 @@ object GeminiCloudVoice {
             try {
                 val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 12000
-                    readTimeout = 45000
+                    connectTimeout = 8000
+                    readTimeout = 30000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
