@@ -1,0 +1,43 @@
+package com.jarvis.ai.core
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AssistantPlannerTest {
+
+    @Test
+    fun casualQuestionsAreNotLoggedAsOpenTasks() {
+        assertFalse(AssistantPlanner.isActionableRequest("What can you do?"))
+        assertFalse(AssistantPlanner.isActionableRequest("How does JARVIS work?"))
+        assertFalse(AssistantPlanner.isActionableRequest("तू कशी आहेस?"))
+        assertFalse(AssistantPlanner.isActionableRequest("Mala ek prashna vicharaycha ahe"))
+    }
+
+    @Test
+    fun englishActionRequestsAreRecognized() {
+        assertTrue(AssistantPlanner.isActionableRequest("Please improve the memory system"))
+        assertTrue(AssistantPlanner.isActionableRequest("Build the next brain feature"))
+        assertTrue(AssistantPlanner.isActionableRequest("Continue the unfinished task"))
+    }
+
+    @Test
+    fun romanizedMarathiActionRequestsAreRecognized() {
+        assertTrue(AssistantPlanner.isActionableRequest("Thik ahe mg kar lagech pudhche Kam chalu"))
+        assertTrue(AssistantPlanner.isActionableRequest("Jarvis che memory sudhar"))
+        assertTrue(AssistantPlanner.isActionableRequest("Pudhche kaam suru kar"))
+    }
+
+    @Test
+    fun devanagariActionRequestsAreRecognized() {
+        assertTrue(AssistantPlanner.isActionableRequest("माझे काम सुरू कर"))
+        assertTrue(AssistantPlanner.isActionableRequest("मेमरीमध्ये बदल करा"))
+        assertTrue(AssistantPlanner.isActionableRequest("पुढचे काम चालू करा"))
+    }
+
+    @Test
+    fun blankInputIsNotActionable() {
+        assertFalse(AssistantPlanner.isActionableRequest(""))
+        assertFalse(AssistantPlanner.isActionableRequest("   "))
+    }
+}
