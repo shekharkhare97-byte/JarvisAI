@@ -63,6 +63,10 @@ object GeminiCloudVoice {
             return
         }
         val requestId = sequence.incrementAndGet()
+        // A newer utterance supersedes any older synthesis request immediately.
+        activeConnection.getAndSet(null)?.let { previous ->
+            try { previous.disconnect() } catch (_: Exception) {}
+        }
         worker.execute {
             var file: File? = null
             try {
@@ -79,6 +83,11 @@ object GeminiCloudVoice {
                     return@execute
                 }
                 activeConnection.set(connection)
+                if (requestId != sequence.get()) {
+                    activeConnection.compareAndSet(connection, null)
+                    connection.disconnect()
+                    return@execute
+                }
                 val responseText: String
                 try {
                     val body = JSONObject()
