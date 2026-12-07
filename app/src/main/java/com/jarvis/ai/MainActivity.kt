@@ -2097,9 +2097,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), 0)
-            addView(text("TTS server URL (HTTPS)", 13, ink, true, Gravity.START))
+            addView(text("TTS server URL (HTTPS)", 13, Color.WHITE, true, Gravity.START))
             addView(endpoint, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-            addView(text("Gemini voice", 13, ink, true, Gravity.START).apply { setPadding(0, dp(14), 0, dp(4)) })
+            addView(text("Gemini voice", 13, Color.WHITE, true, Gravity.START).apply { setPadding(0, dp(14), 0, dp(4)) })
             addView(voicePicker, LinearLayout.LayoutParams(-1, -2))
         }
         val dialog = AlertDialog.Builder(this)

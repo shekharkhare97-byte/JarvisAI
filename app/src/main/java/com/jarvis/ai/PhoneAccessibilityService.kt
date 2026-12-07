@@ -282,9 +282,13 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (spoken.isBlank()) return
         val utteranceId = "jarvis-agent-${System.nanoTime()}"
         activeAgentSpeechId = utteranceId
-        GeminiCloudVoice.speak(this, spoken, lang, onComplete = {}, onUnavailable = {
+        GeminiCloudVoice.speak(this, spoken, lang, onComplete = {
+            if (activeAgentSpeechId == utteranceId) activeAgentSpeechId = null
+        }, onUnavailable = {
             mainHandler.post {
-                if (activeAgentSpeechId == utteranceId) speakWithAndroidTts(spoken, utteranceId)
+                if (activeAgentSpeechId == utteranceId) speakWithAndroidTts(spoken, utteranceId) {
+                    if (activeAgentSpeechId == utteranceId) activeAgentSpeechId = null
+                }
             }
         })
     }

@@ -59,8 +59,8 @@ object GeminiCloudVoice {
                 if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) throw IllegalStateException("Invalid audio size")
                 val mime = json.optString("mimeType", "audio/wav").lowercase()
                 val extension = if (mime.contains("mpeg") || mime.contains("mp3")) "mp3" else "wav"
-                file = File(context.cacheDir, "jarvis_gemini_tts_$requestId.$extension").apply { writeBytes(bytes) }
-                val ready = file
+                val ready = File(context.cacheDir, "jarvis_gemini_tts_$requestId.$extension").apply { writeBytes(bytes) }
+                file = ready
                 main.post {
                     if (requestId != sequence.get()) { ready.delete(); return@post }
                     stopPlayerOnly()
