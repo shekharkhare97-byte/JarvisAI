@@ -2722,6 +2722,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun hasLowSpeechConfidence(results: Bundle?): Boolean {
+        val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+        val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) ?: return false
+        if (phrases.isEmpty() || scores.size != phrases.size) return false
+        val validScores = scores.filter { it.isFinite() && it >= 0f }
+        // Providers often return -1 when confidence is unavailable; do not reject those results.
+        return validScores.maxOrNull()?.let { it < 0.25f } ?: false
+    }
+
     private fun bestSpeechHypothesis(results: Bundle?): String {
         val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
         if (phrases.isEmpty()) return ""
@@ -2784,11 +2793,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     voiceHandler.postDelayed({ startContinuousVoiceRecognition() }, if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2200L else 1300L)
                 }
                 override fun onResults(results: Bundle?) {
+                    val lowConfidence = hasLowSpeechConfidence(results)
                     val spoken = bestSpeechHypothesis(results)
                     recognizer?.destroy()
                     recognizer = null
                     if (!continuousVoiceMode) return
-                    if (spoken.isNotBlank()) {
+                    if (lowConfidence) {
+                        status.text = "VOICE UNCLEAR • कृपया पुन्हा बोला"
+                        speak("माफ करा, नीट ऐकू आलं नाही. कृपया पुन्हा सांगा.")
+                        voiceHandler.postDelayed({ startContinuousVoiceRecognition() }, 1800L)
+                    } else if (spoken.isNotBlank()) {
                         command.setText(spoken)
                         runCommand(spoken)
                         status.text = "COMMAND RECEIVED • पुन्हा ऐकण्यासाठी तयार"
