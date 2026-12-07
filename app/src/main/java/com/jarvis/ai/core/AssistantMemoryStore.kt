@@ -182,6 +182,42 @@ class AssistantMemoryStore(context: Context) :
         ) > 0
     }
 
+    /** Accept a progress update only when the user explicitly names a step and its state. */
+    fun updateLatestPlanStepFromUser(message: String): Boolean {
+        val text = message.lowercase().trim()
+        val number = Regex("""(?:step|टप्पा)\\s*(\\d+)""")
+            .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val ordinalMap = mapOf(
+            "first" to 1, "pahila" to 1, "pahili" to 1, "पहिला" to 1, "पहिली" to 1,
+            "second" to 2, "dusra" to 2, "dusri" to 2, "दुसरा" to 2, "दुसरी" to 2,
+            "third" to 3, "tisra" to 3, "tisri" to 3, "तिसरा" to 3, "तिसरी" to 3
+        )
+        val ordinal = ordinalMap.entries.firstOrNull { text.contains(it.key) }?.value
+        val order = number ?: ordinal ?: return false
+        val newStatus = when {
+            Regex("""(done|complete|completed|finished|zala|zali|purna|झाला|झाली|पूर्ण)""")
+                .containsMatchIn(text) -> "completed"
+            Regex("""(blocked|stuck|adak|अडकल|अडचण)""").containsMatchIn(text) -> "blocked"
+            Regex("""(start|started|in progress|chalu|सुरू|चालू)""").containsMatchIn(text) -> "in_progress"
+            else -> return false
+        }
+        val parent = unfinishedTasks(30).firstOrNull {
+            it.kind == "assistant_task" && planStepsForTask(it.id).any { step -> step.order == order }
+        } ?: return false
+        val step = planStepsForTask(parent.id).firstOrNull { it.order == order } ?: return false
+        if (!updatePlanStep(step.id, newStatus)) return false
+        val allSteps = planStepsForTask(parent.id)
+        when {
+            allSteps.isNotEmpty() && allSteps.all { it.status == "completed" } ->
+                updateTaskResult(parent.id, "All planned steps were explicitly confirmed complete by the user.", "completed")
+            newStatus == "blocked" ->
+                updateTaskResult(parent.id, "A planned step was reported blocked by the user.", "blocked")
+            else ->
+                updateTaskResult(parent.id, "Plan progress updated from the user's explicit confirmation.", "in_progress")
+        }
+        return true
+    }
+
     fun rememberApprovedFact(key: String, value: String, now: Long = System.currentTimeMillis()) {
         val safeKey = key.trim().take(80)
         if (safeKey.isBlank() || containsCredentialLikeText("$safeKey $value")) return
