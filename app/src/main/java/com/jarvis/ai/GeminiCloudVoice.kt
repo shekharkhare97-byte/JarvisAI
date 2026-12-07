@@ -22,7 +22,7 @@ object GeminiCloudVoice {
     @Volatile private var player: MediaPlayer? = null
     @Volatile private var audioFile: File? = null
 
-    fun speak(context: Context, text: String, language: String, onComplete: () -> Unit, onUnavailable: () -> Unit) {
+    fun speak(context: Context, text: String, language: String, onComplete: () -> Unit, onUnavailable: () -> Unit, onPlaybackStarted: () -> Unit = {}) {
         val prefs = context.getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
         val enabled = prefs.getBoolean("gemini_tts_enabled", true)
         val endpoint = prefs.getString("gemini_tts_url", DEFAULT_ENDPOINT).orEmpty().trim().ifBlank { DEFAULT_ENDPOINT }
@@ -76,7 +76,7 @@ object GeminiCloudVoice {
                         media.setDataSource(ready.absolutePath)
                         media.setOnPreparedListener {
                             if (requestId == sequence.get()) {
-                                try { it.start() } catch (_: Exception) { stopPlayerOnly(); onUnavailable() }
+                                try { it.start(); onPlaybackStarted() } catch (_: Exception) { stopPlayerOnly(); onUnavailable() }
                             } else stopPlayerOnly()
                         }
                         media.setOnCompletionListener {
