@@ -199,6 +199,8 @@ class JarvisWakeWordService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // Keep the cloud speech backend warm even when hands-free wake mode starts without opening the dashboard.
+        GeminiCloudVoice.warmUp(applicationContext)
         runningInstance = this
         registerPhoneStateReceiver()
         val manager = getSystemService(NotificationManager::class.java)
