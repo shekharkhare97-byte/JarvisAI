@@ -45,7 +45,7 @@ object GeminiCloudVoice {
                     val body = JSONObject()
                         .put("text", text.take(600))
                         .put("lang", if (language == "en-IN") "en-IN" else "mr-IN")
-                        .put("voice", prefs.getString("gemini_tts_voice", "Kore") ?: "Kore")
+                        .put("voice", "Leda")
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                     if (connection.responseCode !in 200..299) throw IllegalStateException("TTS HTTP error")
                     responseText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
