@@ -581,6 +581,15 @@ class JarvisWakeWordService : Service() {
         stopSelf()
     }
 
+    private fun hasLowSpeechConfidence(results: Bundle?): Boolean {
+        val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+        val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) ?: return false
+        if (phrases.isEmpty() || scores.size != phrases.size) return false
+        val validScores = scores.filter { it.isFinite() && it >= 0f }
+        // Providers often return -1 when confidence is unavailable; do not reject those results.
+        return validScores.maxOrNull()?.let { it < 0.25f } ?: false
+    }
+
     private fun bestSpeechHypothesis(results: Bundle?): String {
         val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
         if (phrases.isEmpty()) return ""
@@ -597,6 +606,18 @@ class JarvisWakeWordService : Service() {
     private fun handleConversationResult(results: Bundle?) {
         val spoken = bestSpeechHypothesis(results)
         if (spoken.isBlank() || commandInProgress) return
+        if (hasLowSpeechConfidence(results)) {
+            commandInProgress = true
+            try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+            recognizer = null
+            listening = false
+            broadcastVoiceState(STATE_PROCESSING)
+            speakCloudNotice("माफ करा, नीट ऐकू आलं नाही. कृपया पुन्हा सांगा.", "jarvis-low-confidence") {
+                commandInProgress = false
+                scheduleRestart(500L)
+            }
+            return
+        }
         commandInProgress = true
         // Release the always-on recognizer before the accessibility agent starts
         // its own speech capture or speaks a reply; Android providers may otherwise
@@ -620,6 +641,7 @@ class JarvisWakeWordService : Service() {
         // same utterance. Once a wake phrase has started command handling,
         // ignore later segments so JARVIS does not open duplicate command mics.
         if (commandInProgress) return
+        if (hasLowSpeechConfidence(results)) return
         val spoken = bestSpeechHypothesis(results)
         val normalized = spoken.lowercase()
             .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
