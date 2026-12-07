@@ -2,6 +2,9 @@ package com.jarvis.ai
 
 import android.app.Notification
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.app.KeyguardManager
 import android.Manifest
 import android.content.pm.PackageManager
@@ -19,10 +22,42 @@ import java.util.Locale
 class JarvisNotificationListener : NotificationListenerService() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var safetyReceiverRegistered = false
     private val announced = LinkedHashSet<String>()
+
+    // Stop an in-progress spoken message immediately if a call starts or the
+    // display locks. The pre-speech checks alone cannot cover these later events.
+    private val safetyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> tts?.stop()
+                TelephonyManager.ACTION_PHONE_STATE_CHANGED -> {
+                    val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE)
+                    if (state != TelephonyManager.EXTRA_STATE_IDLE) tts?.stop()
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
+        val safetyFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+                addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
+            }
+        }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(safetyReceiver, safetyFilter, Context.RECEIVER_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(safetyReceiver, safetyFilter)
+            }
+            safetyReceiverRegistered = true
+        } catch (_: Exception) {
+            safetyReceiverRegistered = false
+        }
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) applyVoiceLanguage()
@@ -117,6 +152,10 @@ class JarvisNotificationListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (safetyReceiverRegistered) {
+            try { unregisterReceiver(safetyReceiver) } catch (_: Exception) {}
+            safetyReceiverRegistered = false
+        }
         tts?.stop()
         tts?.shutdown()
         tts = null
