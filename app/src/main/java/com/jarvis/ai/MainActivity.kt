@@ -2749,6 +2749,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLanguage)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                if (Build.VERSION.SDK_INT >= 33) {
+                    // Help compatible Android speech providers recognize common JARVIS commands.
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
+                        "हे जार्विस", "जार्विस", "कॉल लाव", "फोन लाव", "कॉल कट कर",
+                        "कॉल उचल", "मेसेज वाच", "एसएमएस वाच", "व्हॉट्सॲप उघड",
+                        "नंबर सेव्ह कर", "कॉन्टॅक्ट शोध", "फोन लॉक कर", "यूट्यूब उघड",
+                        "बॅटरी किती आहे", "नेटवर्क तपास", "Hey Jarvis", "call someone",
+                        "read my messages", "open WhatsApp", "save this number"
+                    ))
+                }
             }
             recognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { status.text = "LISTENING • आता बोला" }
@@ -2788,7 +2798,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
-                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    val partial = bestSpeechHypothesis(partialResults)
                     if (partial.isNotBlank()) {
                         status.text = "LISTENING • $partial"
                         aiResponse.text = "J.A.R.V.I.S • ऐकत आहे...\n\n$partial"
