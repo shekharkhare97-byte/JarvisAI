@@ -2385,11 +2385,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
         val enabled = prefs.getBoolean("announce_messages", false)
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S • Message announcements")
+            .setTitle("J.A.R.V.I.S • Messages and caller announcements")
             .setMessage(
-                "JARVIS can read visible SMS and WhatsApp notification text aloud. " +
-                "Message content is private and stays OFF by default. For call and lock-screen safety, " +
-                "Android Phone State permission is required; announcements happen only while the screen is unlocked and no call is active."
+                "JARVIS can announce supported incoming calls (including caller names shown in Truecaller notifications) and visible SMS/WhatsApp notifications. " +
+                "Announcements work while the screen is locked. Android Phone State and Notification Access permissions are required. " +
+                "Truecaller names are available only when Truecaller posts an accessible caller notification; message announcements stay OFF until you enable them."
             )
             .setPositiveButton(if (enabled) "TURN OFF" else "TURN ON") { _, _ ->
                 if (enabled) {
@@ -2413,7 +2413,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         status.text = "ENABLE NOTIFICATION ACCESS"
         AlertDialog.Builder(this)
             .setTitle("Allow JARVIS notification access")
-            .setMessage("Android will show a system setting. Select JARVIS and allow notification access. JARVIS reads supported visible message notifications only while the screen is unlocked and no phone call is active.")
+            .setMessage("Android will show a system setting. Select JARVIS and allow notification access. JARVIS can announce incoming call notifications (including Truecaller caller-ID notifications) and supported SMS/WhatsApp notifications even while the screen is locked. Truecaller caller names depend on its notification content.")
             .setPositiveButton("OPEN SETTINGS") { _, _ ->
                 try {
                     startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
