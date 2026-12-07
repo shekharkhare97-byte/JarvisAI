@@ -96,6 +96,8 @@ class JarvisWakeWordService : Service() {
     private var phoneReceiverRegistered = false
     private var callInProgress = false
     private var announcedRinging = false
+    private var ringingStartedAtMs = 0L
+    private var pendingGenericCallNotice: Runnable? = null
 
     private val phoneStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -107,21 +109,40 @@ class JarvisWakeWordService : Service() {
                         // the incoming-call announcement is never fed back to the mic.
                         callInProgress = true
                         announcedRinging = true
+                        ringingStartedAtMs = System.currentTimeMillis()
+                        pendingGenericCallNotice?.let { handler.removeCallbacks(it) }
                         stopRecognition()
                         PhoneAccessibilityService.pauseVoiceForPhoneCall()
                         updateNotification("फोन येत आहे • JARVIS ऐकणे थांबवले")
-                        speakCloudNotice(callAnnouncement(), "jarvis-incoming-call")
+                        // Give the notification listener a brief chance to obtain the
+                        // caller name. If it does, its named announcement replaces this
+                        // generic fallback, avoiding two back-to-back call alerts.
+                        val ringStartedAt = ringingStartedAtMs
+                        pendingGenericCallNotice = Runnable {
+                            if (!callInProgress || !announcedRinging || ringingStartedAtMs != ringStartedAt) return@Runnable
+                            val namedAt = getSharedPreferences(PREFS, MODE_PRIVATE)
+                                .getLong("last_named_call_announcement_at", 0L)
+                            if (namedAt < ringStartedAt) {
+                                speakCloudNotice(callAnnouncement(), "jarvis-incoming-call")
+                            }
+                            pendingGenericCallNotice = null
+                        }
+                        handler.postDelayed(pendingGenericCallNotice!!, 1100L)
                     }
                 }
                 TelephonyManager.EXTRA_STATE_OFFHOOK -> {
                     callInProgress = true
                     announcedRinging = false
+                    pendingGenericCallNotice?.let { handler.removeCallbacks(it) }
+                    pendingGenericCallNotice = null
                     stopRecognition()
                     PhoneAccessibilityService.pauseVoiceForPhoneCall()
                     updateNotification("फोन कॉल सुरू • JARVIS ऐकणे थांबवले")
                 }
                 TelephonyManager.EXTRA_STATE_IDLE -> {
                     announcedRinging = false
+                    pendingGenericCallNotice?.let { handler.removeCallbacks(it) }
+                    pendingGenericCallNotice = null
                     if (callInProgress) {
                         callInProgress = false
                         PhoneAccessibilityService.resumeVoiceAfterPhoneCall()
@@ -736,6 +757,8 @@ class JarvisWakeWordService : Service() {
     override fun onDestroy() {
         if (runningInstance === this) runningInstance = null
         stopRecognition()
+        pendingGenericCallNotice?.let { handler.removeCallbacks(it) }
+        pendingGenericCallNotice = null
         releaseCpuWakeLock()
         if (phoneReceiverRegistered) {
             try { unregisterReceiver(phoneStateReceiver) } catch (_: Exception) {}
