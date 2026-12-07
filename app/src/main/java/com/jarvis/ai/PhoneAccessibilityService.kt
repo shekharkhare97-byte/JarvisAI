@@ -1152,7 +1152,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 try { service.commandRecognizer?.cancel() } catch (_: Exception) {}
                 try { service.commandRecognizer?.destroy() } catch (_: Exception) {}
                 service.commandRecognizer = null
-                service.agentTts?.stop()
+                GeminiCloudVoice.stop()
             }
         }
 
