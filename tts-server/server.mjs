@@ -40,8 +40,8 @@ app.post("/api/tts", rateLimit, async (req, res) => {
     if (ttsCache.has(key)) return res.json({ mimeType: "audio/wav", audioBase64: ttsCache.get(key) });
 
     const style = lang === "mr-IN"
-      ? "Warm, calm, everyday Maharashtrian woman speaking gently in natural conversational Marathi. Soft breath, relaxed pitch and natural pauses; never robotic or announcer-like."
-      : "Warm, calm Indian woman speaking casually and naturally like a helpful friend, with relaxed human pacing.";
+      ? "Warm, calm, everyday 28-year-old Maharashtrian woman speaking gently at home in natural conversational Marathi. Soft human breath, relaxed pitch, natural word pauses, zero robotic stiffness."
+      : "Warm, calm, everyday Indian woman talking casually and naturally like a helpful friend at home. Relaxed human pacing, soft tone, never robotic or formal.";
     let audioBase64;
     for (const model of ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]) {
       try {
