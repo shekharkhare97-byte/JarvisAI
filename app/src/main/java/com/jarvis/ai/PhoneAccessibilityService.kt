@@ -328,11 +328,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
                         val heard = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-                        if (heard.isNotBlank() && heard.lowercase() != currentSpokenReply) {
+                        val heardLower = heard.lowercase()
+                        val replyLower = currentSpokenReply
+                        val isReplyEcho = replyLower.startsWith(heardLower) ||
+                            heardLower.startsWith(replyLower.take(minOf(replyLower.length, 18)))
+                        if (heard.isNotBlank() && !isReplyEcho) {
                             val words = heard.trim().split(Regex("\\s+"))
                             if (words.size >= 2) {
                                 bargeInTriggered = true
-                                activeAgentSpeechId = null
                                 GeminiCloudVoice.stop()
                                 currentSpokenReply = ""
                             }
@@ -348,12 +351,13 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun interruptForBargeIn(heard: String, speechId: String) {
-        if (activeAgentSpeechId != speechId || bargeInTriggered) return
+        if (activeAgentSpeechId != speechId) return
+        val wasAlreadyInterrupted = bargeInTriggered
         val phrase = heard.trim()
         if (phrase.isBlank()) return
         val heardLower = phrase.lowercase()
         val replyLower = currentSpokenReply
-        if (replyLower.startsWith(heardLower) || heardLower == replyLower) return
+        if (!wasAlreadyInterrupted && (replyLower.startsWith(heardLower) || heardLower == replyLower)) return
         bargeInTriggered = true
         activeAgentSpeechId = null
         currentSpokenReply = ""
