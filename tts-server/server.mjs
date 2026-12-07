@@ -31,17 +31,17 @@ function rateLimit(req, res, next) {
 
 app.post("/api/tts", rateLimit, async (req, res) => {
   try {
-    const { text, voice = "Kore", lang = "mr-IN" } = req.body || {};
+    const { text, voice = "Leda", lang = "mr-IN" } = req.body || {};
     if (typeof text !== "string" || !text.trim()) return res.status(400).json({ error: "Text required" });
-    if (!["Kore", "Zephyr"].includes(voice)) return res.status(400).json({ error: "Unsupported voice" });
+    if (!["Leda", "Aoede", "Kore", "Zephyr"].includes(voice)) return res.status(400).json({ error: "Unsupported voice" });
     if (!["mr-IN", "en-IN"].includes(lang)) return res.status(400).json({ error: "Unsupported language" });
     const cleanText = text.trim().slice(0, 600);
     const key = voice + ":" + lang + ":" + cleanText;
     if (ttsCache.has(key)) return res.json({ mimeType: "audio/wav", audioBase64: ttsCache.get(key) });
 
     const style = lang === "mr-IN"
-      ? "Warm, calm, everyday 28-year-old Maharashtrian woman speaking gently at home in natural conversational Marathi. Soft human breath, relaxed pitch, natural word pauses, zero robotic stiffness."
-      : "Warm, calm, everyday Indian woman talking casually and naturally like a helpful friend at home. Relaxed human pacing, soft tone, never robotic or formal.";
+      ? "A naturally sweet, melodious, warm Maharashtrian woman speaking directly to one person she cares about, like a wise and affectionate family member chatting comfortably at home. Gentle smiling tone, soft clear feminine resonance, smooth connected phrasing, subtle pitch movement, relaxed unhurried rhythm, small natural pauses at commas and sentence ends. Speak everyday standard Marathi with an authentic Maharashtra accent. Sound sincere, soothing and emotionally present, never like a narrator, announcement, cartoon, singer or robot. Do not exaggerate breathiness or pitch."
+      : "A naturally sweet, warm Indian woman speaking to someone she cares about, like a wise and affectionate family member chatting comfortably at home. Gentle smiling tone, soft clear feminine resonance, smooth connected phrasing, subtle pitch movement, relaxed unhurried rhythm and natural pauses. Sound sincere and soothing, never like a narrator, announcement, cartoon, singer or robot.";
     let audioBase64;
     for (const model of ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]) {
       try {

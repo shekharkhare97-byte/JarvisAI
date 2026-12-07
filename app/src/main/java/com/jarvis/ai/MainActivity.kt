@@ -2022,14 +2022,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "Change Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
                 "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
                 "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
-                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Enroll my voice", "Test speaker identity", "Delete voice profile", "Gemini Natural Voice (Kore / Zephyr)"
+                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Enroll my voice", "Test speaker identity", "Delete voice profile", "Gemini Natural Voice (Leda / Aoede / Kore / Zephyr)"
             )
             else -> arrayOf(
                 "आवाजेची भाषा", "इन्स्टॉल केलेला आवाज निवडा", "नैसर्गिक Voice Pack इन्स्टॉल / व्यवस्थापित करा",
                 "Gemini API Key बदला", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
                 "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
                 "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
-                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज नोंदवा", "आवाज ओळख तपासा", "आवाज प्रोफाइल हटवा", "Gemini नैसर्गिक आवाज (Kore / Zephyr)"
+                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज नोंदवा", "आवाज ओळख तपासा", "आवाज प्रोफाइल हटवा", "Gemini नैसर्गिक आवाज (Leda / Aoede / Kore / Zephyr)"
             )
         }
         val settingsTitle = when (voiceLanguage) {
@@ -2091,8 +2091,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         val voicePicker = android.widget.Spinner(this).apply {
-            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Kore", "Zephyr"))
-            setSelection(if (prefs.getString("gemini_tts_voice", "Kore") == "Zephyr") 1 else 0)
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Leda", "Aoede", "Kore", "Zephyr"))
+            setSelection(arrayOf("Leda", "Aoede", "Kore", "Zephyr").indexOf(prefs.getString("gemini_tts_voice", "Leda")).coerceAtLeast(0))
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2104,7 +2104,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S • Gemini Natural Voice")
-            .setMessage("Gemini Kore / Zephyr चा प्रत्यक्ष AI-generated आवाज वापरण्यासाठी आधी backend server deploy करा. GEMINI_API_KEY फक्त server वर ठेवा; APK मध्ये टाकू नका. URL रिकामा ठेवल्यास Android TTS fallback वापरला जाईल.")
+            .setMessage("Gemini चा प्रत्यक्ष AI-generated नैसर्गिक आवाज वापरण्यासाठी आधी backend server deploy करा. GEMINI_API_KEY फक्त server वर ठेवा; APK मध्ये टाकू नका. URL रिकामा ठेवल्यास Android TTS fallback वापरला जाईल.")
             .setView(content)
             .setPositiveButton("SAVE", null)
             .setNeutralButton("DISABLE CLOUD VOICE", null)
