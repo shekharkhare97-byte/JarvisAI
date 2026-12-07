@@ -303,7 +303,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED ||
             isPhoneCallCurrentlyActive()) return
         mainHandler.post {
-            if (activeAgentSpeechId != speechId || bargeInTriggered || isDestroyed) return@post
+            if (activeAgentSpeechId != speechId || bargeInTriggered) return@post
             stopBargeInRecognizer()
             try {
                 val listener = SpeechRecognizer.createSpeechRecognizer(this)
