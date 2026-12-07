@@ -1,0 +1,75 @@
+package com.jarvis.ai.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AssistantPolicyTest {
+
+    @Test
+    fun financialAndCredentialActionsAreBlocked() {
+        assertFalse(AssistantPolicy.isAllowed(
+            AssistantCommand(AssistantIntent.CHAT, target = "UPI app", text = "pay 500")
+        ))
+        assertFalse(AssistantPolicy.isAllowed(
+            AssistantCommand(AssistantIntent.SEND_SMS, text = "माझा OTP 123456")
+        ))
+        assertFalse(AssistantPolicy.isAllowed(
+            AssistantCommand(AssistantIntent.CHAT, text = "PIN enter करा")
+        ))
+    }
+
+    @Test
+    fun consequentialActionsRequireConfirmation() {
+        val intents = listOf(
+            AssistantIntent.CALL_CONTACT,
+            AssistantIntent.CALL_NUMBER,
+            AssistantIntent.SEND_SMS,
+            AssistantIntent.SEND_WHATSAPP,
+            AssistantIntent.INSTALL_APP,
+            AssistantIntent.UNINSTALL_APP,
+            AssistantIntent.TOGGLE_SETTING,
+            AssistantIntent.DOWNLOAD
+        )
+        intents.forEach { intent ->
+            assertTrue("$intent must require confirmation",
+                AssistantPolicy.requiresConfirmation(intent, "", ""))
+        }
+    }
+
+    @Test
+    fun ordinaryChatDoesNotRequireConfirmation() {
+        assertFalse(AssistantPolicy.requiresConfirmation(AssistantIntent.CHAT, "", "नमस्कार"))
+        assertTrue(AssistantPolicy.isAllowed(AssistantCommand(AssistantIntent.CHAT, text = "नमस्कार")))
+    }
+
+    @Test
+    fun unknownIntentIsNotAllowed() {
+        assertFalse(AssistantPolicy.isAllowed(AssistantCommand(AssistantIntent.UNKNOWN)))
+    }
+
+    @Test
+    fun modelJsonCannotBypassConfirmationOrFinancialBlock() {
+        val call = AssistantCommand.fromModelJson(
+            """{"intent":"call_number","target":"9876543210","text":"call"}"""
+        )
+        assertEquals(AssistantIntent.CALL_NUMBER, call.intent)
+        assertTrue(call.needsConfirmation)
+
+        val payment = AssistantCommand.fromModelJson(
+            """{"intent":"chat","target":"UPI","text":"pay 500"}"""
+        )
+        assertTrue(payment.needsConfirmation)
+        assertFalse(AssistantPolicy.isAllowed(payment))
+    }
+
+    @Test
+    fun malformedOrUnknownModelJsonFallsBackSafely() {
+        assertEquals(AssistantIntent.CHAT, AssistantCommand.fromModelJson("not json").intent)
+        assertEquals(
+            AssistantIntent.UNKNOWN,
+            AssistantCommand.fromModelJson("""{"intent":"run_shell"}""").intent
+        )
+    }
+}
