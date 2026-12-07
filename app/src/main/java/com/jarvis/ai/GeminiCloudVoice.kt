@@ -63,6 +63,9 @@ object GeminiCloudVoice {
             return
         }
         val requestId = sequence.incrementAndGet()
+        // Stop old playback immediately; do not keep speaking while the next
+        // response is being synthesized by the server.
+        main.post { if (requestId == sequence.get()) stopPlayerOnly() }
         // A newer utterance supersedes any older synthesis request immediately.
         activeConnection.getAndSet(null)?.let { previous ->
             try { previous.disconnect() } catch (_: Exception) {}
