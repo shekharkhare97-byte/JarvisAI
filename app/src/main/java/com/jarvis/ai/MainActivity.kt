@@ -1270,17 +1270,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val number = q.filter { it.isDigit() || it == '+' }
         val saveContact = s.contains("save") || s.contains("सेव्ह") ||
             s.contains("जतन") || s.contains("सहेज") || s.contains("contact")
-        val nameMatch = Regex("(?i)(?:नावाने|नाव|name|as|(?:के\\s*)?नाम से|नाम)\\s*(.+?)(?:\\s+(?:सेव्ह|save|जतन|सहेज)(?:\\s+करा?)?)?$").find(q)
+        val nameMatch = Regex("(?i)(?:नावाने|नाव|name|as|(?:के\s*)?नाम से|नाम)\s*(.+?)(?:\s+(?:सेव्ह|save|जतन|सहेज)(?:\s+करा?)?)?$").find(q)
         val contactName = nameMatch?.groupValues?.getOrNull(1)?.trim()
-            ?.replace(Regex("(?i)^(हा|ही|this)\\s+(नंबर|number)\\s+"), "")
-            ?.replace(Regex("(?i)^(नंबर|number)\\s+"), "")
-            ?.replace(Regex("\\s+(करा|कर)$"), "")
+            ?.replace(Regex("(?i)^(हा|ही|this)\s+(नंबर|number)\s+"), "")
+            ?.replace(Regex("(?i)^(नंबर|number)\s+"), "")
+            ?.replace(Regex("\s+(करा|कर)$"), "")
             ?.trim().orEmpty()
         val cleanNumber = number.trim()
         var accessibilityResult: String? = null
         when {
             s.contains("timer") || s.contains("टायमर") || s.contains("टायमर लाव") || s.contains("टाइमर") -> {
-                val amount = Regex("(\\d+)").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+                val amount = Regex("(\d+)").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 1
                 val seconds = when { s.contains("hour") || s.contains("तास") -> amount * 3600; s.contains("second") || s.contains("सेकंद") -> amount; else -> amount * 60 }
                 try {
                     val intent = Intent(android.provider.AlarmClock.ACTION_SET_TIMER).apply {
@@ -1301,8 +1301,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             s.contains("set alarm") || s.contains("alarm") || s.contains("अलार्म") || s.contains("गजर") || s.contains("अलारम") -> {
                 try {
-                    val timeMatch = Regex("(\\d{1,2}):(\\d{2})").find(s)
-                    val hourMatch = Regex("(\\d{1,2})\\s*(am|pm)").find(s)
+                    val timeMatch = Regex("(\d{1,2}):(\d{2})").find(s)
+                    val hourMatch = Regex("(\d{1,2})\s*(am|pm)").find(s)
                     val hourRaw = timeMatch?.groupValues?.get(1)?.toIntOrNull() ?: hourMatch?.groupValues?.get(1)?.toIntOrNull()
                     val minute = timeMatch?.groupValues?.get(2)?.toIntOrNull() ?: 0
                     if (hourRaw == null || hourRaw !in 0..23 || minute !in 0..59) {
@@ -1332,7 +1332,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             s.contains("calendar event") || s.contains("add event") || s.contains("meeting") ||
                 s.contains("कॅलेंडर") || s.contains("कार्यक्रम") || s.contains("मीटिंग") || s.contains("बैठक") -> {
                 val title = q.replace(Regex("(?i)calendar event|add event|meeting|कॅलेंडरमध्ये|कॅलेंडर|कार्यक्रम|मीटिंग|बैठक|जोडा|टाका|add|create"), " ")
-                    .replace(Regex("\\s+"), " ").trim().ifBlank { "New event" }
+                    .replace(Regex("\s+"), " ").trim().ifBlank { "New event" }
                 try {
                     val intent = Intent(Intent.ACTION_INSERT).apply {
                         data = android.provider.CalendarContract.Events.CONTENT_URI
@@ -1561,14 +1561,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 s.contains("संदेश पाठव") || s.contains("मेसेज पाठव") || s.contains("मजकूर पाठव") ||
                 s.contains("संदेश लिह") || s.contains("मेसेज लिह") || s.contains("मैसेज भेज") ||
                 s.contains("संदेश भेज") || s.contains("एसएमएस कर") -> {
-                val numberMatch = Regex("(?:\\+?\\d[\\d -]{6,14})").find(q)
+                val numberMatch = Regex("(?:\\+?\d[\d -]{6,14})").find(q)
                 val smsNumber = numberMatch?.value?.filter { it.isDigit() }.orEmpty()
                 val smsBody = q
                     .replace(Regex("(?i)\\b(?:sms|text message|send message|message)\\b"), " ")
                     .replace(Regex("एसएमएस|मेसेज|संदेश|मजकूर|मैसेज|पाठव|पाठवा|भेजो|भेजना|लिहा|लिही|लिखो|करा|कर|को|ला|वर"), " ")
-                    .replace(Regex("(?:\\+?\\d[\\d -]{6,14})"), " ")
+                    .replace(Regex("(?:\\+?\d[\d -]{6,14})"), " ")
                     .replace(Regex("(?i)\\b(?:to|on)\\b"), " ")
-                    .replace(Regex("\\s+"), " ")
+                    .replace(Regex("\s+"), " ")
                     .trim()
                 try {
                     val uri = android.net.Uri.parse(if (smsNumber.isNotBlank()) "smsto:$smsNumber" else "smsto:")
@@ -1791,8 +1791,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         geminiRequestInFlight = true
         saveChatTurn("You", prompt + if (imageUri != null) "  [फोटो जोडला]" else "")
-        // Keep casual Q&A out of OPEN WORK; only track requests that imply an action.
-        val brainTurnId = if (com.jarvis.ai.core.AssistantPlanner.isActionableRequest(prompt)) {
+        // A clear user progress report updates the latest saved plan instead of opening a duplicate task.
+        val progressUpdated = taskMemory.updateLatestPlanStepFromUser(prompt)
+        // Keep casual Q&A and plan-progress reports out of the new-task ledger.
+        val brainTurnId = if (!progressUpdated && com.jarvis.ai.core.AssistantPlanner.isActionableRequest(prompt)) {
             taskMemory.recordTask(
                 kind = "assistant_task",
                 title = prompt.take(280),
@@ -1959,7 +1961,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (brainTurnId > 0L) {
                         // Persist concise numbered/bulleted plan items so a later turn can resume them.
                         val planSteps = answer.lineSequence().mapNotNull { line ->
-                            Regex("""^\\s*(?:\\d+[.)]|[-*])\\s+(.+)$""")
+                            Regex("""^\s*(?:\d+[.)]|[-*])\s+(.+)$""")
                                 .find(line)?.groupValues?.getOrNull(1)?.trim()
                         }.filter { it.length in 4..300 }.take(10).toList()
                         val savedSteps = taskMemory.savePlanSteps(brainTurnId, planSteps)
@@ -2861,8 +2863,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun openWhatsAppDraft(raw: String) {
         val phone = raw.filter { it.isDigit() }
         val message = raw
-            .replace(Regex("(?i)whatsapp|व्हॉट्सअॅप|message|संदेश|मेसेज|पाठव|लिही|to\\s+\\+?\\d{7,15}"), " ")
-            .replace(Regex("\\+?\\d{7,15}"), " ")
+            .replace(Regex("(?i)whatsapp|व्हॉट्सअॅप|message|संदेश|मेसेज|पाठव|लिही|to\s+\\+?\d{7,15}"), " ")
+            .replace(Regex("\\+?\d{7,15}"), " ")
             .trim()
         try {
             if (phone.length in 7..15 && message.isNotBlank()) {
@@ -3294,10 +3296,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun cleanSpeechText(value: String): String {
         return value
             .replace(Regex("https?://\\S+"), " ")
-            .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
+            .replace(Regex("(?m)^\s{0,3}#{1,6}\s*"), "")
             .replace(Regex("[*_`~]"), "")
-            .replace(Regex("(?m)^\\s*[-•]\\s+"), "")
-            .replace(Regex("\\s+"), " ")
+            .replace(Regex("(?m)^\s*[-•]\s+"), "")
+            .replace(Regex("\s+"), " ")
             .trim()
     }
 
