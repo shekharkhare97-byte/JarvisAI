@@ -44,6 +44,8 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
+        // Wake the free-tier speech server in the background before the first reply.
+        GeminiCloudVoice.warmUp(this)
         // Ask Android for richer screen data and interactive windows. The XML
         // configuration is also updated, but applying flags here makes the
         // active service request them immediately after reconnecting.
@@ -187,7 +189,12 @@ class PhoneAccessibilityService : AccessibilityService() {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                    // End capture quickly after the speaker pauses, without waiting
+                    // for the recognizer's long default silence window.
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 750)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 450)
                 }
                 commandRecognizer?.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {}
@@ -334,7 +341,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                             heardLower.startsWith(replyLower.take(minOf(replyLower.length, 18)))
                         if (heard.isNotBlank() && !isReplyEcho) {
                             val words = heard.trim().split(Regex("\\s+"))
-                            if (words.size >= 2) {
+                            if (words.size >= 1) {
                                 bargeInTriggered = true
                                 GeminiCloudVoice.stop()
                                 currentSpokenReply = ""
@@ -576,7 +583,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     ${buildAgentMemoryContext()}
                     User says: $goal
                 """.trimIndent()
-                val answer = callGeminiWithFallback(apiKey, "gemini-3.8-flash", prompt)
+                val answer = callGeminiWithFallback(apiKey, "gemini-3.5-flash-lite", prompt)
                 if (answer.isNullOrBlank()) {
                     speakAndResume("Gemini कडून उत्तर मिळाले नाही. $lastApiError")
                 } else {
@@ -780,9 +787,9 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
         lastApiError = "No response from Gemini."
         // Try the selected model first, then the supported low-latency Flash-Lite fallback.
-        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
+        val models = listOf(primary, "gemini-3.5-flash").distinct()
         for (m in models) {
-            for (attempt in 0..1) {
+            for (attempt in 0..0) {
                 val res = callGemini(apiKey, m, prompt)
                 if (res != null) return res
 
@@ -822,8 +829,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 setRequestProperty("x-goog-api-key", apiKey)
                 doOutput = true
                 // Fail over quickly on slow mobile networks; try the low-latency model first.
-                connectTimeout = 12000
-                readTimeout = 25000
+                connectTimeout = 7000
+                readTimeout = 16000
             }
             val body = JSONObject().apply {
                 put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
