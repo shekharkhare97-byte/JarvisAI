@@ -153,6 +153,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Wake the free-tier speech endpoint in the background so the first spoken reply is less likely to wait for a cold start.
+        GeminiCloudVoice.warmUp(applicationContext)
         voiceLanguage = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
         window.statusBarColor = bg
         window.navigationBarColor = bg
@@ -207,6 +209,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        // Re-warm at most once per eight minutes; this is asynchronous and never blocks the UI or microphone.
+        GeminiCloudVoice.warmUp(applicationContext)
         deviceStatusHandler.removeCallbacks(deviceStatusRefresh)
         updateDeviceStatus()
         deviceStatusHandler.postDelayed(deviceStatusRefresh, 15_000L)
