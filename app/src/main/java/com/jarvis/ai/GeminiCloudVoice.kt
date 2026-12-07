@@ -13,7 +13,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Gemini-generated speech. API keys stay on the HTTPS backend; Android TTS is the fallback. */
+/** Gemini-generated speech. API keys stay on the HTTPS backend; no Android TTS fallback is used. */
 object GeminiCloudVoice {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -44,7 +44,7 @@ object GeminiCloudVoice {
                 try {
                     val body = JSONObject()
                         .put("text", text.take(600))
-                        .put("lang", if (language == "en-IN") "en-IN" else "mr-IN")
+                        .put("lang", when (language) { "hi-IN" -> "hi-IN"; "en-IN" -> "en-IN"; else -> "mr-IN" })
                         .put("voice", "Leda")
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                     if (connection.responseCode !in 200..299) throw IllegalStateException("TTS HTTP error")
