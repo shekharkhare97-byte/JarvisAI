@@ -2749,7 +2749,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLanguage)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                if (Build.VERSION.SDK_INT >= 33) {
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
                     // Help compatible Android speech providers recognize common JARVIS commands.
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
                         "हे जार्विस", "जार्विस", "कॉल लाव", "फोन लाव", "कॉल कट कर",
