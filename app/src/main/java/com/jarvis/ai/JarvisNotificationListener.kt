@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.telephony.TelephonyManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 /**
@@ -19,8 +18,6 @@ import java.util.Locale
  * Does not open apps, send replies, or bypass notification privacy settings.
  */
 class JarvisNotificationListener : NotificationListenerService() {
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
     private var safetyReceiverRegistered = false
     private val announced = LinkedHashSet<String>()
 
@@ -31,7 +28,7 @@ class JarvisNotificationListener : NotificationListenerService() {
             when (intent?.action) {
                 TelephonyManager.ACTION_PHONE_STATE_CHANGED -> {
                     val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE)
-                    if (state == TelephonyManager.EXTRA_STATE_OFFHOOK) tts?.stop()
+                    if (state == TelephonyManager.EXTRA_STATE_OFFHOOK) GeminiCloudVoice.stop()
                 }
             }
         }
@@ -54,10 +51,6 @@ class JarvisNotificationListener : NotificationListenerService() {
             safetyReceiverRegistered = true
         } catch (_: Exception) {
             safetyReceiverRegistered = false
-        }
-        tts = TextToSpeech(this) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) applyVoiceLanguage()
         }
     }
 
@@ -113,9 +106,16 @@ class JarvisNotificationListener : NotificationListenerService() {
             if (isIncomingCall) state == TelephonyManager.CALL_STATE_RINGING
             else state == TelephonyManager.CALL_STATE_IDLE
         } == true
-        if (ttsReady && stillSafe) {
-            applyVoiceLanguage()
-            tts?.speak(JarvisNaturalSpeech.prepare(announcement, language), TextToSpeech.QUEUE_FLUSH, null, "jarvis-notification-${sbn.postTime}")
+        if (stillSafe) {
+            val spoken = JarvisNaturalSpeech.prepare(announcement, language)
+            GeminiCloudVoice.speak(
+                this, spoken, language,
+                onComplete = {},
+                onUnavailable = {
+                    getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE).edit()
+                        .putString("last_voice_error", "Natural Gemini voice unavailable for notification").apply()
+                }
+            )
         }
     }
 
@@ -140,40 +140,12 @@ class JarvisNotificationListener : NotificationListenerService() {
             p == "com.android.mms"
     }
 
-    private fun applyVoiceLanguage() {
-        val language = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
-            .getString("voice_language", "mr-IN") ?: "mr-IN"
-        val locale = when (language) {
-            "hi-IN" -> Locale("hi", "IN")
-            "en-IN" -> Locale("en", "IN")
-            else -> Locale("mr", "IN")
-        }
-        val engine = tts ?: return
-        val voices = try { engine.voices.orEmpty().filter { it.locale.language == locale.language } }
-            catch (_: Exception) { emptyList() }
-        val regional = voices.filter { it.locale.country.equals(locale.country, true) }
-        val candidates = if (regional.isNotEmpty()) regional else voices
-        val preferredName = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
-            .getString("voice_name", null)
-        val preferred = candidates.firstOrNull { it.name == preferredName }
-        val selected = preferred ?: candidates.sortedWith(
-            compareByDescending<android.speech.tts.Voice> { it.quality }
-                .thenByDescending { it.isNetworkConnectionRequired }
-                .thenBy { it.name }
-        ).firstOrNull()
-        if (selected != null) engine.voice = selected else engine.language = locale
-        engine.setSpeechRate(1.12f)
-        engine.setPitch(1.0f)
-    }
-
     override fun onDestroy() {
         if (safetyReceiverRegistered) {
             try { unregisterReceiver(safetyReceiver) } catch (_: Exception) {}
             safetyReceiverRegistered = false
         }
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
+        GeminiCloudVoice.stop()
         super.onDestroy()
     }
 }
