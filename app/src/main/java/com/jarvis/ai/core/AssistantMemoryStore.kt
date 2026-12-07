@@ -303,6 +303,14 @@ class AssistantMemoryStore(context: Context) :
     fun recentTasks(limit: Int = 30): List<ActivityRecord> =
         readEvents(null, null, limit.coerceIn(1, 500))
 
+    /** Tasks explicitly left open are surfaced before ordinary activity during continuity recall. */
+    fun unfinishedTasks(limit: Int = 20): List<ActivityRecord> =
+        readEvents(
+            "LOWER(status) IN ('started','pending','in_progress','blocked','needs_approval')",
+            emptyArray(),
+            limit.coerceIn(1, 100)
+        )
+
     private fun readEvents(
         selection: String?,
         args: Array<String>?,
