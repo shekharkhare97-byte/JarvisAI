@@ -294,8 +294,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                         finishOnce()
                     }
                 }
-            })
-        startBargeInRecognizer(lang, utteranceId)
+            },
+            onPlaybackStarted = { startBargeInRecognizer(lang, utteranceId) })
     }
 
     private fun startBargeInRecognizer(language: String, speechId: String) {
