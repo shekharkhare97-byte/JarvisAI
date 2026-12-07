@@ -17,7 +17,7 @@ object AssistantPlanner {
         val text = message.lowercase().trim()
         if (text.isBlank()) return false
         val actionPatterns = listOf(
-            """\b(continue|resume|start|begin|build|create|make|fix|repair|change|update|improve|implement|deploy|test|run|save|remember|delete|remove|install|uninstall|download|open|send|call|schedule|plan|do|finish)\b""",
+            """\b(continue|resume|start|begin|build|create|make|fix|repair|change|update|improve|implement|deploy|test|run|save|remember|delete|remove|install|uninstall|download|open|send|call|schedule|plan|finish)\b""",
             """\b(kar|kara|karo|karun|chalu|sur[u]?|pud[h]?che|pudhe|durust|badal|sudhar|tay[a]?r|banav|thev|pathav|save kar|lakshat thev|delete kar|ughad|suru kar)\b""",
             """(कर|करा|सुरू|चालू|पुढचे काम|पुढे चालू|दुरुस्त|बदल|सुधार|तयार कर|बनव|लक्षात ठेव|जतन कर|पाठव|उघड|पूर्ण कर|काढून टाक)"""
         )
