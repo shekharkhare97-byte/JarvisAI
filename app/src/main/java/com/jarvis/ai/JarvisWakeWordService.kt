@@ -113,7 +113,7 @@ class JarvisWakeWordService : Service() {
                         stopRecognition()
                         PhoneAccessibilityService.pauseVoiceForPhoneCall()
                         updateNotification("फोन येत आहे • JARVIS ऐकणे थांबवले")
-                        callTts?.speak(callAnnouncement(), TextToSpeech.QUEUE_FLUSH, null, "jarvis-incoming-call")
+                        callTts?.speak(JarvisNaturalSpeech.prepare(callAnnouncement(), getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"), TextToSpeech.QUEUE_FLUSH, null, "jarvis-incoming-call")
                     }
                 }
                 TelephonyManager.EXTRA_STATE_OFFHOOK -> {

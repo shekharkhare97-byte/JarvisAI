@@ -281,7 +281,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val engine = agentTts ?: return
         val utteranceId = "jarvis-agent-${System.nanoTime()}"
         activeAgentSpeechId = utteranceId
-        engine.speak(cleanSpeechText(message), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        engine.speak(JarvisNaturalSpeech.prepare(cleanSpeechText(message), getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
     }
 
     private fun speakThen(message: String, onFinished: () -> Unit) {
@@ -322,7 +322,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (id == utteranceId) finishOnce()
             }
         })
-        val result = engine.speak(cleanSpeechText(message), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        val result = engine.speak(JarvisNaturalSpeech.prepare(cleanSpeechText(message), getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result == TextToSpeech.ERROR) mainHandler.postDelayed({ finishOnce() }, 1200L)
     }
 

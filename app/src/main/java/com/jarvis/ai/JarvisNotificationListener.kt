@@ -115,7 +115,7 @@ class JarvisNotificationListener : NotificationListenerService() {
         } == true
         if (ttsReady && stillSafe) {
             applyVoiceLanguage()
-            tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "jarvis-notification-${sbn.postTime}")
+            tts?.speak(JarvisNaturalSpeech.prepare(announcement, language), TextToSpeech.QUEUE_FLUSH, null, "jarvis-notification-${sbn.postTime}")
         }
     }
 
