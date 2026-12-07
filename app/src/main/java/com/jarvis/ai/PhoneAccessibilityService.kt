@@ -277,18 +277,56 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun speak(message: String) {
-        configureAgentVoice()
-        val engine = agentTts ?: return
+        val lang = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+        val spoken = JarvisNaturalSpeech.prepare(cleanSpeechText(message), lang)
+        if (spoken.isBlank()) return
         val utteranceId = "jarvis-agent-${System.nanoTime()}"
         activeAgentSpeechId = utteranceId
-        engine.speak(JarvisNaturalSpeech.prepare(cleanSpeechText(message), getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        GeminiCloudVoice.speak(this, spoken, lang, onComplete = {}, onUnavailable = {
+            mainHandler.post {
+                if (activeAgentSpeechId == utteranceId) speakWithAndroidTts(spoken, utteranceId)
+            }
+        })
+    }
+
+    private fun speakWithAndroidTts(spoken: String, utteranceId: String, onFinished: (() -> Unit)? = null) {
+        configureAgentVoice()
+        val engine = agentTts
+        if (engine == null) {
+            onFinished?.invoke()
+            return
+        }
+        if (onFinished != null) {
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                private val done = java.util.concurrent.atomic.AtomicBoolean(false)
+                private fun finish() {
+                    if (done.compareAndSet(false, true) && activeAgentSpeechId == utteranceId) {
+                        activeAgentSpeechId = null
+                        onFinished()
+                    }
+                }
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { if (id == utteranceId) finish() }
+                override fun onStop(id: String?, interrupted: Boolean) { if (id == utteranceId) finish() }
+                @Deprecated("Deprecated in Java")
+                override fun onError(id: String?) { if (id == utteranceId) finish() }
+                override fun onError(id: String?, errorCode: Int) { if (id == utteranceId) finish() }
+            })
+        }
+        val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        if (result == TextToSpeech.ERROR && onFinished != null) {
+            mainHandler.postDelayed({
+                if (activeAgentSpeechId == utteranceId) {
+                    activeAgentSpeechId = null
+                    onFinished()
+                }
+            }, 1200L)
+        }
     }
 
     private fun speakThen(message: String, onFinished: () -> Unit) {
-        configureAgentVoice()
-        val engine = agentTts
-        // TTS engines can report an error and later deliver a completion callback.
-        // Gate the callback so wake listening is resumed at most once per reply.
+        val lang = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+        val spoken = JarvisNaturalSpeech.prepare(cleanSpeechText(message), lang)
         val completionPosted = java.util.concurrent.atomic.AtomicBoolean(false)
         val utteranceId = "jarvis-final-${System.nanoTime()}"
         activeAgentSpeechId = utteranceId
@@ -302,28 +340,13 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        if (engine == null) {
-            mainHandler.postDelayed({ finishOnce() }, 1200L)
-            return
-        }
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String?) {}
-            override fun onDone(id: String?) {
-                if (id == utteranceId && activeAgentSpeechId == utteranceId) finishOnce()
-            }
-            override fun onStop(id: String?, interrupted: Boolean) {
-                if (id == utteranceId) finishOnce()
-            }
-            @Deprecated("Deprecated in Java")
-            override fun onError(id: String?) {
-                if (id == utteranceId) finishOnce()
-            }
-            override fun onError(id: String?, errorCode: Int) {
-                if (id == utteranceId) finishOnce()
-            }
-        })
-        val result = engine.speak(JarvisNaturalSpeech.prepare(cleanSpeechText(message), getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-        if (result == TextToSpeech.ERROR) mainHandler.postDelayed({ finishOnce() }, 1200L)
+        GeminiCloudVoice.speak(this, spoken, lang,
+            onComplete = { finishOnce() },
+            onUnavailable = {
+                mainHandler.post {
+                    if (activeAgentSpeechId == utteranceId) speakWithAndroidTts(spoken, utteranceId) { finishOnce() }
+                }
+            })
     }
 
     private fun speakAndResume(message: String) {

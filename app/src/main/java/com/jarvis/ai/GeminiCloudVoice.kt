@@ -1,0 +1,115 @@
+package com.jarvis.ai
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Gemini-generated speech. API keys stay on the HTTPS backend; Android TTS is the fallback. */
+object GeminiCloudVoice {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val sequence = AtomicInteger(0)
+    @Volatile private var player: MediaPlayer? = null
+    @Volatile private var audioFile: File? = null
+
+    fun speak(context: Context, text: String, language: String, onComplete: () -> Unit, onUnavailable: () -> Unit) {
+        val prefs = context.getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
+        val endpoint = prefs.getString("gemini_tts_url", "").orEmpty().trim()
+        if (!endpoint.startsWith("https://") || text.isBlank()) {
+            main.post { onUnavailable() }
+            return
+        }
+        val requestId = sequence.incrementAndGet()
+        worker.execute {
+            var file: File? = null
+            try {
+                val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12000
+                    readTimeout = 45000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val responseText: String
+                try {
+                    val body = JSONObject()
+                        .put("text", text.take(600))
+                        .put("lang", if (language == "en-IN") "en-IN" else "mr-IN")
+                        .put("voice", prefs.getString("gemini_tts_voice", "Kore") ?: "Kore")
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    if (connection.responseCode !in 200..299) throw IllegalStateException("TTS HTTP error")
+                    responseText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                } finally {
+                    connection.disconnect()
+                }
+                val json = JSONObject(responseText)
+                val encoded = json.optString("audioBase64")
+                if (encoded.isBlank()) throw IllegalStateException("Audio missing")
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) throw IllegalStateException("Invalid audio size")
+                val mime = json.optString("mimeType", "audio/wav").lowercase()
+                val extension = if (mime.contains("mpeg") || mime.contains("mp3")) "mp3" else "wav"
+                file = File(context.cacheDir, "jarvis_gemini_tts_$requestId.$extension").apply { writeBytes(bytes) }
+                val ready = file
+                main.post {
+                    if (requestId != sequence.get()) { ready.delete(); return@post }
+                    stopPlayerOnly()
+                    try {
+                        val media = MediaPlayer()
+                        player = media
+                        audioFile = ready
+                        media.setAudioAttributes(AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                        media.setDataSource(ready.absolutePath)
+                        media.setOnPreparedListener {
+                            if (requestId == sequence.get()) {
+                                try { it.start() } catch (_: Exception) { stopPlayerOnly(); onUnavailable() }
+                            } else stopPlayerOnly()
+                        }
+                        media.setOnCompletionListener {
+                            stopPlayerOnly()
+                            if (requestId == sequence.get()) onComplete()
+                        }
+                        media.setOnErrorListener { _, _, _ ->
+                            stopPlayerOnly()
+                            if (requestId == sequence.get()) onUnavailable()
+                            true
+                        }
+                        media.prepareAsync()
+                    } catch (_: Exception) {
+                        stopPlayerOnly()
+                        ready.delete()
+                        onUnavailable()
+                    }
+                }
+            } catch (_: Exception) {
+                file?.delete()
+                main.post { if (requestId == sequence.get()) onUnavailable() }
+            }
+        }
+    }
+
+    fun stop() {
+        sequence.incrementAndGet()
+        main.post { stopPlayerOnly() }
+    }
+
+    private fun stopPlayerOnly() {
+        try { player?.setOnCompletionListener(null); player?.setOnErrorListener(null); player?.stop() } catch (_: Exception) {}
+        try { player?.release() } catch (_: Exception) {}
+        player = null
+        try { audioFile?.delete() } catch (_: Exception) {}
+        audioFile = null
+    }
+}

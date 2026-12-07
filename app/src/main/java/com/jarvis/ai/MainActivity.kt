@@ -2015,21 +2015,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "Gemini API Key बदलें", "फ़ोन नियंत्रण / Accessibility", "Hey JARVIS चालू करें (बैकग्राउंड माइक)",
                 "Hey JARVIS बंद करें", "बैकग्राउंड / बैटरी सेटिंग्स", "बैकग्राउंड सेवा बंद करें",
                 "Gemini कनेक्शन जाँचें", "बोलना बंद करें", "सुनना बंद करें", "SMS / WhatsApp संदेश पढ़ें",
-                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "अपनी आवाज़ रजिस्टर करें", "आवाज़ की पहचान जाँचें", "आवाज़ प्रोफ़ाइल हटाएँ"
+                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "अपनी आवाज़ रजिस्टर करें", "आवाज़ की पहचान जाँचें", "आवाज़ प्रोफ़ाइल हटाएँ", "Gemini प्राकृतिक आवाज़ (Kore / Zephyr)"
             )
             "en-IN" -> arrayOf(
                 "Voice language", "Choose installed voice", "Install / manage natural voice packs",
                 "Change Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
                 "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
                 "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
-                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Enroll my voice", "Test speaker identity", "Delete voice profile"
+                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Enroll my voice", "Test speaker identity", "Delete voice profile", "Gemini Natural Voice (Kore / Zephyr)"
             )
             else -> arrayOf(
                 "आवाजेची भाषा", "इन्स्टॉल केलेला आवाज निवडा", "नैसर्गिक Voice Pack इन्स्टॉल / व्यवस्थापित करा",
                 "Gemini API Key बदला", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
                 "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
                 "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
-                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज नोंदवा", "आवाज ओळख तपासा", "आवाज प्रोफाइल हटवा"
+                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज नोंदवा", "आवाज ओळख तपासा", "आवाज प्रोफाइल हटवा", "Gemini नैसर्गिक आवाज (Kore / Zephyr)"
             )
         }
         val settingsTitle = when (voiceLanguage) {
@@ -2057,6 +2057,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     8 -> stopJarvisBackground()
                     9 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
                     10 -> {
+                        GeminiCloudVoice.stop()
                         tts?.stop()
                         status.text = "VOICE OUTPUT STOPPED"
                         log("Voice output stopped from Settings")
@@ -2071,6 +2072,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     18 -> showSpeakerEnrollment()
                     19 -> testSpeakerIdentity()
                     20 -> confirmDeleteSpeakerProfile()
+                    21 -> configureGeminiNaturalVoice()
                 }
                 dialog.dismiss()
             }
@@ -2078,6 +2080,57 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .show()
     }
 
+
+    private fun configureGeminiNaturalVoice() {
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        val endpoint = android.widget.EditText(this).apply {
+            hint = "https://your-server.example/api/tts"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setText(prefs.getString("gemini_tts_url", ""))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val voicePicker = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Kore", "Zephyr"))
+            setSelection(if (prefs.getString("gemini_tts_voice", "Kore") == "Zephyr") 1 else 0)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), 0)
+            addView(text("TTS server URL (HTTPS)", 13, ink, true, Gravity.START))
+            addView(endpoint, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            addView(text("Gemini voice", 13, ink, true, Gravity.START).apply { setPadding(0, dp(14), 0, dp(4)) })
+            addView(voicePicker, LinearLayout.LayoutParams(-1, -2))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Gemini Natural Voice")
+            .setMessage("Gemini Kore / Zephyr चा प्रत्यक्ष AI-generated आवाज वापरण्यासाठी आधी backend server deploy करा. GEMINI_API_KEY फक्त server वर ठेवा; APK मध्ये टाकू नका. URL रिकामा ठेवल्यास Android TTS fallback वापरला जाईल.")
+            .setView(content)
+            .setPositiveButton("SAVE", null)
+            .setNeutralButton("DISABLE CLOUD VOICE", null)
+            .setNegativeButton("CANCEL", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = endpoint.text.toString().trim().trimEnd('/')
+                if (value.isNotBlank() && !value.startsWith("https://")) {
+                    endpoint.error = "सुरक्षित HTTPS URL आवश्यक आहे"
+                } else {
+                    prefs.edit().putString("gemini_tts_url", value)
+                        .putString("gemini_tts_voice", voicePicker.selectedItem.toString()).apply()
+                    dialog.dismiss()
+                    Toast.makeText(this, if (value.isBlank()) "Cloud voice बंद; Android TTS सुरू." else "Gemini voice सेटिंग सेव्ह झाली.", Toast.LENGTH_LONG).show()
+                    log(if (value.isBlank()) "Gemini cloud voice disabled" else "Gemini cloud voice endpoint configured")
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                prefs.edit().remove("gemini_tts_url").apply()
+                dialog.dismiss()
+                Toast.makeText(this, "Cloud voice बंद; Android TTS fallback सुरू.", Toast.LENGTH_LONG).show()
+            }
+        }
+        dialog.show()
+    }
 
     private fun showSpeakerEnrollment() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -3097,12 +3150,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun speak(value: String) {
-        val engine = tts ?: return
-        val spoken = cleanSpeechText(value)
+        val spoken = JarvisNaturalSpeech.prepare(cleanSpeechText(value), voiceLanguage)
         if (spoken.isBlank()) return
-        configureJarvisVoice()
         val utteranceId = "jarvis-${System.nanoTime()}"
         activeSpeechId = utteranceId
+        GeminiCloudVoice.speak(this, spoken, voiceLanguage,
+            onComplete = {
+                if (activeSpeechId == utteranceId) {
+                    activeSpeechId = null
+                    restoreOrbAfterSpeech()
+                }
+            },
+            onUnavailable = {
+                if (activeSpeechId == utteranceId) speakWithAndroidTts(spoken, utteranceId)
+            })
+    }
+
+    private fun speakWithAndroidTts(spoken: String, utteranceId: String) {
+        val engine = tts ?: run {
+            if (activeSpeechId == utteranceId) activeSpeechId = null
+            restoreOrbAfterSpeech()
+            return
+        }
+        configureJarvisVoice()
         val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result == TextToSpeech.ERROR) {
             if (activeSpeechId == utteranceId) activeSpeechId = null
@@ -3201,6 +3271,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         innerRingAnimator?.cancel()
         pulseAnimator?.cancel()
         activeSpeechId = null
+        GeminiCloudVoice.stop()
         tts?.shutdown()
         super.onDestroy()
     }
