@@ -324,7 +324,9 @@ object AssistantPlanner {
         if (Regex("""(?i)\b(what is|define|explain)\b.*\bsearch engine\b""").containsMatchIn(text)) return null
         val hasSearchIntent = listOf(
             "search for", "search ", "find ", "look up", "google", "download",
-            "shodh", "shodha", "shodhun", "gallery",
+            "shodh", "shodha", "shodhun", "shodhून", "shodh kar", "shodhun de",
+            "photo pahije", "photo dakhav", "image dakhav", "video dakhav",
+            "gallery", "mahiti shodh", "website shodh",
             "शोध", "शोधून", "शोधा", "गुगल वर", "डाउनलोड", "फोटो शोध",
             "चित्र शोध", "माहिती शोध", "गॅलरी"
         ).any { lower.contains(it) }
@@ -335,10 +337,10 @@ object AssistantPlanner {
             Regex("""\b(photo|photos|picture|pictures|image|images)\b|फोटो|चित्र""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "images"
             else -> "web"
         }
-        val download = listOf("download", "save", "डाउनलोड", "सेव्ह", "जतन", "gallery", "गॅलरी").any { lower.contains(it) }
+        val download = listOf("download", "save", "gallery", "save kar", "download kar", "डाउनलोड", "सेव्ह", "जतन", "गॅलरी").any { lower.contains(it) }
         val cleaned = text
-            .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe|mala|majhyasathi|please)\b"""), " ")
-            .replace(Regex("""shodh(?:a|un)?|शोधून|शोधा?|शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये"""), " ")
+            .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe|mala|majhyasathi|please|pahije|dakhav|de|sathi|var|mahiti)\b"""), " ")
+            .replace(Regex("""shodh(?:a|un)?|shodhून|shodha?|shodhun|शोधून|शोधा?|शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
         if (cleaned.isBlank()) return SearchActionRequest("", mode, download, download && mode != "web")
