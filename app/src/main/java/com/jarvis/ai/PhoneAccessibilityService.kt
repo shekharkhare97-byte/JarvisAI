@@ -548,10 +548,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         val low = cleaned.lowercase(Locale.ROOT)
 
         val rememberPhrases = listOf(
-            "लक्षात ठेवा", "लक्षात ठेव", "हे लक्षात", "आठवण ठेवा", "आठवण ठेव",
-            "याद रखना", "याद रखो", "याद रख", "remember this", "remember that",
-            "please remember", "save this in memory", "keep this in mind",
-            "lakshat thev", "lakshat theva", "athvan thev", "athvan theva"
+            "हे लक्षात ठेवा", "हे लक्षात ठेव", "लक्षात ठेवा", "लक्षात ठेव",
+            "आठवण ठेवा", "आठवण ठेव", "याद रखना", "याद रखो", "याद रख",
+            "remember this", "remember that", "please remember",
+            "save this in memory", "keep this in mind",
+            "lakshat theva", "lakshat thev", "athvan theva", "athvan thev"
         )
         val rememberPrefix = rememberPhrases.firstOrNull { low.startsWith(it) }
         if (rememberPrefix != null) {
@@ -594,7 +595,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val forgetPhrases = listOf(
             "हे विसर", "ही गोष्ट विसर", "आठवण विसर", "काढून टाक", "मेमरीतून काढ",
             "भूल जाओ", "इसे भूल", "याद मिटा", "forget this", "forget that",
-            "forget memory", "delete memory", "he visर", "lakshat thevu nakos"
+            "forget memory", "delete memory", "हे विसरून जा", "visar", "visrun ja"
         )
         val forgetPhrase = forgetPhrases.firstOrNull { low.contains(it) }
         if (forgetPhrase != null) {
@@ -629,6 +630,28 @@ class PhoneAccessibilityService : AccessibilityService() {
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
         if (handleVoiceMemoryCommand(goal)) return
+
+        // Apply only explicit numbered progress reports to the newest saved plan.
+        val reportedProgress = AssistantPlanner.parsePlanProgress(goal)
+        if (reportedProgress != null) {
+            val updated = voiceCommandMemory.updateLatestPlanStepFromUser(goal)
+            val reply = if (updated) {
+                when (reportedProgress.status) {
+                    "completed" -> "ठीक आहे सर, तो टप्पा पूर्ण झाल्याची नोंद केली."
+                    "blocked" -> "समजले सर, तो टप्पा अडलेला म्हणून नोंदवला."
+                    "in_progress" -> "ठीक आहे सर, तो टप्पा सुरू असल्याची नोंद केली."
+                    else -> "त्या टप्प्याची प्रगती नोंदवली."
+                }
+            } else {
+                "त्या क्रमांकाचा अपूर्ण टप्पा जतन केलेल्या योजनेत सापडला नाही."
+            }
+            speakAndResume(reply)
+            return
+        }
+        if (AssistantPlanner.isContinuationRequest(goal) && !voiceCommandMemory.hasOpenPlan()) {
+            speakAndResume("सर, पुढे सुरू करण्यासाठी जतन केलेली अपूर्ण योजना सापडली नाही. कोणते काम पुढे सुरू करायचे ते सांगा.")
+            return
+        }
 
         // Keep deterministic offline utilities available in hands-free mode too.
         val dailyPlanRequest = com.jarvis.ai.core.DailyPlanCommand.parse(goal)
