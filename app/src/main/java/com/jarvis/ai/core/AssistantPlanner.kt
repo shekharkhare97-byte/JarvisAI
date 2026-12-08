@@ -106,6 +106,14 @@ object AssistantPlanner {
             "FITNESS_AND_WELLNESS" to listOf("fitness", "workout", "exercise", "gym", "yoga", "diet plan", "weight loss", "muscle", "फिटनेस", "व्यायाम", "योग", "आहार"),
             "BEAUTY_AND_PERSONAL_CARE" to listOf("beauty", "skincare", "skin care", "haircare", "hair care", "beauty product", "cosmetic", "sunscreen", "moisturizer", "सौंदर्य", "त्वचेची निगा", "केसांची निगा"),
             "CAMERA_AND_VISUAL_ASSISTANCE" to listOf("camera", "photo", "picture", "how do i look", "how am i looking", "appearance", "आज मी कसा दिसतो", "मी कसा दिसतो", "फोटो", "कॅमेरा"),
+            "EDUCATION_AND_LEARNING" to listOf("study", "learn", "teach", "lesson", "exam", "homework", "syllabus", "शिक", "अभ्यास", "परीक्षा", "धडा", "शिक्षण"),
+            "BUSINESS_AND_ENTREPRENEURSHIP" to listOf("business", "startup", "entrepreneur", "marketing", "sales", "customer", "profit", "व्यवसाय", "धंदा", "विक्री", "ग्राहक", "नफा"),
+            "AGRICULTURE_AND_GARDENING" to listOf("agriculture", "farming", "farmer", "crop", "soil", "irrigation", "gardening", "शेती", "शेतकरी", "पीक", "माती", "सिंचन", "बागकाम"),
+            "LAW_AND_CIVIC_INFORMATION" to listOf("law", "legal", "rights", "constitution", "police complaint", "court", "कायदा", "कायदेशीर", "हक्क", "संविधान", "तक्रार", "न्यायालय"),
+            "FINANCIAL_LITERACY" to listOf("budget", "saving", "interest rate", "tax", "loan", "insurance", "investment", "अर्थसंकल्प", "बचत", "व्याज", "कर", "कर्ज", "विमा", "गुंतवणूक"),
+            "FOOD_AND_COOKING" to listOf("recipe", "cooking", "ingredient", "nutrition", "meal plan", "रेसिपी", "स्वयंपाक", "साहित्य", "पोषण", "जेवण"),
+            "TRAVEL_AND_GEOGRAPHY" to listOf("travel", "trip", "itinerary", "tourism", "directions", "प्रवास", "सहल", "पर्यटन", "मार्ग", "ठिकाण"),
+            "AUTOMOTIVE_AND_MAINTENANCE" to listOf("car", "bike", "vehicle", "engine", "maintenance", "repair vehicle", "गाडी", "दुचाकी", "चारचाकी", "इंजिन", "दुरुस्ती"),
             "WORK_TIME_AND_PRODUCTIVITY" to listOf("work hours", "working hours", "timesheet", "overtime", "break time", "shift", "schedule", "time calculation", "कामाचे तास", "कामाची वेळ", "ओव्हरटाइम", "वेळापत्रक", "ब्रेक")
         )
         return domains.filterValues { words -> words.any { text.contains(it) } }.keys.toList()
