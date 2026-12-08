@@ -59,7 +59,7 @@ object AssistantPlanner {
             val commonMultiLabelSuffixes = setOf(
                 "co.uk", "org.uk", "gov.uk", "ac.uk",
                 "com.au", "net.au", "org.au", "edu.au", "gov.au",
-                "co.in", "firm.in", "net.in", "org.in", "gen.in", "ind.in",
+                "co.in", "firm.in", "net.in", "org.in", "gen.in", "ind.in", "gov.in", "nic.in", "ac.in", "edu.in", "res.in", "mil.in",
                 "com.br", "com.cn", "com.sg", "com.mx", "co.nz", "co.jp"
             )
             val suffix = labels.takeLast(2).joinToString(".")
