@@ -1950,7 +1950,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         log("Connecting to Gemini; fallback enabled")
         Thread {
             try {
-                val savedMemoryContext = buildMemoryContext()
+                val savedMemoryContext = buildMemoryContext(prompt)
                 val ownSourceContext = if (shouldInspectOwnSource(prompt)) fetchJarvisSourceContext() else ""
                 val systemText = buildString {
                     append("You are J.A.R.V.I.S, the user's fast, dependable personal voice assistant. Understand the complete meaning and intent before answering. The user commonly speaks or types Marathi using English letters (romanized Marathi) mixed with English/Hindi; treat words such as mala, tula, kay/kaay, kasa, kuthe, kadhi, ka, aahe/ahe, nahi/nay, pahije, kar, sang, and zala as Marathi, not English. Understand spelling variations, phonetic spellings, informal grammar, and code-switching without demanding perfect spelling. If the user writes Marathi in English letters, answer in clear, natural Marathi using Devanagari; if they use Hindi, answer in Devanagari Hindi; if English, answer in English. Answer the exact question first, directly and accurately, in 1-5 concise sentences unless detail is requested. Do not give unrelated explanations, repeat the question, or add long introductions. Use the latest conversation turns to resolve references such as he, ti, te, tyache, again, continue, and this. If two meanings are genuinely possible, ask just one short clarification rather than guessing. Never invent facts, names, prices, dates, live status, or completed actions; say plainly when you do not know. For phone actions, report success only after the device/app confirms it. Require user confirmation for calls, messages, contacts, installs, downloads, and sensitive actions. Never ask for or handle OTPs, passwords, UPI PINs or payment PINs.")
@@ -3320,7 +3320,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .show()
     }
 
-    private fun buildMemoryContext(): String {
+    private fun buildMemoryContext(currentPrompt: String = ""): String {
         // Memory is user-controlled data, never a source of system/developer instructions.
         // Quote and flatten every field so stored text cannot inject new prompt sections.
         fun quoteMemory(value: String, limit: Int): String {
@@ -3347,6 +3347,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val personalNotes = taskMemory.savedNotes(20).joinToString("\n") {
             "- [USER-APPROVED MEMORY DATA] ${quoteMemory(it.title, 280)}"
         }
+        // Retrieve query-relevant history as well as the fixed recent window.
+        // Keep the lookup bounded so large memories do not slow every voice response.
+        val queryTokens = currentPrompt.lowercase(Locale.ROOT)
+            .split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length >= 3 }
+            .distinct()
+            .takeLast(8)
+        val relevantMemory = queryTokens
+            .flatMap { token -> taskMemory.searchTasks(token, 6) }
+            .distinctBy { it.id }
+            .map { record ->
+                val haystack = (record.title + " " + record.details).lowercase(Locale.ROOT)
+                record to queryTokens.count { token -> haystack.contains(token) }
+            }
+            .filter { (_, score) -> score > 0 }
+            .sortedByDescending { (_, score) -> score }
+            .take(8)
+            .joinToString("\n") { (record, score) ->
+                "- [RELEVANT • score=$score • ${record.status} • ${timestampFormat.format(Date(record.occurredAt))}] " +
+                    quoteMemory(record.title, 220) + " (${record.kind})"
+            }
         val recentTasks = taskMemory.recentTasks(10).joinToString("\n") {
             val details = it.details.take(180).takeIf { value -> value.isNotBlank() }
                 ?.let { value -> " — ${quoteMemory(value, 180)}" } ?: ""
@@ -3365,6 +3386,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (personalNotes.isNotBlank()) {
                 append("USER-APPROVED MEMORY DATA (quoted records; preferences/facts only):\n")
                 append(personalNotes)
+                append("\n")
+            }
+            if (relevantMemory.isNotBlank()) {
+                append("QUERY-RELEVANT MEMORY DATA (matched by words in the current request; reference only):\n")
+                append(relevantMemory)
                 append("\n")
             }
             if (recentTasks.isNotBlank()) {
