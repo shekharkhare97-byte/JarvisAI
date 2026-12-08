@@ -68,11 +68,20 @@ object AssistantPlanner {
         )
         val current = listOf(
             "weather", "forecast", "stock price", "exchange rate", "election result",
-            "match score", "schedule", "opening hours", "today's", "aaj", "atta",
-            "sadhya", "navin dar", "taji ghadamod", "abhi", "aaj ka", "naya niyam",
+            "match score", "schedule", "opening hours", "today's", "today", "aajcha",
+            "aajchi", "aajche", "aaj ka", "atta", "sadhya", "navin dar",
+            "taji ghadamod", "abhi", "naya niyam",
             "मौसम", "आज", "आत्ता", "सध्या", "नवीन नियम", "नवीन दर", "ताज्या घडामोडी"
         )
-        return explicit.any { p.contains(it) } || current.any { p.contains(it) }
+        fun matchesHint(hint: String): Boolean {
+            if (hint.any { it in 'a'..'z' || it in '0'..'9' }) {
+                if (hint.any { it.isWhitespace() }) return p.contains(hint)
+                return Regex("(?<![a-z0-9])" + Regex.escape(hint) + "(?![a-z0-9])")
+                    .containsMatchIn(p)
+            }
+            return p.contains(hint)
+        }
+        return explicit.any(::matchesHint) || current.any(::matchesHint)
     }
 
     fun countIndependentPublishers(sourceUrls: List<String>): Int {

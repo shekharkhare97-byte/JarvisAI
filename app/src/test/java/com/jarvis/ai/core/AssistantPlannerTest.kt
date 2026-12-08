@@ -144,6 +144,10 @@ class AssistantPlannerTest {
         assertTrue(AssistantPlanner.requiresGroundedSearch("आजचा सोन्याचा दर काय आहे?"))
         assertFalse(AssistantPlanner.requiresGroundedSearch("Mala ek goshta samjavun sang"))
         assertFalse(AssistantPlanner.requiresGroundedSearch("मला एक गोष्ट समजावून सांग"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("Maajhi daily routine kasa thevu?"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("I am happy with my current habit"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Aajchi news sang"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("What is today's weather?"))
     }
 
     @Test
