@@ -1801,6 +1801,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val added = daily.tasks.mapNotNull { task ->
                         taskMemory.addDailyPlanItem(task.title, task.dueTime, task.priority).takeIf { it > 0L }?.let { task }
                     }
+                    added.forEach { task ->
+                        val saved = taskMemory.dailyPlanToday().lastOrNull { it.title == task.title && it.status == "planned" }
+                        if (saved != null) DailyPlanReminder.schedule(this, saved.id, saved.title, task.dueTime)
+                    }
                     val answer = if (added.isEmpty()) {
                         "ही कामे जतन करता आली नाहीत. कृपया पुन्हा सांगा."
                     } else {
@@ -1836,6 +1840,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 is com.jarvis.ai.core.DailyPlanCommand.Request.Complete -> {
                     val completed = taskMemory.completeDailyPlanItem(daily.task)
+                    if (completed != null) DailyPlanReminder.cancel(this, completed.id)
                     val answer = if (completed != null) {
                         "छान! '${completed.title}' हे काम पूर्ण म्हणून नोंदवले."
                     } else {
@@ -1850,6 +1855,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 is com.jarvis.ai.core.DailyPlanCommand.Request.Remove -> {
                     val removed = taskMemory.cancelDailyPlanItem(daily.task)
+                    if (removed != null) DailyPlanReminder.cancel(this, removed.id)
                     val answer = if (removed != null) {
                         "'${removed.title}' हे काम आजच्या यादीतून रद्द केले."
                     } else {
@@ -1864,6 +1870,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 is com.jarvis.ai.core.DailyPlanCommand.Request.Update -> {
                     val updated = taskMemory.updateDailyPlanItem(daily.task, daily.dueTime, daily.priority)
+                    if (updated != null) {
+                        DailyPlanReminder.cancel(this, updated.id)
+                        val scheduledTime = Regex("""due_time=(\d{2}:\d{2})""").find(updated.details)?.groupValues?.get(1)
+                        DailyPlanReminder.schedule(this, updated.id, updated.title, scheduledTime)
+                    }
                     val answer = if (updated != null) {
                         val time = Regex("""due_time=(\d{2}:\d{2})""").find(updated.details)?.groupValues?.get(1)
                         val priority = Regex("""priority=(high|normal|low)""").find(updated.details)?.groupValues?.get(1)
