@@ -2049,10 +2049,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (recentContents.length() == 0) {
                     recentContents.put(JSONObject().put("role", "user").put("parts", userParts))
                 }
+                val useGroundedSearch = com.jarvis.ai.core.AssistantPlanner.requiresGroundedSearch(prompt)
                 val requestBody = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
                     put("contents", recentContents)
-                    val useGroundedSearch = com.jarvis.ai.core.AssistantPlanner.requiresGroundedSearch(prompt)
                     if (useGroundedSearch) put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
                     put("generationConfig", JSONObject().put("temperature", 0.25).put("topP", 0.85).put("maxOutputTokens", 512))
                 }.toString().toByteArray(Charsets.UTF_8)
