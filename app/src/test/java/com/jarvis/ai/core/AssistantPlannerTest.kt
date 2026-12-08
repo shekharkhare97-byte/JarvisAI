@@ -230,7 +230,7 @@ class AssistantPlannerTest {
         assertEquals("official_domain_candidate", official.sourceClass)
         assertTrue(official.needsCrossCheck)
         assertFalse(official.isPotentiallyStale)
-        assertTrue(official.notes.any { it.contains("not a guarantee").not() })
+        assertTrue(official.notes.any { it.contains("Domain appears official") })
 
         val unverified = AssistantPlanner.assessKnowledgeEvidence(
             sourceUrl = "https://unknown-example.test/article",
