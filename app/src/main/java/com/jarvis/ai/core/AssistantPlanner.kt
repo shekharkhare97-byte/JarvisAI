@@ -190,11 +190,12 @@ object AssistantPlanner {
             var score = evidence.independentSourceCount.coerceAtMost(5)
             if (evidence.hasPrimarySource) score += 2
             if (timeSensitive) {
+                val age = evidence.ageDays
                 when {
-                    evidence.ageDays == null -> score -= 1
-                    evidence.ageDays <= 30 -> score += 1
-                    evidence.ageDays > 365 -> score -= 2
-                    evidence.ageDays > 90 -> score -= 1
+                    age == null -> score -= 1
+                    age <= 30 -> score += 1
+                    age > 365 -> score -= 2
+                    age > 90 -> score -= 1
                 }
             }
             return score
