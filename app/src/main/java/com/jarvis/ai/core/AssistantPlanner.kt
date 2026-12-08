@@ -108,8 +108,8 @@ object AssistantPlanner {
         val lower = text.lowercase()
         if (Regex("""(?i)\b(what is|define|explain)\b.*\bsearch engine\b""").containsMatchIn(text)) return null
         val hasSearchIntent = listOf(
-            "search for", "search ", "find ", "look up", "google", "download", "photo", "image",
-            "video", "shodh", "shodha", "shodhun", "download", "gallery",
+            "search for", "search ", "find ", "look up", "google", "download",
+            "shodh", "shodha", "shodhun", "gallery",
             "शोध", "शोधून", "शोधा", "गुगल वर", "डाउनलोड", "फोटो शोध",
             "चित्र शोध", "माहिती शोध", "गॅलरी"
         ).any { lower.contains(it) }
