@@ -21,11 +21,13 @@ internal class GoogleWebSearchProvider : JarvisSearchProvider {
 
 internal class DuckDuckGoSearchProvider : JarvisSearchProvider {
     override fun buildSearchUrl(query: String, mode: String): String {
-        if (mode.lowercase() != "web") {
-            return GoogleWebSearchProvider().buildSearchUrl(query, mode)
-        }
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-        return "https://html.duckduckgo.com/html/?q=$encoded&kp=1"
+        val vertical = when (mode.lowercase()) {
+            "images" -> "&iax=images&ia=images"
+            "videos" -> "&iax=videos&ia=videos"
+            else -> ""
+        }
+        return "https://duckduckgo.com/?q=$encoded&kp=1$vertical"
     }
 }
 
