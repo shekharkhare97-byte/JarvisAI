@@ -18,6 +18,7 @@ class JarvisDownloadPolicyTest {
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/clip.mp4", "clip.mp4", "video/mp4"))
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/guide.pdf", "guide.pdf", "application/pdf"))
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/notes.txt", "notes.txt", "text/plain"))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("http://example.com/photo.jpg", "photo.jpg", "image/jpeg"))
     }
 
     @Test
