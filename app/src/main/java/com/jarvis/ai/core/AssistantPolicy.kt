@@ -3,8 +3,11 @@ package com.jarvis.ai.core
 object AssistantPolicy {
     private val financialTerms = listOf(
         "upi", "payment", "pay ", "transfer money", "bank transfer", "pin",
-        "otp", "credit card", "debit card", "transaction", "भरणा", "पैसे पाठव",
-        "पैसे भर", "व्यवहार", "पासवर्ड", "ओटीपी", "पिन"
+        "otp", "credit card", "debit card", "transaction", "money transfer",
+        "send money", "transfer money", "pay now", "cvv", "cvc",
+        "भरणा", "भुगतान", "पैसे पाठव", "पैसे भर", "पैसे भेज",
+        "रक्कम पाठव", "पैसे ट्रान्सफर", "व्यवहार", "पासवर्ड", "ओटीपी",
+        "पिन", "सीव्हीव्ही"
     )
 
     fun isFinancialOrCredentialAction(target: String, text: String): Boolean {
