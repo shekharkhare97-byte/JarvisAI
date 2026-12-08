@@ -116,6 +116,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     setOrbListening(true)
                     status.text = when (voiceLanguage) { "hi-IN" -> "हैंड्स-फ़्री • JARVIS सुन रहा है"; "en-IN" -> "HANDS-FREE • JARVIS IS LISTENING"; else -> "HANDS-FREE • JARVIS ऐकत आहे" }
                     val partialText = intent.getStringExtra(JarvisWakeWordService.EXTRA_PARTIAL_TEXT).orEmpty().trim()
+                    // Barge-in: once the recognizer has actual words from the owner,
+                    // stop cloud/local playback immediately so the new request is heard.
+                    if (partialText.isNotBlank()) interruptSpeechForUserInput()
                     val listeningLabel = when (voiceLanguage) { "hi-IN" -> "J.A.R.V.I.S • सुन रहा हूँ..."; "en-IN" -> "J.A.R.V.I.S • LISTENING..."; else -> "J.A.R.V.I.S • ऐकत आहे..." }
                     val listeningPrompt = when (voiceLanguage) { "hi-IN" -> "बोलना शुरू करें।"; "en-IN" -> "Start speaking."; else -> "तुमचे बोलणे सुरू करा." }
                     aiResponse.text = "$listeningLabel\n\n${partialText.ifBlank { listeningPrompt }}"
