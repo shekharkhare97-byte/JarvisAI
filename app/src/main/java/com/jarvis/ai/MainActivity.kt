@@ -1865,7 +1865,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 is com.jarvis.ai.core.DailyPlanCommand.Request.Update -> {
                     val updated = taskMemory.updateDailyPlanItem(daily.task, daily.dueTime, daily.priority)
                     val answer = if (updated != null) {
-                        val time = Regex("""due_time=(\\d{2}:\\d{2})""").find(updated.details)?.groupValues?.get(1)
+                        val time = Regex("""due_time=(\d{2}:\d{2})""").find(updated.details)?.groupValues?.get(1)
                         val priority = Regex("""priority=(high|normal|low)""").find(updated.details)?.groupValues?.get(1)
                         "'${updated.title}' या कामात बदल केला" +
                             (time?.let { " • वेळ $it" } ?: "") +
