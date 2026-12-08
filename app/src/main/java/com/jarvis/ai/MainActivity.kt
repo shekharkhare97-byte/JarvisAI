@@ -1592,7 +1592,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 s.contains("download") || s.contains("डाउनलोड") || s.contains("gallery मध्ये save") ||
                 s.contains("गॅलरीत सेव्ह") || s.contains("गॅलरी मध्ये सेव्ह") -> {
                 val query = q.replace(
-                    Regex("(?i)\\b(?:jarvis|google|search|search for|find|download|save|to gallery|in gallery|gallery)\\b|शोधा?|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|गॅलरीत|गॅलरी मध्ये|gallery मध्ये"),
+                    Regex("(?i)\\b(?:jarvis|google|search|search for|find|download|save|to gallery|in gallery|gallery|kar|kara|karun|karo|madhe)\\b|शोधा?|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|गॅलरीत|गॅलरी मध्ये|gallery मध्ये"),
                     " "
                 ).replace(Regex("\\s+"), " ").trim()
                 if (query.isNotBlank()) {
