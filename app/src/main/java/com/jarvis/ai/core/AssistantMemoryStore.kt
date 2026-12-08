@@ -16,7 +16,7 @@ import org.json.JSONObject
  * Store only task metadata and user-approved facts; never store passwords, PINs or OTPs.
  */
 class AssistantMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "jarvis_memory.db", null, 2) {
+    SQLiteOpenHelper(context.applicationContext, "jarvis_memory.db", null, 3) {
 
     data class PlanStep(
         val id: Long,
@@ -71,7 +71,7 @@ class AssistantMemoryStore(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL(
-                """CREATE TABLE task_plan_steps (
+                """CREATE TABLE IF NOT EXISTS task_plan_steps (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     parent_task_id INTEGER NOT NULL,
                     step_order INTEGER NOT NULL,
@@ -81,7 +81,18 @@ class AssistantMemoryStore(context: Context) :
                     UNIQUE(parent_task_id, step_order)
                 )""".trimIndent()
             )
-            db.execSQL("CREATE INDEX plan_parent_idx ON task_plan_steps(parent_task_id, step_order)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS plan_parent_idx ON task_plan_steps(parent_task_id, step_order)")
+        }
+        // Version 2 installations did not create this table during upgrade.
+        // Create it at v3 so both v1 and v2 databases migrate without data loss.
+        if (oldVersion < 3) {
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS approved_facts (
+                    fact_key TEXT PRIMARY KEY,
+                    fact_value TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )""".trimIndent()
+            )
         }
     }
 
