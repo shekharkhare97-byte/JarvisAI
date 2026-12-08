@@ -279,7 +279,14 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
             if (openWork.isNotEmpty()) {
                 appendLine("OPEN WORK (newest first; continue only when the user asks):")
-                openWork.forEach { appendLine("- ${it.title.take(180)} [${it.status}]") }
+                openWork.forEach { task ->
+                    appendLine("- ${task.title.take(180)} [${task.status}]")
+                    if (task.kind == "assistant_task") {
+                        voiceCommandMemory.planStepsForTask(task.id).forEach { step ->
+                            appendLine("  Step ${step.order}: ${step.title.take(160)} [${step.status}]")
+                        }
+                    }
+                }
             }
             if (recentWork.isNotEmpty()) {
                 appendLine("RECENT RECORDED WORK (context, not proof of completion):")
@@ -536,8 +543,92 @@ class PhoneAccessibilityService : AccessibilityService() {
         speakThen(message) { resumeWakeWordAfterCommand() }
     }
 
+    private fun handleVoiceMemoryCommand(goal: String): Boolean {
+        val cleaned = goal.trim().replace(Regex("(?i)^jarvis[, ]*"), "")
+        val low = cleaned.lowercase(Locale.ROOT)
+
+        val rememberPhrases = listOf(
+            "लक्षात ठेवा", "लक्षात ठेव", "हे लक्षात", "आठवण ठेवा", "आठवण ठेव",
+            "याद रखना", "याद रखो", "याद रख", "remember this", "remember that",
+            "please remember", "save this in memory", "keep this in mind",
+            "lakshat thev", "lakshat theva", "athvan thev", "athvan theva"
+        )
+        val rememberPrefix = rememberPhrases.firstOrNull { low.startsWith(it) }
+        if (rememberPrefix != null) {
+            val note = cleaned.substring(rememberPrefix.length).trim().trim(',', ':', ' ')
+            val sensitive = listOf(
+                "password", "passcode", "पासवर्ड", "pin", "पिन", "otp", "ओटीपी",
+                "cvv", "cvc", "upi pin", "atm pin", "bank account number"
+            ).any(note.lowercase(Locale.ROOT)::contains)
+            val savedId = if (note.isNotBlank() && !sensitive) {
+                voiceCommandMemory.rememberNote(note)
+            } else -1L
+            val reply = when {
+                sensitive -> "सुरक्षिततेसाठी पासवर्ड, PIN, OTP किंवा CVV मी मेमरीमध्ये ठेवणार नाही."
+                note.isBlank() -> "काय लक्षात ठेवायचे ते सांगा सर."
+                savedId > 0L -> "हो सर, ही गोष्ट माझ्या मेमरीमध्ये जतन केली."
+                else -> "ही गोष्ट मेमरीमध्ये जतन करता आली नाही."
+            }
+            speakAndResume(reply)
+            return true
+        }
+
+        val asksMemory = listOf(
+            "माझ्याबद्दल काय लक्षात", "मी तुला काय सांगितले", "मी काय सांगितलं",
+            "काय लक्षात ठेवले", "माझ्या आठवणी", "तुझ्या मेमरीत काय",
+            "what do you remember", "what have i told you", "my saved memories",
+            "मेरी यादें", "तुम्हें क्या याद", "majhya athvani", "tu kay lakshat thevle"
+        ).any(low::contains)
+        if (asksMemory) {
+            val notes = voiceCommandMemory.savedNotes(30)
+            val reply = if (notes.isEmpty()) {
+                "अजून वैयक्तिक आठवणी जतन केलेल्या नाहीत."
+            } else {
+                "माझ्या मेमरीतील आठवणी:\n" +
+                    notes.asReversed().joinToString("\n") { "• " + it.title.take(220) }
+            }
+            speakAndResume(reply)
+            return true
+        }
+
+        val forgetPhrases = listOf(
+            "हे विसर", "ही गोष्ट विसर", "आठवण विसर", "काढून टाक", "मेमरीतून काढ",
+            "भूल जाओ", "इसे भूल", "याद मिटा", "forget this", "forget that",
+            "forget memory", "delete memory", "he visर", "lakshat thevu nakos"
+        )
+        val forgetPhrase = forgetPhrases.firstOrNull { low.contains(it) }
+        if (forgetPhrase != null) {
+            val query = cleaned.replace(Regex(Regex.escape(forgetPhrase), RegexOption.IGNORE_CASE), "")
+                .trim().trim(',', ':', ' ')
+            val reply = if (query.isBlank()) {
+                "कोणती आठवण विसरायची ते सांगा सर."
+            } else {
+                val removed = voiceCommandMemory.deleteNotesMatching(query)
+                if (removed > 0) "$removed आठवण मेमरीमधून काढली."
+                else "त्या मजकुराशी जुळणारी आठवण सापडली नाही."
+            }
+            speakAndResume(reply)
+            return true
+        }
+
+        val asksAboutYesterday = (low.contains("काल") || low.contains("kal") || low.contains("yesterday")) &&
+            listOf("काम", "kam", "केले", "kele", "किया", "kiya", "what did i do").any(low::contains)
+        if (asksAboutYesterday) {
+            speakAndResume(voiceCommandMemory.formatSummary(voiceCommandMemory.yesterday()))
+            return true
+        }
+        val asksAboutToday = (low.contains("आज") || low.contains("aaj") || low.contains("today")) &&
+            listOf("काम", "kam", "केले", "किया", "what did i do").any(low::contains)
+        if (asksAboutToday) {
+            speakAndResume(voiceCommandMemory.formatSummary(voiceCommandMemory.today()))
+            return true
+        }
+        return false
+    }
+
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
+        if (handleVoiceMemoryCommand(goal)) return
 
         // Keep deterministic offline utilities available in hands-free mode too.
         val dailyPlanRequest = com.jarvis.ai.core.DailyPlanCommand.parse(goal)
