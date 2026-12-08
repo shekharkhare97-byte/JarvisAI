@@ -61,7 +61,7 @@ class JarvisSearchActivity : Activity() {
         val searchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         searchInput = EditText(this).apply {
             hint = "काय शोधायचे आहे?"
-            singleLine = true
+            setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.LTGRAY)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
