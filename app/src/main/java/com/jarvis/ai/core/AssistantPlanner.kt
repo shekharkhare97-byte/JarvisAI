@@ -82,7 +82,7 @@ object AssistantPlanner {
     /** Extract concise ordered plan items from a model response for durable task continuity. */
     fun extractPlanSteps(response: String): List<String> = response.lineSequence()
         .mapNotNull { line ->
-            Regex("""^\\s*(?:\\d+[.)]|[-*])\\s+(.+)$""")
+            Regex("""^\s*(?:\d+[.)]|[-*])\s+(.+)$""")
                 .find(line)?.groupValues?.getOrNull(1)?.trim()
         }
         .filter { it.length in 4..300 }
