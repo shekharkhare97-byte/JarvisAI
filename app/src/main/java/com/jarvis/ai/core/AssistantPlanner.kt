@@ -325,7 +325,7 @@ object AssistantPlanner {
         val hasSearchIntent = listOf(
             "search for", "search ", "find ", "look up", "google", "download",
             "shodh", "shodha", "shodhun", "shodhून", "shodh kar", "shodhun de",
-            "photo pahije", "photo dakhav", "image dakhav", "video dakhav",
+            "photo pahije", "photo dakhav", "image dakhav", "video dakhav", "videos dakhav", "video pahije", "videos pahije",
             "gallery", "mahiti shodh", "website shodh",
             "शोध", "शोधून", "शोधा", "गुगल वर", "डाउनलोड", "फोटो शोध",
             "चित्र शोध", "माहिती शोध", "गॅलरी"
