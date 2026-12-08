@@ -53,14 +53,36 @@ object JarvisDownloadPolicy {
                 "image/svg+xml", "application/octet-stream"
             )) return false
 
-        val extensionMatchesMime = when {
-            extension in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "avif") -> mime.startsWith("image/")
-            extension in setOf("mp4", "webm", "mov", "m4v") -> mime.startsWith("video/")
-            extension in setOf("mp3", "m4a", "wav", "ogg") -> mime.startsWith("audio/")
-            extension == "pdf" -> mime == "application/pdf"
-            extension in setOf("txt", "csv") -> mime.startsWith("text/")
-            else -> mime in allowedMimeTypes
+        val expectedMimeTypes = when (extension) {
+            "jpg", "jpeg" -> setOf("image/jpeg")
+            "png" -> setOf("image/png")
+            "gif" -> setOf("image/gif")
+            "webp" -> setOf("image/webp")
+            "bmp" -> setOf("image/bmp", "image/x-ms-bmp")
+            "heic" -> setOf("image/heic", "image/heif")
+            "avif" -> setOf("image/avif")
+            "mp4", "m4v" -> setOf("video/mp4", "video/x-m4v")
+            "webm" -> setOf("video/webm")
+            "mov" -> setOf("video/quicktime")
+            "mp3" -> setOf("audio/mpeg")
+            "m4a" -> setOf("audio/mp4", "audio/x-m4a")
+            "wav" -> setOf("audio/wav", "audio/x-wav")
+            "ogg" -> setOf("audio/ogg", "application/ogg")
+            "pdf" -> setOf("application/pdf")
+            "txt" -> setOf("text/plain")
+            "csv" -> setOf("text/csv", "application/csv")
+            "rtf" -> setOf("text/rtf", "application/rtf")
+            "doc" -> setOf("application/msword")
+            "docx" -> setOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+            "xls" -> setOf("application/vnd.ms-excel")
+            "xlsx" -> setOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            "ppt" -> setOf("application/vnd.ms-powerpoint")
+            "pptx" -> setOf("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+            "odt" -> setOf("application/vnd.oasis.opendocument.text")
+            "ods" -> setOf("application/vnd.oasis.opendocument.spreadsheet")
+            "odp" -> setOf("application/vnd.oasis.opendocument.presentation")
+            else -> emptySet()
         }
-        return extensionMatchesMime
+        return mime in expectedMimeTypes
     }
 }
