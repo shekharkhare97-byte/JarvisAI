@@ -48,6 +48,25 @@ class JarvisSearchProviderTest {
     }
 
     @Test
+    fun sourceLabelShowsHostAndDoesNotTreatHttpsAsProofOfTrust() {
+        assertEquals(
+            "स्रोत: example.com • HTTPS • साइटची सत्यता वेगळी तपासा",
+            JarvisSearchSourceLabel.fromUrl("https://www.example.com/article")
+        )
+        assertEquals(
+            "स्रोत: example.com • असुरक्षित HTTP",
+            JarvisSearchSourceLabel.fromUrl("http://example.com")
+        )
+    }
+
+    @Test
+    fun sourceLabelRejectsInvalidAndNonWebSchemes() {
+        assertEquals("स्रोत: ओळखता आला नाही", JarvisSearchSourceLabel.fromUrl("javascript:alert(1)"))
+        assertEquals("स्रोत: ओळखता आला नाही", JarvisSearchSourceLabel.fromUrl("not a url"))
+        assertEquals("स्रोत: ओळखता आला नाही", JarvisSearchSourceLabel.fromUrl(null))
+    }
+
+    @Test
     fun providerSelectionDefaultsSafelyToGoogle() {
         assertEquals("https://www.google.com/search?q=test&safe=active", JarvisSearchProviders.current().buildSearchUrl("test", "web"))
         assertEquals("https://duckduckgo.com/?q=test&kp=1", JarvisSearchProviders.current("duckduckgo").buildSearchUrl("test", "web"))
