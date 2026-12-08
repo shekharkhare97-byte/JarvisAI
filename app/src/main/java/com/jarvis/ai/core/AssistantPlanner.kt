@@ -148,7 +148,9 @@ object AssistantPlanner {
         timeSensitive: Boolean
     ): KnowledgeConflictAssessment {
         val usable = claims.withIndex().filter {
-            it.value.claim.isNotBlank() && it.value.independentSourceCount >= 0
+            it.value.claim.isNotBlank() &&
+                it.value.independentSourceCount >= 0 &&
+                (it.value.ageDays == null || it.value.ageDays >= 0)
         }
         val distinct = usable.distinctBy {
             it.value.claim.trim().lowercase().replace(Regex("\\s+"), " ")
@@ -178,7 +180,14 @@ object AssistantPlanner {
             val evidence = item.value
             var score = evidence.independentSourceCount.coerceAtMost(5)
             if (evidence.hasPrimarySource) score += 2
-            if (timeSensitive && evidence.ageDays != null && evidence.ageDays in 0..30) score += 1
+            if (timeSensitive) {
+                when {
+                    evidence.ageDays == null -> score -= 1
+                    evidence.ageDays <= 30 -> score += 1
+                    evidence.ageDays > 365 -> score -= 2
+                    evidence.ageDays > 90 -> score -= 1
+                }
+            }
             return score
         }
         val ranked = distinct.sortedByDescending(::score)
