@@ -121,8 +121,8 @@ object AssistantPlanner {
         }
         val download = listOf("download", "save", "डाउनलोड", "सेव्ह", "जतन", "gallery", "गॅलरी").any { lower.contains(it) }
         val cleaned = text
-            .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe)\b"""), " ")
-            .replace(Regex("""शोधून|शोधा?|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये"""), " ")
+            .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe|mala|majhyasathi|please)\b"""), " ")
+            .replace(Regex("""शोधून|शोधा?|शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
         if (cleaned.isBlank()) return SearchActionRequest("", mode, download, download && mode != "web")
