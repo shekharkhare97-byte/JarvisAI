@@ -472,6 +472,13 @@ class AssistantMemoryStore(context: Context) :
         readEvents(null, null, limit.coerceIn(1, 500))
 
     /** Tasks explicitly left open are surfaced before ordinary activity during continuity recall. */
+    /** True when at least one saved multi-step task still has unfinished work. */
+    fun hasOpenPlan(): Boolean = unfinishedTasks(100).any { task ->
+        task.kind == "assistant_task" && planStepsForTask(task.id).any { step ->
+            step.status !in setOf("completed", "failed")
+        }
+    }
+
     fun unfinishedTasks(limit: Int = 20): List<ActivityRecord> =
         readEvents(
             "LOWER(status) IN ('started','pending','in_progress','planned','awaiting_confirmation','blocked','needs_approval')",
