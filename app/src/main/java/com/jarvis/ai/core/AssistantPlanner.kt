@@ -271,10 +271,10 @@ object AssistantPlanner {
         if (text.isBlank()) return null
         val phrases = listOf(
             "काम शोधा", "काम शोध", "मागचे काम", "आधीचे काम", "जुने काम",
-            "आपण कुठे थांबलो होतो", "आपण कुठे थांबलो", "आपण कुठे पोहोचलो", "मागच्या वेळी कुठे होतो",
+            "आपण कुठे थांबलो", "आपण कुठे पोहोचलो", "मागच्या वेळी कुठे होतो",
             "मागे काय ठरवलं", "आपण काय ठरवलं", "मागचं काम पुढे",
             "आठवण करून दे", "मला आठवण करून दे",
-            "apan kuthe thamblo hoto", "apan kuthe thamblo", "magchya veli kuthe hoto", "apan kay tharavla",
+            "apan kuthe thamblo", "magchya veli kuthe hoto", "apan kay tharavla",
             "maghe kay tharavla", "athvan karun de", "magche kaam", "adhiche kaam",
             "pichhla kaam", "pichhle kaam", "hum kahan ruke the", "hum kahan ruke",
             "pichli baar kahan the", "humne kya tay kiya", "mujhe yaad dila do",

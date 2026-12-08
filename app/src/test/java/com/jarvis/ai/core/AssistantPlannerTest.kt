@@ -8,6 +8,17 @@ import org.junit.Test
 class AssistantPlannerTest {
 
     @Test
+    fun bargeInPolicyRecognizesMarathiHindiAndEnglishFollowUps() {
+        assertTrue(BargeInPolicy.shouldInterruptPartial("मला एक प्रश्न विचारायचा आहे"))
+        assertTrue(BargeInPolicy.shouldInterruptPartial("रुको"))
+        assertTrue(BargeInPolicy.shouldInterruptPartial("stop"))
+        assertTrue(BargeInPolicy.shouldInterruptPartial("open WhatsApp"))
+        assertFalse(BargeInPolicy.shouldInterruptPartial("मला"))
+        assertFalse(BargeInPolicy.shouldInterruptPartial(""))
+        assertTrue(BargeInPolicy.isReplyEcho("नमस्कार सर, मी जार्विस बोलतेय", "नमस्कार"))
+        assertFalse(BargeInPolicy.isReplyEcho("नमस्कार सर, मी जार्विस बोलतेय", "मला एक प्रश्न आहे"))
+    }
+    @Test
     fun taskResponseNeedsVerifiedEvidenceBeforeCompletion() {
         val planned = AssistantPlanner.assessTaskResponse(
             planStepCount = 3,

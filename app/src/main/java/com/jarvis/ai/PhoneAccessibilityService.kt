@@ -377,22 +377,13 @@ class PhoneAccessibilityService : AccessibilityService() {
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
                         val heard = bestBargeInHypothesis(partialResults)
-                        val normalizedHeard = normalizeBargeInText(heard)
-                        val normalizedReply = normalizeBargeInText(currentSpokenReply)
-                        // Ignore speech-provider echo of JARVIS's own opening words.
-                        val isReplyEcho = normalizedReply.isNotBlank() &&
-                            (normalizedReply.startsWith(normalizedHeard) ||
-                                normalizedHeard.startsWith(normalizedReply.take(minOf(normalizedReply.length, 22))))
+                        val normalizedHeard = BargeInPolicy.normalize(heard)
+                        val isReplyEcho = BargeInPolicy.isReplyEcho(currentSpokenReply, heard)
                         if (normalizedHeard.isNotBlank() && !isReplyEcho) {
                             pendingBargeInText = heard
-                            val words = normalizedHeard.split(Regex("\\s+")).filter { it.isNotBlank() }
                             // Stop playback as soon as a real multi-word follow-up or
                             // an explicit interruption word is recognized.
-                            val immediateInterruptWords = setOf(
-                                "थांब", "थांबा", "ऐक", "ऐका", "बस", "जार्विस",
-                                "रुक", "रुको", "सुनो", "stop", "wait", "jarvis"
-                            )
-                            if (words.size >= 2 || words.any { it in immediateInterruptWords }) {
+                            if (BargeInPolicy.shouldInterruptPartial(heard)) {
                                 bargeInTriggered = true
                                 GeminiCloudVoice.stop()
                                 currentSpokenReply = ""
@@ -408,10 +399,6 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun normalizeBargeInText(value: String): String = value.lowercase()
-        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-        .replace(Regex("\\s+"), " ")
-        .trim()
 
     private fun bestBargeInHypothesis(results: Bundle?): String {
         val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
