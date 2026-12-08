@@ -631,22 +631,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             return
         }
 
-        val typePrefixes = listOf("type ", "type:", "लिही ", "लिहा ", "टाइप ", "टाईप ", "मजकूर लिही ", "मजकूर टाइप करा ")
-        val typePrefix = typePrefixes.firstOrNull { low.startsWith(it) }
-        if (typePrefix != null) {
-            val toType = goal.substring(typePrefix.length).trim()
-            val typed = toType.isNotEmpty() && typeIntoFocusedOrEditable(toType)
-            if (typed) recordActionOutcome(goal, "verified", "Accessibility editable field accepted the text")
-            else if (toType.isNotBlank()) recordActionOutcome(goal, "failed", "No editable field accepted the text")
-            speakAndResume(
-                when {
-                    toType.isBlank() -> "काय लिहायचे ते सांगा."
-                    typed -> "मजकूर लिहिला."
-                    else -> "लिहिण्यासाठी मजकूर बॉक्स सापडला नाही."
-                }
-            )
-            return
-        }
+        // Text entry is routed through the action agent so it receives an explicit confirmation gate.
         if (low == "go home" || low == "home") {
             performGlobalAction(GLOBAL_ACTION_HOME)
             speakAndResume("Home स्क्रीन उघडली.")
@@ -806,7 +791,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "click" -> com.jarvis.ai.core.AssistantIntent.TAP
                 "type" -> com.jarvis.ai.core.AssistantIntent.TYPE_TEXT
                 "sms" -> com.jarvis.ai.core.AssistantIntent.SEND_SMS
-                "call" -> com.jarvis.ai.core.AssistantIntent.CALL_CONTACT
+                "call" -> com.jarvis.ai.core.AssistantIntent.CHAT
                 "uninstall" -> com.jarvis.ai.core.AssistantIntent.UNINSTALL_APP
                 "scroll", "scroll_back", "back", "home", "done" -> com.jarvis.ai.core.AssistantIntent.CHAT
                 else -> com.jarvis.ai.core.AssistantIntent.UNKNOWN
