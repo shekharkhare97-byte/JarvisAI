@@ -247,13 +247,16 @@ class PhoneAccessibilityService : AccessibilityService() {
         .trim()
 
     private fun buildAgentMemoryContext(): String {
-        val approvedNotes = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
+        val legacyNotes = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
             .getStringSet("notes", emptySet())
             ?.map { it.trim() }
             ?.filter { it.isNotBlank() }
             ?.sorted()
-            ?.take(20)
             .orEmpty()
+        val databaseNotes = runCatching {
+            voiceCommandMemory.savedNotes(30).map { it.title.trim() }.filter { it.isNotBlank() }
+        }.getOrDefault(emptyList())
+        val approvedNotes = (databaseNotes + legacyNotes).distinct().take(20)
 
         // Bring the on-device task ledger into the actual Gemini context.
         // Exclude raw voice-command transcripts and include titles/status only.
@@ -283,6 +286,63 @@ class PhoneAccessibilityService : AccessibilityService() {
                 recentWork.forEach { appendLine("- ${it.title.take(180)} [${it.status}]") }
             }
         }.trim()
+    }
+
+    private fun handleDailyPlanRequest(request: com.jarvis.ai.core.DailyPlanCommand.Request): String {
+        return when (request) {
+            is com.jarvis.ai.core.DailyPlanCommand.Request.Add -> {
+                val added = request.tasks.mapNotNull { task ->
+                    val id = voiceCommandMemory.addDailyPlanItem(task.title, task.dueTime, task.priority)
+                    if (id > 0L) {
+                        val reminderSet = DailyPlanReminder.schedule(this, id, task.title, task.dueTime)
+                        task to reminderSet
+                    } else null
+                }
+                if (added.isEmpty()) {
+                    "आजची कामे जतन करता आली नाहीत. कृपया पुन्हा सांगा."
+                } else {
+                    "आजच्या यादीत ${added.size} कामे जतन केली: " +
+                        added.joinToString("، ") { (task, _) ->
+                            task.title + (task.dueTime?.let { " • $it" } ?: "") +
+                                if (task.priority == "high") " • तातडीचे" else ""
+                        } + "।" +
+                        if (added.any { it.first.dueTime != null } && added.any { it.first.dueTime != null && !it.second }) {
+                            " काही रिमाइंडर सेट झाले नाहीत. Notifications permission किंवा वेळ तपासा."
+                        } else ""
+                }
+            }
+            com.jarvis.ai.core.DailyPlanCommand.Request.ListToday -> {
+                val items = voiceCommandMemory.dailyPlanToday()
+                if (items.isEmpty()) "आजच्या कामांची यादी अजून तयार केलेली नाही."
+                else "आजची कामे: " + com.jarvis.ai.core.DailyPlanCommand.sortSaved(items)
+                    .joinToString("। ") { com.jarvis.ai.core.DailyPlanCommand.displaySaved(it) }
+            }
+            is com.jarvis.ai.core.DailyPlanCommand.Request.Complete -> {
+                val item = voiceCommandMemory.completeDailyPlanItem(request.task)
+                if (item != null) {
+                    DailyPlanReminder.cancel(this, item.id)
+                    "छान! '${item.title}' हे काम पूर्ण म्हणून नोंदवले."
+                } else "आजच्या यादीत ते काम सापडले नाही. कामाचे नाव पुन्हा सांगा."
+            }
+            is com.jarvis.ai.core.DailyPlanCommand.Request.Remove -> {
+                val item = voiceCommandMemory.cancelDailyPlanItem(request.task)
+                if (item != null) {
+                    DailyPlanReminder.cancel(this, item.id)
+                    "'${item.title}' हे काम आजच्या यादीतून रद्द केले."
+                } else "आजच्या यादीत ते प्रलंबित काम सापडले नाही."
+            }
+            is com.jarvis.ai.core.DailyPlanCommand.Request.Update -> {
+                val item = voiceCommandMemory.updateDailyPlanItem(request.task, request.dueTime, request.priority)
+                if (item != null) {
+                    DailyPlanReminder.cancel(this, item.id)
+                    val time = Regex("""due_time=(\d{2}:\d{2})""").find(item.details)?.groupValues?.get(1)
+                    val scheduled = DailyPlanReminder.schedule(this, item.id, item.title, time)
+                    "'${item.title}' या कामात बदल केला" +
+                        (time?.let { " • वेळ $it" } ?: "") +
+                        if (time != null && !scheduled) ". रिमाइंडर सेट झाला नाही; Notifications permission किंवा वेळ तपासा." else "."
+                } else "ते प्रलंबित काम सापडले नाही किंवा बदलासाठी वेळ/प्राधान्य दिलेले नाही."
+            }
+        }
     }
 
     private fun speak(message: String) {
@@ -478,6 +538,18 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
+
+        // Keep deterministic offline utilities available in hands-free mode too.
+        val dailyPlanRequest = com.jarvis.ai.core.DailyPlanCommand.parse(goal)
+        if (dailyPlanRequest != null) {
+            speakAndResume(handleDailyPlanRequest(dailyPlanRequest))
+            return
+        }
+        val workTime = com.jarvis.ai.core.WorkTimeCalculator.calculateFromMessage(goal)
+        if (workTime != null) {
+            speakAndResume(workTime.summary())
+            return
+        }
 
         // Recall saved task history locally before recording this recall request.
         val recallQuery = AssistantPlanner.parseTaskRecallQuery(goal)
