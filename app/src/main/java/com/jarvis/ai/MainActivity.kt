@@ -2119,13 +2119,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         // Persist concise numbered/bulleted plan items so a later turn can resume them.
                         val planSteps = com.jarvis.ai.core.AssistantPlanner.extractPlanSteps(answer)
                         val savedSteps = taskMemory.savePlanSteps(brainTurnId, planSteps)
-                        val taskStatus = if (savedSteps > 0) "planned" else "answered"
-                        val outcome = if (savedSteps > 0) {
-                            "Gemini created a $savedSteps-step plan; step progress is stored locally."
-                        } else {
-                            "Gemini generated a response successfully."
-                        }
-                        taskMemory.updateTaskResult(brainTurnId, outcome, taskStatus)
+                        // Gemini's own wording is not proof that a real-world action happened.
+                        // Only a trusted device/development executor may provide completion evidence.
+                        val assessment = com.jarvis.ai.core.AssistantPlanner.assessTaskResponse(
+                            planStepCount = savedSteps,
+                            hasVerifiedExecutorEvidence = false
+                        )
+                        taskMemory.updateTaskResult(brainTurnId, assessment.detail, assessment.status)
                     }
                     speak(answer)
                 }
