@@ -144,6 +144,25 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun romanizedHindiAndDevanagariSearchCommandsRouteToMedia() {
+        val hindiPhoto = AssistantPlanner.parseSearchAction("Mujhe mor ki tasveer dikhao")
+        assertEquals("images", hindiPhoto?.mode)
+        assertTrue(hindiPhoto?.query?.contains("mor", ignoreCase = true) == true)
+
+        val hindiVideo = AssistantPlanner.parseSearchAction("Mujhe educational video dikhao")
+        assertEquals("videos", hindiVideo?.mode)
+        assertTrue(hindiVideo?.query?.contains("educational", ignoreCase = true) == true)
+
+        val devanagariPhoto = AssistantPlanner.parseSearchAction("मुझे मोर की तस्वीर दिखाओ")
+        assertEquals("images", devanagariPhoto?.mode)
+        assertTrue(devanagariPhoto?.query?.contains("मोर") == true)
+
+        val devanagariVideo = AssistantPlanner.parseSearchAction("मुझे शैक्षणिक वीडियो दिखाओ")
+        assertEquals("videos", devanagariVideo?.mode)
+        assertTrue(devanagariVideo?.query?.contains("शैक्षणिक") == true)
+    }
+
+    @Test
     fun ordinaryQuestionsDoNotTriggerSearchExecutor() {
         assertEquals(null, AssistantPlanner.parseSearchAction("What is a search engine?"))
         assertEquals(null, AssistantPlanner.parseSearchAction("तू कशी आहेस?"))
