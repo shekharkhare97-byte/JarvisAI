@@ -1259,7 +1259,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         ).any(s::contains)
         if (asksTaskSearch) {
             val query = q.replace(Regex("(?i)^(jarvis[, ]*)?"), "")
-                .replace(Regex("काम शोधा?|मागचे काम|आधीचे काम|जुने काम|आपण कुठे थांबलो|आपण कुठे पोहोचलो|मागच्या वेळी कुठे होतो|मागे काय ठरवलं|आपण काय ठरवलं|मागचं काम पुढे|आठवण करून दे|मला आठवण करून दे|apan kuthe thamblo|magchya veli kuthe hoto|apan kay tharavla|maghe kay tharavla|athvan karun de|search tasks|search my work|find my task|previous task|what did i do about|what work did i do|where did we leave off|where were we|what did we decide|remind me what we/i), "")
+                .replace(Regex("""काम शोधा?|मागचे काम|आधीचे काम|जुने काम|आपण कुठे थांबलो|आपण कुठे पोहोचलो|मागच्या वेळी कुठे होतो|मागे काय ठरवलं|आपण काय ठरवलं|मागचं काम पुढे|आठवण करून दे|मला आठवण करून दे|apan kuthe thamblo|magchya veli kuthe hoto|apan kay tharavla|maghe kay tharavla|athvan karun de|search tasks|search my work|find my task|previous task|what did i do about|what work did i do|where did we leave off|where were we|what did we decide|remind me what we""", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("(?i)\\b(please|jarvis|about|the|we|were|last time|continue)\\b"), "")
                 .trim().trim(',', ':', ' ')
             val matches = if (query.isBlank()) taskMemory.recentTasks(15) else taskMemory.searchTasks(query, 15)
