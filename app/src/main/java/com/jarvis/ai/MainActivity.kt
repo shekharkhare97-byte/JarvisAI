@@ -1588,19 +1588,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
             s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openWhatsAppDraft(q)
-            s.contains("search") || s.contains("शोध") || s.contains("गुगल वर") ||
-                s.contains("download") || s.contains("डाउनलोड") || s.contains("gallery मध्ये save") ||
-                s.contains("गॅलरीत सेव्ह") || s.contains("गॅलरी मध्ये सेव्ह") -> {
-                val query = q.replace(
-                    Regex("(?i)\\b(?:jarvis|google|search|search for|find|download|save|to gallery|in gallery|gallery|kar|kara|karun|karo|madhe)\\b|शोधा?|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये|gallery मध्ये"),
-                    " "
-                ).replace(Regex("\\s+"), " ").trim()
+            com.jarvis.ai.core.AssistantPlanner.parseSearchAction(q) != null -> {
+                val searchAction = com.jarvis.ai.core.AssistantPlanner.parseSearchAction(q)!!
+                val query = searchAction.query
                 if (query.isNotBlank()) {
-                    val mode = when {
-                        Regex("(?i)\\b(video|videos|clip)\\b|व्हिडिओ|चित्रफीत").containsMatchIn(q) -> "videos"
-                        Regex("(?i)\\b(photo|photos|picture|pictures|image|images)\\b|फोटो|चित्र").containsMatchIn(q) -> "images"
-                        else -> "web"
-                    }
+                    val mode = searchAction.mode
                     try {
                         startActivity(Intent(this, JarvisSearchActivity::class.java).apply {
                             putExtra(JarvisSearchActivity.EXTRA_QUERY, query)
