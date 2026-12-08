@@ -252,7 +252,7 @@ class AssistantMemoryStore(context: Context) :
         val needle = query.trim().lowercase()
         if (needle.isBlank()) return null
         val match = dailyPlanToday().firstOrNull {
-            it.status != "completed" &&
+            it.status !in setOf("completed", "cancelled") &&
                 (it.title.lowercase() == needle ||
                     it.title.lowercase().contains(needle) ||
                     needle.contains(it.title.lowercase()))
