@@ -127,6 +127,23 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun romanizedMarathiSearchCommandsRouteToImagesAndVideos() {
+        val photo = AssistantPlanner.parseSearchAction("Jarvis mala moracha photo shodhun de")
+        assertEquals("images", photo?.mode)
+        assertTrue(photo?.query?.contains("moracha", ignoreCase = true) == true)
+        assertFalse(photo?.downloadRequested == true)
+
+        val savePhoto = AssistantPlanner.parseSearchAction("mala moracha photo download karun gallery madhe save kar")
+        assertEquals("images", savePhoto?.mode)
+        assertTrue(savePhoto?.downloadRequested == true)
+        assertTrue(savePhoto?.saveToGallery == true)
+        assertTrue(savePhoto?.query?.contains("moracha", ignoreCase = true) == true)
+
+        val video = AssistantPlanner.parseSearchAction("mala educational videos dakhav")
+        assertEquals("videos", video?.mode)
+    }
+
+    @Test
     fun ordinaryQuestionsDoNotTriggerSearchExecutor() {
         assertEquals(null, AssistantPlanner.parseSearchAction("What is a search engine?"))
         assertEquals(null, AssistantPlanner.parseSearchAction("तू कशी आहेस?"))
