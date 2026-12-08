@@ -11,7 +11,7 @@ object JarvisDownloadPolicy {
     )
     private val blockedExtensions = setOf(
         "apk", "aab", "exe", "msi", "bat", "cmd", "com", "scr", "ps1",
-        "sh", "bash", "dex", "so", "jar", "class", "appx", "dmg", "pkg"
+        "sh", "bash", "dex", "so", "jar", "class", "appx", "dmg", "pkg", "html", "htm", "svg", "mhtml"
     )
 
     fun isAllowedSearch(query: String): Boolean {
