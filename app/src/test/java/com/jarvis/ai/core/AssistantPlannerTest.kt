@@ -182,6 +182,19 @@ class AssistantPlannerTest {
         assertTrue(context.contains("native script"))
     }
 
+
+    @Test
+    fun voiceBrainContextSetsNativeScriptAndFastConversationalReplies() {
+        val marathi = AssistantPlanner.voiceBrainContext("Mala udya cha plan sang")
+        assertTrue(marathi.contains("natural Marathi using Devanagari"))
+        assertTrue(marathi.contains("Do not write Romanized Marathi"))
+        assertTrue(marathi.contains("useful answer in the first sentence"))
+        assertTrue(marathi.contains("avoid repeated greetings"))
+
+        val english = AssistantPlanner.voiceBrainContext("Explain gravity")
+        assertTrue(english.contains("if English, use English"))
+    }
+
     @Test
     fun voiceBrainContextRequiresHonestLiveLookupForCurrentFacts() {
         val current = AssistantPlanner.voiceBrainContext("Aajcha gold rate kay aahe?")
