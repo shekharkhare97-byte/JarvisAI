@@ -349,11 +349,15 @@ class PhoneAccessibilityService : AccessibilityService() {
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
-                        val pending = pendingBargeInText
-                        if (bargeInTriggered && pending.isNotBlank()) {
-                            interruptForBargeIn(pending, speechId)
-                        } else {
-                            stopBargeInRecognizer()
+                        val wasInterrupted = bargeInTriggered
+                        stopBargeInRecognizer()
+                        pendingBargeInText = ""
+                        // A partial hypothesis is not a complete command. Never execute
+                        // it after a recognizer error; ask the owner to repeat instead.
+                        if (wasInterrupted && activeAgentSpeechId == speechId) {
+                            activeAgentSpeechId = null
+                            currentSpokenReply = ""
+                            speakAndResume("माफ करा, तुमचं वाक्य पूर्ण ऐकू आलं नाही. कृपया पुन्हा सांगा.")
                         }
                     }
                     override fun onResults(results: Bundle?) {
