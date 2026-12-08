@@ -47,6 +47,22 @@ class AssistantPlannerTest {
 
 
     @Test
+    fun continuationRequestsAreRecognizedAcrossLanguages() {
+        assertTrue(AssistantPlanner.isContinuationRequest("Continue the unfinished task"))
+        assertTrue(AssistantPlanner.isContinuationRequest("Resume where we left off"))
+        assertTrue(AssistantPlanner.isContinuationRequest("Thik ahe mg pudhche kaam chalu kar"))
+        assertTrue(AssistantPlanner.isContinuationRequest("पुढचे काम सुरू करा"))
+        assertTrue(AssistantPlanner.isContinuationRequest("तेच काम पुढे चालू करा"))
+    }
+
+    @Test
+    fun ordinaryQuestionsAreNotContinuationRequests() {
+        assertFalse(AssistantPlanner.isContinuationRequest("What can you do?"))
+        assertFalse(AssistantPlanner.isContinuationRequest("How does JARVIS work?"))
+        assertFalse(AssistantPlanner.isContinuationRequest("मला एक प्रश्न विचारायचा आहे"))
+    }
+
+    @Test
     fun explicitStepProgressIsParsedAcrossLanguages() {
         assertEquals(PlanProgressUpdate(1, "completed"),
             AssistantPlanner.parsePlanProgress("Step 1 completed"))
