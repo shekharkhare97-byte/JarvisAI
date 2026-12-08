@@ -117,6 +117,16 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun groundedSearchIsEnabledForExplicitResearchAndCurrentFactsOnly() {
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Find sources about organic farming"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("What is the latest Android security update?"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("आजची बातमी काय आहे?"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("तू कशी आहेस?"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("Explain photosynthesis"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch(""))
+    }
+
+    @Test
     fun ordinaryQuestionsDoNotTriggerSearchExecutor() {
         assertEquals(null, AssistantPlanner.parseSearchAction("What is a search engine?"))
         assertEquals(null, AssistantPlanner.parseSearchAction("तू कशी आहेस?"))
