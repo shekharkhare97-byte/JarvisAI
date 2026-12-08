@@ -280,6 +280,7 @@ CODE PRESENT:
 - Gemini text request and conversational history handling.
 - Local task and approved-note memory, persisted multi-step plans, encrypted backup/restore.
 - Structured command schema, allowlist-style intent parsing and financial/credential safety policy.
+- Brain-level web/image/video search intent parser linked to the built-in JARVIS Search screen; download requests require owner confirmation.
 - User-approved preference proposals (not unrestricted self-modification).
 - Android wake-word foreground service, Accessibility service, notification listener and cloud speech classes.
 
