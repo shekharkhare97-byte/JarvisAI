@@ -695,6 +695,32 @@ class PhoneAccessibilityService : AccessibilityService() {
             speakAndResume("मागील स्क्रीन उघडली.")
             return
         }
+        // Explicit web/image/video requests use JARVIS's built-in Search screen.
+        // Actual file saving remains behind the SearchActivity's per-download confirmation.
+        val searchRequest = AssistantPlanner.parseSearchAction(goal)
+        if (searchRequest != null) {
+            if (searchRequest.query.isBlank()) {
+                speakAndResume("सर, काय शोधायचे आहे ते थोडक्यात सांगा.")
+            } else {
+                try {
+                    val searchIntent = Intent(this, JarvisSearchActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        putExtra(JarvisSearchActivity.EXTRA_QUERY, searchRequest.query)
+                        putExtra(JarvisSearchActivity.EXTRA_MODE, searchRequest.mode)
+                    }
+                    startActivity(searchIntent)
+                    recordActionOutcome(
+                        goal,
+                        "requested",
+                        "Opened in-app ${searchRequest.mode} search; downloads still require explicit confirmation"
+                    )
+                } catch (_: Exception) {
+                    speakAndResume("JARVIS Search उघडता आले नाही. कृपया अॅपमधील Search वापरा.")
+                }
+            }
+            return
+        }
+
         if (isPhoneAutomationRequest(goal)) {
             Thread {
                 runAgentLoop(goal, 0, mutableListOf())
