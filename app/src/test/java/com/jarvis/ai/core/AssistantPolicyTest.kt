@@ -27,6 +27,8 @@ class AssistantPolicyTest {
             AssistantIntent.CALL_NUMBER,
             AssistantIntent.SEND_SMS,
             AssistantIntent.SEND_WHATSAPP,
+            AssistantIntent.TYPE_TEXT,
+            AssistantIntent.TAP,
             AssistantIntent.INSTALL_APP,
             AssistantIntent.UNINSTALL_APP,
             AssistantIntent.TOGGLE_SETTING,
