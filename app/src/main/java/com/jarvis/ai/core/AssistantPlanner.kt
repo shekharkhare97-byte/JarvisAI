@@ -59,7 +59,7 @@ object AssistantPlanner {
         val p = prompt.lowercase().trim()
         if (p.isBlank()) return false
         val explicit = listOf(
-            "search", "look up", "find sources", "research", "latest", "today",
+            "search", "look up", "find sources", "research", "latest",
             "right now", "news", "price today", "recent update", "compare sources",
             "web var shodh", "shodhun sang", "taji mahiti", "aajchi batmi", "sadhyachi mahiti",
             "atta chi mahiti", "latest update sang", "aajche news", "abhi ki khabar",
@@ -69,10 +69,12 @@ object AssistantPlanner {
         val current = listOf(
             "weather", "forecast", "current weather", "current price", "current rate",
             "current news", "current status", "current version", "stock price", "exchange rate", "election result",
-            "match score", "schedule", "opening hours", "today's", "today", "aajcha",
-            "aajchi", "aajche", "aaj ka", "atta", "sadhya", "navin dar",
-            "taji ghadamod", "abhi", "naya niyam",
-            "मौसम", "आज", "आत्ता", "सध्या", "नवीन नियम", "नवीन दर", "ताज्या घडामोडी"
+            "match score", "schedule", "opening hours", "today's", "today weather",
+            "today price", "today rate", "today news", "today forecast", "today schedule",
+            "today score", "today update", "aajcha", "aajchi", "aajche", "aaj ka",
+            "atta", "sadhya", "navin dar", "taji ghadamod", "abhi", "naya niyam",
+            "मौसम", "आजचा", "आजची", "आजचे", "आज काय", "आत्ता", "सध्याचा", "सध्याची",
+            "नवीन नियम", "नवीन दर", "ताज्या घडामोडी"
         )
         fun matchesHint(hint: String): Boolean {
             if (hint.any { it in 'a'..'z' || it in '0'..'9' }) {
@@ -416,7 +418,7 @@ object AssistantPlanner {
         if (text.isBlank()) return null
         val lower = text.lowercase()
         if (Regex("""(?i)\b(what is|define|explain|samjhao|samjha|kaise samjhe)\b.*\bsearch engine\b|\bsearch engine\b.*\b(kaise kaam karta|kaise kaam karata)\b""").containsMatchIn(text)) return null
-        val hasSearchIntent = listOf(
+        val explicitSearchIntent = listOf(
             "search for", "search ", "find ", "look up", "google", "download",
             "shodh", "shodha", "shodhun", "shodhून", "shodh kar", "shodhun de",
             "photo pahije", "photo dakhav", "image dakhav", "video dakhav", "videos dakhav", "video pahije", "videos pahije",
@@ -426,6 +428,18 @@ object AssistantPlanner {
             "चित्र शोध", "माहिती शोध", "गॅलरी", "तस्वीर", "वीडियो दिखाओ", "फोटो दिखाओ",
             "फोटो दाखव", "फोटो दाखवा", "चित्र दाखव", "चित्र दाखवा", "व्हिडिओ दाखव", "व्हिडिओ दाखवा"
         ).any { lower.contains(it) }
+        val hasCurrentTimeHint = listOf(
+            "today", "today's", "current", "latest", "right now", "aajcha", "aajchi",
+            "aajche", "aaj ka", "atta", "sadhya", "abhi", "आजचा", "आजची", "आजचे",
+            "आत्ता", "सध्याचा", "सध्याची"
+        ).any { lower.contains(it) }
+        val hasCurrentTopic = listOf(
+            "weather", "forecast", "gold rate", "gold price", "silver rate", "stock price",
+            "exchange rate", "news", "price", "rate", "score", "schedule", "opening hours",
+            "update", "हवामान", "सोन्याचा दर", "चांदीचा दर", "भाव", "दर", "बातमी",
+            "निकाल", "वेळापत्रक"
+        ).any { lower.contains(it) }
+        val hasSearchIntent = explicitSearchIntent || (hasCurrentTimeHint && hasCurrentTopic)
         if (!hasSearchIntent) return null
 
         val mode = when {

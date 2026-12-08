@@ -641,7 +641,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
 
         // Handle everyday Android actions locally before asking Gemini to plan them.
-        val installTarget = extractActionTarget(low,
+        val mediaSearchRequested = AssistantPlanner.parseSearchAction(goal)?.mode in setOf("images", "videos")
+        val installTarget = if (mediaSearchRequested) null else extractActionTarget(low,
             listOf("install ", "download ", "इन्स्टॉल कर ", "इन्स्टॉल करा ", "डाउनलोड कर ", "डाउनलोड करा "),
             listOf(" install", " install kar", " install karo", " download", " download kar", " डाउनलोड कर", " इन्स्टॉल कर"))
         if (!installTarget.isNullOrBlank()) {

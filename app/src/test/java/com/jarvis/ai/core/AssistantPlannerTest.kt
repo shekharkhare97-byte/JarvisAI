@@ -126,6 +126,27 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun currentSearchDetectionDoesNotTreatEveryMentionOfTodayAsLiveResearch() {
+        assertFalse(AssistantPlanner.requiresGroundedSearch("Today I want to learn photosynthesis"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("आज मला गाणं ऐकायचं आहे"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("What is today's weather?"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("आजचे हवामान कसे आहे?"))
+    }
+
+    @Test
+    fun spokenCurrentInformationRoutesToWebSearch() {
+        val weather = AssistantPlanner.parseSearchAction("Aajcha weather kasa aahe?")
+        assertEquals("web", weather?.mode)
+        assertTrue(weather?.query?.contains("weather", ignoreCase = true) == true)
+
+        val gold = AssistantPlanner.parseSearchAction("Atta cha gold rate sang")
+        assertEquals("web", gold?.mode)
+        assertTrue(gold?.query?.contains("gold", ignoreCase = true) == true)
+
+        assertEquals(null, AssistantPlanner.parseSearchAction("What is a search engine?"))
+    }
+
+    @Test
     fun groundedSearchIsEnabledForExplicitResearchAndCurrentFactsOnly() {
         assertTrue(AssistantPlanner.requiresGroundedSearch("Find sources about organic farming"))
         assertTrue(AssistantPlanner.requiresGroundedSearch("What is the latest Android security update?"))
