@@ -38,3 +38,21 @@ internal object JarvisSearchProviders {
             else -> GoogleWebSearchProvider()
         }
 }
+
+
+/** Displays connection provenance only; HTTPS does not certify a page's accuracy. */
+internal object JarvisSearchSourceLabel {
+    fun fromUrl(rawUrl: String?): String {
+        val uri = try { java.net.URI(rawUrl?.trim().orEmpty()) } catch (_: Exception) { null }
+        val scheme = uri?.scheme?.lowercase()
+        val host = uri?.host?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotBlank() }
+        if (host == null || (scheme != "https" && scheme != "http")) {
+            return "स्रोत: ओळखता आला नाही"
+        }
+        return if (scheme == "https") {
+            "स्रोत: $host • HTTPS • साइटची सत्यता वेगळी तपासा"
+        } else {
+            "स्रोत: $host • असुरक्षित HTTP"
+        }
+    }
+}
