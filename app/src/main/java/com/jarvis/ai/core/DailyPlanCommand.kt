@@ -44,7 +44,7 @@ object DailyPlanCommand {
         val prefix = addPrefixes.firstOrNull { lower.startsWith(it) } ?: return null
         val body = raw.substring(prefix.length).trim()
         if (body.isBlank()) return null
-        val tasks = body.split(Regex("[,;\\n]+|\s+आणि\s+|\s+and\s+", RegexOption.IGNORE_CASE))
+        val tasks = body.split(Regex("""[,;\n]+|\s+आणि\s+|\s+and\s+""", RegexOption.IGNORE_CASE))
             .mapNotNull(::parseTask)
             .distinctBy { it.title.lowercase() }
             .take(10)
