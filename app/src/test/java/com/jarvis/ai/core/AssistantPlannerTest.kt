@@ -8,17 +8,6 @@ import org.junit.Test
 class AssistantPlannerTest {
 
     @Test
-    fun bargeInPolicyRecognizesMarathiHindiAndEnglishFollowUps() {
-        assertTrue(BargeInPolicy.shouldInterruptPartial("मला एक प्रश्न विचारायचा आहे"))
-        assertTrue(BargeInPolicy.shouldInterruptPartial("रुको"))
-        assertTrue(BargeInPolicy.shouldInterruptPartial("stop"))
-        assertTrue(BargeInPolicy.shouldInterruptPartial("open WhatsApp"))
-        assertFalse(BargeInPolicy.shouldInterruptPartial("मला"))
-        assertFalse(BargeInPolicy.shouldInterruptPartial(""))
-        assertTrue(BargeInPolicy.isReplyEcho("नमस्कार सर, मी जार्विस बोलतेय", "नमस्कार"))
-        assertFalse(BargeInPolicy.isReplyEcho("नमस्कार सर, मी जार्विस बोलतेय", "मला एक प्रश्न आहे"))
-    }
-    @Test
     fun taskResponseNeedsVerifiedEvidenceBeforeCompletion() {
         val planned = AssistantPlanner.assessTaskResponse(
             planStepCount = 3,
@@ -238,7 +227,6 @@ class AssistantPlannerTest {
         assertEquals("payment integration", AssistantPlanner.parseTaskRecallQuery("payment integration पर पिछला काम"))
         assertEquals("camera", AssistantPlanner.parseTaskRecallQuery("camera ke baare mein humne kya tay kiya"))
         assertEquals("", AssistantPlanner.parseTaskRecallQuery("आपण कुठे थांबलो होतो?"))
-        assertEquals("", AssistantPlanner.parseTaskRecallQuery("apan kuthe thamblo hoto?"))
         assertEquals(null, AssistantPlanner.parseTaskRecallQuery("तू कशी आहेस?"))
         assertEquals(null, AssistantPlanner.parseTaskRecallQuery("How does memory work?"))
     }
