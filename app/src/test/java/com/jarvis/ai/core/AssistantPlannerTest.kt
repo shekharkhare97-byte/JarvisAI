@@ -257,4 +257,47 @@ class AssistantPlannerTest {
         assertTrue(missing.notes.any { it.contains("No valid source URL") })
     }
 
+
+    @Test
+    fun sourceIndependenceGroupsSubdomainsAndWwwAliases() {
+        val count = AssistantPlanner.countIndependentPublishers(
+            listOf(
+                "https://www.example.gov.in/report",
+                "https://data.example.gov.in/statistics",
+                "https://example.gov.in/another-page",
+                "https://research.university.edu.in/paper",
+                "https://www.independent-news.test/story"
+            )
+        )
+        assertEquals(3, count)
+    }
+
+    @Test
+    fun invalidAndDuplicateSourceUrlsDoNotInflatePublisherCount() {
+        val count = AssistantPlanner.countIndependentPublishers(
+            listOf(
+                "https://www.publisher.test/a",
+                "https://publisher.test/b",
+                "not a valid url",
+                "",
+                "https://publisher.test/c"
+            )
+        )
+        assertEquals(1, count)
+    }
+
+    @Test
+    fun sourceAssessmentRequiresIndependentPublishersAndFlagsUnknownAge() {
+        val assessment = AssistantPlanner.assessKnowledgeSources(
+            sourceUrls = listOf(
+                "https://www.example.gov.in/a",
+                "https://news.example.gov.in/b"
+            ),
+            ageDays = null,
+            timeSensitive = true
+        )
+        assertTrue(assessment.needsCrossCheck)
+        assertTrue(assessment.isPotentiallyStale)
+    }
+
 }
