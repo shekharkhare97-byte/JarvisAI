@@ -128,8 +128,7 @@ class JarvisSearchActivity : Activity() {
                 val hit = hitTestResult
                 val imageUrl = hit.extra
                 if ((hit.type == WebView.HitTestResult.IMAGE_TYPE ||
-                        hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE ||
-                        hit.type == WebView.HitTestResult.SRC_IMAGE_TYPE) &&
+                        hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) &&
                     !imageUrl.isNullOrBlank()) {
                     askToDownload(imageUrl, null, "image/*")
                     true
