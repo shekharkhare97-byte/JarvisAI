@@ -230,13 +230,17 @@ class AssistantMemoryStore(context: Context) :
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
     /** Daily checklist items are stored locally and scoped to the device's current day. */
-    fun addDailyPlanItem(title: String): Long {
+    fun addDailyPlanItem(title: String, dueTime: String? = null, priority: String = "normal"): Long {
         val clean = title.trim().take(300)
         if (clean.isBlank() || containsCredentialLikeText(clean)) return -1L
+        val safeTime = dueTime?.takeIf { Regex("""^([01]\\d|2[0-3]):[0-5]\\d$""").matches(it) }
+        val safePriority = priority.takeIf { it in setOf("high", "normal", "low") } ?: "normal"
+        val metadata = listOfNotNull(safeTime?.let { "due_time=$it" }, "priority=$safePriority")
+            .joinToString(";")
         return recordTask(
             kind = "daily_plan",
             title = clean,
-            details = "Added to today's checklist.",
+            details = "Added to today's checklist; $metadata",
             status = "planned"
         )
     }
