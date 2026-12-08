@@ -19,6 +19,9 @@ class JarvisDownloadPolicyTest {
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/guide.pdf", "guide.pdf", "application/pdf"))
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/notes.txt", "notes.txt", "text/plain"))
         assertFalse(JarvisDownloadPolicy.isAllowedDownload("http://example.com/photo.jpg", "photo.jpg", "image/jpeg"))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/guide.docx", "guide.docx", "application/pdf"))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/notes.csv", "notes.csv", "application/vnd.android.package-archive"))
+        assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/report.docx", "report.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
     }
 
     @Test
