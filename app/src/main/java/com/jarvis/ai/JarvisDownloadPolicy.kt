@@ -21,16 +21,6 @@ object JarvisDownloadPolicy {
         "pdf", "txt", "csv", "rtf", "doc", "docx", "xls", "xlsx",
         "ppt", "pptx", "odt", "ods", "odp"
     )
-    private val allowedMimeTypes = setOf(
-        "application/pdf", "text/plain", "text/csv", "text/rtf",
-        "application/rtf", "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/vnd.ms-excel",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.ms-powerpoint",
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-    )
-
     fun isAllowedSearch(query: String): Boolean {
         val normalized = query.lowercase(Locale.ROOT)
         return blockedSearchTerms.none { normalized.contains(it) }
