@@ -507,4 +507,14 @@ class AssistantPlannerTest {
         assertEquals("limited_evidence", result.status)
     }
 
+
+    @Test
+    fun romanizedMarathiHealthAndPracticalDomainsRouteCorrectly() {
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Mala tap ani khokla aahe").contains("MEDICINE_AND_CLINICAL_HEALTH"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Ayurved ani panchakarm samjav").contains("AYURVEDA_AND_PANCHAKARMA"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Mala vyayamacha plan de").contains("FITNESS_AND_WELLNESS"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Majhya shetit pikala khate kadhi dyave").contains("AGRICULTURE_AND_GARDENING"))
+    }
+
+
 }
