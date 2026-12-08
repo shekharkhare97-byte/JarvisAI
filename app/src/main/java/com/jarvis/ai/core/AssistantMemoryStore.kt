@@ -229,6 +229,34 @@ class AssistantMemoryStore(context: Context) :
             arrayOf(key.take(80)), null, null, null
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
+    /** Daily checklist items are stored locally and scoped to the device's current day. */
+    fun addDailyPlanItem(title: String): Long {
+        val clean = title.trim().take(300)
+        if (clean.isBlank() || containsCredentialLikeText(clean)) return -1L
+        return recordTask(
+            kind = "daily_plan",
+            title = clean,
+            details = "Added to today's checklist.",
+            status = "planned"
+        )
+    }
+
+    fun dailyPlanToday(): List<ActivityRecord> =
+        today().filter { it.kind == "daily_plan" }
+
+    fun completeDailyPlanItem(query: String): ActivityRecord? {
+        val needle = query.trim().lowercase()
+        if (needle.isBlank()) return null
+        val match = dailyPlanToday().firstOrNull {
+            it.status != "completed" &&
+                (it.title.lowercase() == needle ||
+                    it.title.lowercase().contains(needle) ||
+                    needle.contains(it.title.lowercase()))
+        } ?: return null
+        updateTaskResult(match.id, "Completed after the user's explicit confirmation.", "completed")
+        return match.copy(status = "completed")
+    }
+
     fun today(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): List<ActivityRecord> {
         val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
