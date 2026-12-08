@@ -294,7 +294,8 @@ object AssistantPlanner {
         query = query.replace(
             Regex("(?i)\\b(please|jarvis|about|the|we|were|last time|continue|mera|mere|ka|ki|ke|kya|batao|dhundo|khojo|var|baare|mein|baddal|shodh|shodha|शोध|शोधा|बद्दल|पर|होतो|होते|होती|होत)\\b|के बारे में"),
             " "
-        ).replace(Regex("[,;:!?]+"), " ")
+        ).replace(Regex("(होतो|होते|होती|होत|होतोय|आहोत)"), " ")
+            .replace(Regex("[,;:!?]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
         return query
