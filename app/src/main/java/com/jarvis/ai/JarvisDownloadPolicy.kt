@@ -39,7 +39,7 @@ object JarvisDownloadPolicy {
     fun isAllowedDownload(url: String, fileName: String, mimeType: String): Boolean {
         val uri = try { URI(url) } catch (_: Exception) { return false }
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
-        if (scheme != "https" && scheme != "http") return false
+        if (scheme != "https") return false
         if (uri.host.isNullOrBlank() || !uri.userInfo.isNullOrBlank()) return false
 
         val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
