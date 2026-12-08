@@ -55,7 +55,9 @@ class JarvisWakeWordService : Service() {
                         !service.callInProgress) {
                         service.commandInProgress = false
                         service.updateNotification("संभाषण सुरू • बोला")
-                        service.scheduleRestart(1800L)
+                        // Resume hands-free capture sooner after JARVIS finishes speaking.
+                        // Keep a short guard interval so Android can release audio focus.
+                        service.scheduleRestart(1000L)
                     }
                 }
             }
@@ -70,7 +72,8 @@ class JarvisWakeWordService : Service() {
                     ) {
                         service.commandInProgress = false
                         service.updateNotification("ऐकत आहे • Hey JARVIS")
-                        service.scheduleRestart(1400L)
+                        // Reduce the dead-air gap before the next Hey JARVIS command.
+                        service.scheduleRestart(900L)
                     }
                 }
             }
