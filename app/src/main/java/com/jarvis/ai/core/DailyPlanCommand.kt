@@ -84,8 +84,8 @@ object DailyPlanCommand {
         return title.takeIf { it.length >= 2 }?.let { DailyTask(it.take(300), dueTime, priority) }
     }
 
-    fun sortSaved(items: List<ActivityRecord>): List<ActivityRecord> =
-        items.sortedWith(compareBy<ActivityRecord> {
+    fun sortSaved(items: List<AssistantMemoryStore.ActivityRecord>): List<AssistantMemoryStore.ActivityRecord> =
+        items.sortedWith(compareBy<AssistantMemoryStore.ActivityRecord> {
             Regex("""due_time=(\d{2}:\d{2})""").find(it.details)?.groupValues?.get(1) ?: "99:99"
         }.thenBy {
             when (Regex("""priority=(high|normal|low)""").find(it.details)?.groupValues?.get(1)) {
@@ -95,7 +95,7 @@ object DailyPlanCommand {
             }
         }.thenBy { it.occurredAt })
 
-    fun displaySaved(item: ActivityRecord): String {
+    fun displaySaved(item: AssistantMemoryStore.ActivityRecord): String {
         val time = Regex("""due_time=(\d{2}:\d{2})""").find(item.details)?.groupValues?.get(1)
         val priority = Regex("""priority=(high|normal|low)""").find(item.details)?.groupValues?.get(1)
         val tags = listOfNotNull(time, when (priority) {
