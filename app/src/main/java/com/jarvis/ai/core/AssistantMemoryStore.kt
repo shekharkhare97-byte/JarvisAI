@@ -572,7 +572,7 @@ class AssistantMemoryStore(context: Context) :
 
     fun unfinishedTasks(limit: Int = 20): List<ActivityRecord> =
         readEvents(
-            "LOWER(status) IN ('started','pending','in_progress','planned','awaiting_confirmation','blocked','needs_approval')",
+            "LOWER(status) IN ('started','pending','in_progress','planned','awaiting_execution','awaiting_verification','awaiting_confirmation','blocked','needs_approval')",
             emptyArray(),
             limit.coerceIn(1, 100)
         )
