@@ -69,6 +69,29 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun searchRequestsAreParsedAsFirstClassBrainActions() {
+        val image = AssistantPlanner.parseSearchAction("Jarvis mala moracha photo download karun gallery madhe save kar")
+        assertEquals("images", image?.mode)
+        assertTrue(image?.downloadRequested == true)
+        assertTrue(image?.saveToGallery == true)
+        assertTrue(image?.query?.contains("moracha", ignoreCase = true) == true)
+
+        val video = AssistantPlanner.parseSearchAction("search educational videos")
+        assertEquals("videos", video?.mode)
+        assertFalse(video?.downloadRequested == true)
+
+        val web = AssistantPlanner.parseSearchAction("search information about organic farming")
+        assertEquals("web", web?.mode)
+        assertTrue(web?.query?.contains("organic farming", ignoreCase = true) == true)
+    }
+
+    @Test
+    fun ordinaryQuestionsDoNotTriggerSearchExecutor() {
+        assertEquals(null, AssistantPlanner.parseSearchAction("What is a search engine?"))
+        assertEquals(null, AssistantPlanner.parseSearchAction("तू कशी आहेस?"))
+    }
+
+    @Test
     fun capabilityReviewSeparatesSourcePresenceFromRuntimeStatus() {
         val review = AssistantPlanner.capabilityReview()
         assertTrue(review.contains("SOURCE PRESENCE, NOT LIVE DEVICE STATUS"))
