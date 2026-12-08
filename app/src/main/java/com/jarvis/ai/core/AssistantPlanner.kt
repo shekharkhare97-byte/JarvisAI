@@ -130,6 +130,21 @@ object AssistantPlanner {
             if ("TRAVEL_AND_GEOGRAPHY" in domains) {
                 appendLine("TRAVEL: routes, prices, opening hours and availability can change; require live lookup before presenting them as current.")
             }
+            if ("ENVIRONMENT_AND_CLIMATE" in domains) {
+                appendLine("ENVIRONMENT: distinguish weather from climate, local observations from global trends, and measured data from projections.")
+            }
+            if ("HOME_AND_EVERYDAY_REPAIR" in domains || "ELECTRONICS_AND_GADGETS" in domains) {
+                appendLine("REPAIR SAFETY: give low-risk diagnostic steps first. For mains electricity, gas, structural damage or dangerous equipment, stop DIY instructions and recommend a qualified technician.")
+            }
+            if ("PETS_AND_ANIMAL_CARE" in domains) {
+                appendLine("ANIMAL CARE: do not diagnose or prescribe veterinary medicines/doses. Flag poisoning, breathing trouble, seizures, severe bleeding or collapse as urgent veterinary situations.")
+            }
+            if ("PARENTING_AND_CHILD_LEARNING" in domains) {
+                appendLine("CHILD SAFETY: use age-appropriate, non-shaming guidance. For developmental or health concerns, distinguish general learning support from professional assessment.")
+            }
+            if ("LANGUAGE_AND_WRITING" in domains) {
+                appendLine("LANGUAGE SUPPORT: preserve the intended meaning and requested script; explain important translation ambiguity instead of silently changing names, dates or legal/technical terms.")
+            }
             appendLine("REASONING QUALITY: answer simple questions immediately. For complex tasks, give a concise plan, state key assumptions, compare options using relevant criteria, and verify calculations or internal consistency before answering. Do not expose private chain-of-thought; provide the conclusion and a short rationale.")
             appendLine("FOLLOW-UP RESOLUTION: use the latest relevant conversation and supplied memory to resolve short references. Do not ask again for facts already present. Ask one focused question only when a missing detail changes the answer materially.")
             appendLine("CAPABILITY HONESTY: distinguish explanation, proposed plan, attempted action, and verified completion. Never claim a search, download, phone action, setting change, or build succeeded without its actual result.")
@@ -503,7 +518,14 @@ object AssistantPlanner {
             "FOOD_AND_COOKING" to listOf("recipe", "cooking", "ingredient", "nutrition", "meal plan", "रेसिपी", "स्वयंपाक", "साहित्य", "पोषण", "जेवण"),
             "TRAVEL_AND_GEOGRAPHY" to listOf("travel", "trip", "itinerary", "tourism", "directions", "प्रवास", "सहल", "पर्यटन", "मार्ग", "ठिकाण"),
             "AUTOMOTIVE_AND_MAINTENANCE" to listOf("car", "bike", "vehicle", "engine", "maintenance", "repair vehicle", "गाडी", "दुचाकी", "चारचाकी", "इंजिन", "दुरुस्ती"),
-            "WORK_TIME_AND_PRODUCTIVITY" to listOf("work hours", "working hours", "timesheet", "overtime", "break time", "shift", "schedule", "time calculation", "कामाचे तास", "कामाची वेळ", "ओव्हरटाइम", "वेळापत्रक", "ब्रेक")
+            "WORK_TIME_AND_PRODUCTIVITY" to listOf("work hours", "working hours", "timesheet", "overtime", "break time", "shift", "schedule", "time calculation", "कामाचे तास", "कामाची वेळ", "ओव्हरटाइम", "वेळापत्रक", "ब्रेक"),
+            "ENVIRONMENT_AND_CLIMATE" to listOf("environment", "climate change", "pollution", "recycling", "global warming", "air quality", "pani pradushan", "hawa pradushan", "havaman badal", "paryavaran", "पर्यावरण", "हवामान बदल", "प्रदूषण", "पुनर्वापर"),
+            "HOME_AND_EVERYDAY_REPAIR" to listOf("home repair", "plumbing", "electrician", "leakage", "paint", "furniture repair", "ghar durusti", "nal galto", "wire problem", "gharachi durusti", "घर दुरुस्ती", "गळती", "नळ", "वायरिंग", "फर्निचर"),
+            "PETS_AND_ANIMAL_CARE" to listOf("pet care", "dog", "puppy", "cat", "kitten", "vet", "veterinary", "pashu vaidya", "kutra", "manjar", "पाल्य प्राणी", "कुत्रा", "मांजर", "पशुवैद्य"),
+            "LANGUAGE_AND_WRITING" to listOf("translation", "translate", "grammar", "pronunciation", "essay", "letter writing", "proofread", "anuvad", "bhashantar", "vyakaran", "nibandh", "पत्रलेखन", "भाषांतर", "व्याकरण", "उच्चार", "निबंध"),
+            "PARENTING_AND_CHILD_LEARNING" to listOf("parenting", "child development", "kids learning", "child behavior", "bal sangopan", "mulanche shikshan", "balvikas", "बालसंगोपन", "बालविकास", "मुलांचे शिक्षण", "मुलांचे वर्तन"),
+            "ARTS_AND_CREATIVE_WORK" to listOf("drawing", "painting", "photography", "design", "music theory", "creative writing", "kala", "chitrakala", "sangeet", "रंगकाम", "चित्रकला", "संगीत", "छायाचित्रण", "डिझाइन"),
+            "ELECTRONICS_AND_GADGETS" to listOf("electronics", "mobile phone", "smartphone", "laptop", "wifi", "router", "bluetooth", "battery issue", "electronic", "mobile problem", "laptop problem", "मोबाईल", "संगणक", "लॅपटॉप", "वायफाय", "राउटर", "बॅटरी")
         )
         return domains.filterValues { words ->
             words.any { hint ->

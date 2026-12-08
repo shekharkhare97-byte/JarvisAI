@@ -216,6 +216,24 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun knowledgeDomainHintsCoverMoreEverydayAndCreativeTopics() {
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Gharachi durusti ani nal galto").contains("HOME_AND_EVERYDAY_REPAIR"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Kutryachi kalji kashi ghyavi").contains("PETS_AND_ANIMAL_CARE"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Marathi bhashantar ani vyakaran").contains("LANGUAGE_AND_WRITING"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Havaman badal ani pollution").contains("ENVIRONMENT_AND_CLIMATE"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("mobile phone battery issue").contains("ELECTRONICS_AND_GADGETS"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("bal sangopan").contains("PARENTING_AND_CHILD_LEARNING"))
+    }
+
+    @Test
+    fun voiceBrainContextAddsRepairAndAnimalSafety() {
+        val repair = AssistantPlanner.voiceBrainContext("Gharachi electrical wiring durusti")
+        assertTrue(repair.contains("REPAIR SAFETY"))
+        val pet = AssistantPlanner.voiceBrainContext("My dog is sick, pet care")
+        assertTrue(pet.contains("ANIMAL CARE"))
+    }
+
+    @Test
     fun voiceBrainContextRequiresHonestLiveLookupForCurrentFacts() {
         val current = AssistantPlanner.voiceBrainContext("Aajcha gold rate kay aahe?")
         assertTrue(current.contains("LIVE LOOKUP REQUIRED"))
