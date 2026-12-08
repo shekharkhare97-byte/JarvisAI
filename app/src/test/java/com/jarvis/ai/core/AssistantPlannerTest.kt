@@ -97,6 +97,7 @@ class AssistantPlannerTest {
     fun ordinaryQuestionsDoNotTriggerSearchExecutor() {
         assertEquals(null, AssistantPlanner.parseSearchAction("What is a search engine?"))
         assertEquals(null, AssistantPlanner.parseSearchAction("तू कशी आहेस?"))
+        assertEquals(null, AssistantPlanner.parseSearchAction("take a photo with the camera"))
     }
 
     @Test
