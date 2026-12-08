@@ -1799,13 +1799,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             when (val daily = com.jarvis.ai.core.DailyPlanCommand.parse(prompt)) {
                 is com.jarvis.ai.core.DailyPlanCommand.Request.Add -> {
                     val added = daily.tasks.mapNotNull { task ->
-                        taskMemory.addDailyPlanItem(task).takeIf { it > 0L }?.let { task }
+                        taskMemory.addDailyPlanItem(task.title, task.dueTime, task.priority).takeIf { it > 0L }?.let { task }
                     }
                     val answer = if (added.isEmpty()) {
                         "ही कामे जतन करता आली नाहीत. कृपया पुन्हा सांगा."
                     } else {
                         "आजच्या यादीत ${added.size} कामे जतन केली: " +
-                            added.joinToString("، ") + "।"
+                            added.joinToString("، ") { task ->
+                            task.title + (task.dueTime?.let { " • $it" } ?: "") +
+                                (if (task.priority == "high") " • तातडीचे" else "")
+                        } + "।"
                     }
                     saveChatTurn("You", prompt)
                     saveChatTurn("J.A.R.V.I.S", answer)
@@ -1820,8 +1823,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val answer = if (items.isEmpty()) {
                         "आजच्या कामांची यादी अजून तयार केलेली नाही."
                     } else {
-                        "आजची कामे: " + items.sortedBy { it.occurredAt }.joinToString("। ") {
-                            (if (it.status == "completed") "पूर्ण: " else "बाकी: ") + it.title
+                        "आजची कामे: " + com.jarvis.ai.core.DailyPlanCommand.sortSaved(items).joinToString("। ") {
+                            com.jarvis.ai.core.DailyPlanCommand.displaySaved(it)
                         }
                     }
                     saveChatTurn("You", prompt)
@@ -1848,7 +1851,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 null -> Unit
             }
         }
-        // Work-hour arithmetic is deterministic and works offline; do not spend a
         // Work-hour arithmetic is deterministic and works offline; do not spend a
         // network/model request when the message contains an unambiguous shift.
         if (imageUri == null) {
