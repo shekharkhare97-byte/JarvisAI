@@ -118,6 +118,35 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun planStepsAreExtractedAndNormalizedForSavedContinuity() {
+        val steps = AssistantPlanner.extractPlanSteps(
+            """
+            Here is the plan:
+            1. Inspect the current brain
+            2) Fix the plan parser
+            - Add regression tests
+            * Verify the Android build
+            2. Fix the plan parser
+            """.trimIndent()
+        )
+        assertEquals(
+            listOf(
+                "Inspect the current brain",
+                "Fix the plan parser",
+                "Add regression tests",
+                "Verify the Android build"
+            ),
+            steps
+        )
+    }
+
+    @Test
+    fun planStepExtractionIgnoresShortAndUnnumberedText() {
+        assertTrue(AssistantPlanner.extractPlanSteps("A normal answer without a list.").isEmpty())
+        assertTrue(AssistantPlanner.extractPlanSteps("1. No\n2. OK").isEmpty())
+    }
+
+    @Test
     fun blankInputIsNotActionable() {
         assertFalse(AssistantPlanner.isActionableRequest(""))
         assertFalse(AssistantPlanner.isActionableRequest("   "))
