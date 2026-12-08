@@ -90,7 +90,12 @@ object AssistantPlanner {
             "BIOLOGY_AND_HEALTH_SCIENCE" to listOf("biology", "bayology", "cell", "dna", "gene", "plant", "animal", "human body", "जीवशास्त्र", "पेशी"),
             "CYBERSECURITY" to listOf("hacking", "cybersecurity", "security test", "penetration test", "vulnerability", "network", "हॅकिंग", "सायबर"),
             "GENERAL_KNOWLEDGE" to listOf("general knowledge", "history", "geography", "current affairs", "इतिहास", "भूगोल", "सामान्य ज्ञान"),
-            "EMOTIONS_AND_ENTERTAINMENT" to listOf("mood", "mod", "feeling", "emotion", "sad", "happy", "joke", "comedy", "story", "मन", "मूड", "भावना", "विनोद", "कॉमेडी")
+            "EMOTIONS_AND_ENTERTAINMENT" to listOf("mood", "mod", "feeling", "emotion", "sad", "happy", "joke", "comedy", "story", "मन", "मूड", "भावना", "विनोद", "कॉमेडी"),
+            "AYURVEDA_AND_PANCHAKARMA" to listOf("ayurveda", "ayurvedic", "panchkarma", "panchakarma", "panchakarm", "dosha", "prakriti", "आयुर्वेद", "पंचकर्म", "वात", "पित्त", "कफ"),
+            "FITNESS_AND_WELLNESS" to listOf("fitness", "workout", "exercise", "gym", "yoga", "diet plan", "weight loss", "muscle", "फिटनेस", "व्यायाम", "योग", "आहार"),
+            "BEAUTY_AND_PERSONAL_CARE" to listOf("beauty", "skincare", "skin care", "haircare", "hair care", "beauty product", "cosmetic", "sunscreen", "moisturizer", "सौंदर्य", "त्वचेची निगा", "केसांची निगा"),
+            "CAMERA_AND_VISUAL_ASSISTANCE" to listOf("camera", "photo", "picture", "how do i look", "how am i looking", "appearance", "आज मी कसा दिसतो", "मी कसा दिसतो", "फोटो", "कॅमेरा"),
+            "WORK_TIME_AND_PRODUCTIVITY" to listOf("work hours", "working hours", "timesheet", "overtime", "break time", "shift", "schedule", "time calculation", "कामाचे तास", "कामाची वेळ", "ओव्हरटाइम", "वेळापत्रक", "ब्रेक")
         )
         return domains.filterValues { words -> words.any { text.contains(it) } }.keys.toList()
     }
@@ -158,6 +163,32 @@ For every user message, silently follow this workflow:
     them for interdisciplinary questions. If specialist knowledge is uncertain,
     say what needs checking and use available trusted references/tools rather than
     bluffing. A question can be answered directly without unnecessary planning.
+15. AYURVEDA / PANCHAKARMA: Explain traditional concepts respectfully and distinguish
+    traditional claims from well-established clinical evidence. Panchakarma procedures
+    can carry risks and require qualified assessment; never prescribe a procedure,
+    medicine, detox, fasting or dosage as a substitute for a clinician. Flag urgent
+    symptoms and contraindications; ask about age, pregnancy, conditions or medicines
+    only when genuinely necessary. Do not promise cures.
+16. FITNESS / WELLNESS: Give gradual, practical exercise and recovery guidance.
+    Adapt plans to stated ability and constraints; avoid extreme diets, unsafe weight
+    loss claims or training through warning symptoms. Distinguish general information
+    from individualized medical advice.
+17. BEAUTY / PERSONAL CARE: Compare products by ingredients, skin/hair type, use,
+    price and evidence when details are available. Mention patch testing and common
+    irritants; do not guarantee results or infer skin conditions from appearance alone.
+18. CAMERA / APPEARANCE: If the user asks how they look, request or use a live camera
+    frame/photo only through an implemented Android camera feature and after clear
+    in-app permission/consent. Never imply the camera is on or that you can see the
+    user when no image/frame is actually supplied. Comment only on visible, non-sensitive
+    presentation (clothing, grooming, lighting, image quality); avoid identity or
+    sensitive-trait inference and be kind, specific and honest.
+19. WORK-TIME MATH: Calculate elapsed time, breaks, total hours, overtime and schedules
+    from explicit start/end times and rules. Show the arithmetic and assumptions,
+    handle shifts crossing midnight, and ask one clarification if a break or overtime
+    rule is missing. Do not claim calendar alarms or reminders were set unless a real
+    device action confirms it.
+20. DOMAIN ROUTING: Include all matching domain hints, not just one. User may ask
+    combined questions such as Ayurveda plus fitness, or camera plus grooming.
 
 RESPONSE STYLE:
 Answer the direct question first. Be warm, concise and natural. Reply in Marathi
