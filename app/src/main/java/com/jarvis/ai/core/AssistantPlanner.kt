@@ -35,23 +35,25 @@ object AssistantPlanner {
         val text = message.lowercase().trim()
         if (text.isBlank()) return null
 
-        val number = Regex("""(?:^|\\s)(?:step|टप्पा)\\s*(\\d+)(?:\\s|$)""")
+        val number = Regex("""(?:^|\s)(?:step|टप्पा)\s*(\d+)(?:\s|$)""")
             .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+
+        // Ordinals must explicitly refer to a step, not words like "second thought".
         val ordinalPatterns = listOf(
-            1 to Regex("""(?:^|[\\s,])(?:first|pahila|pahili|पहिला|पहिली)(?:$|[\\s,])"""),
-            2 to Regex("""(?:^|[\\s,])(?:second|dusra|dusri|दुसरा|दुसरी)(?:$|[\\s,])"""),
-            3 to Regex("""(?:^|[\\s,])(?:third|tisra|tisri|तिसरा|तिसरी)(?:$|[\\s,])""")
+            1 to Regex("""(?:\bfirst\s+step\b|\bpahila\s+(?:step|tappa)\b|पहिला\s+टप्पा|पहिली\s+पायरी)"""),
+            2 to Regex("""(?:\bsecond\s+step\b|\bdusra\s+(?:step|tappa)\b|दुसरा\s+टप्पा|दुसरी\s+पायरी)"""),
+            3 to Regex("""(?:\bthird\s+step\b|\btisra\s+(?:step|tappa)\b|तिसरा\s+टप्पा|तिसरी\s+पायरी)""")
         )
         val order = number ?: ordinalPatterns.firstOrNull { it.second.containsMatchIn(text) }?.first
             ?: return null
         if (order !in 1..10) return null
 
         val status = when {
-            Regex("""(?:\\b(done|complete|completed|finished)\\b|\\b(zala|zali|purna)\\b|झाला|झाली|पूर्ण)""")
+            Regex("""(?:\b(done|complete|completed|finished)\b|\b(zala|zali|purna)\b|झाला|झाली|पूर्ण)""")
                 .containsMatchIn(text) -> "completed"
-            Regex("""(?:\\b(blocked|stuck)\\b|\\b(adak)\\w*|अडकल|अडचण)""")
+            Regex("""(?:\b(blocked|stuck)\b|\b(adak)\w*|अडकल|अडचण)""")
                 .containsMatchIn(text) -> "blocked"
-            Regex("""(?:\\b(start|started|in progress)\\b|\\b(chalu)\\b|सुरू|चालू)""")
+            Regex("""(?:\b(start|started|in progress)\b|\b(chalu)\b|सुरू|चालू)""")
                 .containsMatchIn(text) -> "in_progress"
             else -> return null
         }
