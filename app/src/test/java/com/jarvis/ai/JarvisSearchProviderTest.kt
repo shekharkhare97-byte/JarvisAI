@@ -35,6 +35,19 @@ class JarvisSearchProviderTest {
     }
 
     @Test
+    fun bothProvidersEncodeMarathiQueriesAndReservedCharacters() {
+        val query = "मोराचा फोटो & व्हिडिओ"
+        assertEquals(
+            "https://www.google.com/search?q=%E0%A4%AE%E0%A5%8B%E0%A4%B0%E0%A4%BE%E0%A4%9A%E0%A4%BE+%E0%A4%AB%E0%A5%8B%E0%A4%9F%E0%A5%8B+%26+%E0%A4%B5%E0%A5%8D%E0%A4%B9%E0%A4%BF%E0%A4%A1%E0%A4%BF%E0%A4%93&safe=active",
+            google.buildSearchUrl(query, "web")
+        )
+        assertEquals(
+            "https://duckduckgo.com/?q=%E0%A4%AE%E0%A5%8B%E0%A4%B0%E0%A4%BE%E0%A4%9A%E0%A4%BE+%E0%A4%AB%E0%A5%8B%E0%A4%9F%E0%A5%8B+%26+%E0%A4%B5%E0%A5%8D%E0%A4%B9%E0%A4%BF%E0%A4%A1%E0%A4%BF%E0%A4%93&kp=1",
+            duckDuckGo.buildSearchUrl(query, "web")
+        )
+    }
+
+    @Test
     fun providerSelectionDefaultsSafelyToGoogle() {
         assertEquals("https://www.google.com/search?q=test&safe=active", JarvisSearchProviders.current().buildSearchUrl("test", "web"))
         assertEquals("https://duckduckgo.com/?q=test&kp=1", JarvisSearchProviders.current("duckduckgo").buildSearchUrl("test", "web"))
