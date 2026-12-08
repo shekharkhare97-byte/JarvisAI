@@ -261,6 +261,20 @@ class AssistantMemoryStore(context: Context) :
         return match.copy(status = "completed")
     }
 
+    /** Cancel a matching pending checklist item without erasing its history. */
+    fun cancelDailyPlanItem(query: String): ActivityRecord? {
+        val needle = query.trim().lowercase()
+        if (needle.isBlank()) return null
+        val match = dailyPlanToday().firstOrNull {
+            it.status !in setOf("completed", "cancelled") &&
+                (it.title.lowercase() == needle ||
+                    it.title.lowercase().contains(needle) ||
+                    needle.contains(it.title.lowercase()))
+        } ?: return null
+        updateTaskResult(match.id, "Cancelled at the user's explicit request.", "cancelled")
+        return match.copy(status = "cancelled")
+    }
+
     fun today(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): List<ActivityRecord> {
         val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
