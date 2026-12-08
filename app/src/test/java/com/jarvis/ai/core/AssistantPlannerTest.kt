@@ -37,6 +37,17 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun broadKnowledgeRequestsRouteToRelevantDomains() {
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Help me code an Android app").contains("CODING_AND_APP_DEVELOPMENT"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Explain physics and electric circuits").contains("PHYSICS_AND_ENGINEERING"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("मला गणित आणि रसायनशास्त्र शिकव").contains("MATHEMATICS"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Explain biology and DNA").contains("BIOLOGY_AND_HEALTH_SCIENCE"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Teach ethical hacking and cybersecurity").contains("CYBERSECURITY"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Tell me a comedy joke about mood").contains("EMOTIONS_AND_ENTERTAINMENT"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("history and geography facts").contains("GENERAL_KNOWLEDGE"))
+    }
+
+    @Test
     fun capabilityReviewSeparatesSourcePresenceFromRuntimeStatus() {
         val review = AssistantPlanner.capabilityReview()
         assertTrue(review.contains("SOURCE PRESENCE, NOT LIVE DEVICE STATUS"))
