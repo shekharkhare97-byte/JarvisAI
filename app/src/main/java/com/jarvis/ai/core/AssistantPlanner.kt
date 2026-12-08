@@ -258,9 +258,10 @@ object AssistantPlanner {
             """\b(continue|resume|pick up where we left off|carry on)\b""",
             """\b(pudhche|pudhe|pudhil|adhiche|magche)\s+(?:kaam|kam|task|work)\b""",
             """\b(kaam|kam)\s+(?:chalu|suru)\s+(?:kar|kara|thev)\b""",
-            """\b(jithe|jithepan)\s+(?:thamblo|thambale)\b.*\b(tithun|tithunach)\s+(?:(?:pudhe)\s+)?(?:suru|chalu)\b""",
+            """\b(jithe|jithepan)\s+(?:apan\s+)?(?:thamblo|thambale)\b.*\b(tithun|tithunach|tithepasun)\s+(?:(?:pudhe)\s+)?(?:suru|chalu)\b""",
+            """\b(apan\s+)?jithe\s+(?:apan\s+)?(?:thamblo|thambale)\s+(?:hoto|hoti)?\s*(?:tithun|tithepasun)\s+(?:(?:pudhe)\s+)?(?:suru|chalu)\s+(?:kar|kara)\b""",
             """\b(magcha|magche|adhicha|adhiche)\s+(?:task|kaam|kam|work)\s+(?:(?:pudhe|chalu|suru)\s+){1,2}(?:kar|thev|kara)\b""",
-            """(पुढचे काम|पुढील काम|आधीचे काम|मागचे काम|तेच काम|काम पुढे|पुढे चालू करा|पुन्हा सुरू करा|जिथे थांबलो तिथून पुढे सुरू करा|मागचे काम पुढे चालू ठेवा)"""
+            """(पुढचे काम|पुढील काम|आधीचे काम|मागचे काम|तेच काम|काम पुढे|पुढे चालू करा|पुन्हा सुरू करा|जिथे थांबलो तिथून पुढे सुरू करा|मागचे काम पुढे चालू ठेवा|आपण जिथे थांबलो होतो तिथून पुढे सुरू करा|जिथे थांबलो होतो तिथून सुरू करा)"""
         )
         return patterns.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(text) }
     }
