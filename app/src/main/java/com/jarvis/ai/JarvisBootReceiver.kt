@@ -12,6 +12,8 @@ class JarvisBootReceiver : BroadcastReceiver() {
         if (action != Intent.ACTION_BOOT_COMPLETED &&
             action != Intent.ACTION_MY_PACKAGE_REPLACED) return
 
+        // Restore pending checklist reminders after reboot or app update.
+        DailyPlanReminder.rescheduleToday(context)
         val prefs = context.getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
         val backgroundEnabled = prefs.getBoolean("background_enabled", false)
         val wakeWordEnabled = prefs.getBoolean("wake_word_enabled", false)
