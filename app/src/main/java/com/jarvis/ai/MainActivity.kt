@@ -1600,6 +1600,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 } else speak("काय शोधायचे ते सांगा.")
             }
+            s.contains("आज मी कसा दिसतो") || s.contains("मी कसा दिसतो") ||
+                s.contains("मी कशी दिसते") || s.contains("माझा लुक") || s.contains("माझा फोटो बघ") ||
+                s.contains("how do i look") || s.contains("how am i looking") ||
+                s.contains("check my appearance") || s.contains("mera look kaisa") ||
+                s.contains("main kaisa dikh") || s.contains("mi kasa distoy") ||
+                s.contains("mi kashi diste") -> {
+                val cameraIntent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                if (cameraIntent.resolveActivity(packageManager) != null) {
+                    speak("नक्की. कॅमेऱ्यात फोटो काढा, मग मी पाहून सांगते.")
+                    launchCameraForScan(cameraIntent)
+                } else {
+                    speak("कॅमेरा उपलब्ध नाही. गॅलरीमधून फोटो निवडा.")
+                    launchGalleryForScan()
+                }
+                log("Started camera-based appearance feedback from voice command")
+            }
             s.contains("फोटो समजाव") || s.contains("फोटो ओळख") || s.contains("photo analysis") || s.contains("photo samjun") || s.contains("image") -> {
                 val pick = photoPickerIntent()
                 try { startActivityForResult(Intent.createChooser(pick, "J.A.R.V.I.S • फोटो निवडा"), 72) }
