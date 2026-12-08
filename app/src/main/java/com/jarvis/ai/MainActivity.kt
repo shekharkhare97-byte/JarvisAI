@@ -1205,8 +1205,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (asksMemory) {
             val notes = taskMemory.savedNotes(30)
             val answer = if (notes.isEmpty()) "अजून वैयक्तिक आठवणी जतन केलेल्या नाहीत." else
-                notes.asReversed().joinToString("\\n") { "• " + it.title }
-            aiResponse.text = "J.A.R.V.I.S • माझ्या मेमरीतील आठवणी\\n\\n$answer"
+                notes.asReversed().joinToString("\n") { "• " + it.title }
+            aiResponse.text = "J.A.R.V.I.S • माझ्या मेमरीतील आठवणी\n\n$answer"
             speak(if (notes.isEmpty()) answer else "सर, माझ्या मेमरीमध्ये ${notes.size} आठवणी जतन आहेत.")
             return
         }
@@ -1264,7 +1264,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     "$time • ${item.title} — ${item.status}"
                 }
             }
-            aiResponse.text = "J.A.R.V.I.S • कामांचा इतिहास\\n\\n$answer"
+            aiResponse.text = "J.A.R.V.I.S • कामांचा इतिहास\n\n$answer"
             speak(if (matches.isEmpty()) answer else "सर, ${matches.size} नोंदी सापडल्या.")
             return
         }
@@ -2127,12 +2127,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         timeSensitive = true
                     )
                     val publisherCount = com.jarvis.ai.core.AssistantPlanner.countIndependentPublishers(groundedSources.keys.toList())
-                    "\\n\\nस्रोत-पडताळणी: अंदाजे स्वतंत्र प्रकाशक: $publisherCount. " +
+                    "\n\nस्रोत-पडताळणी: अंदाजे स्वतंत्र प्रकाशक: $publisherCount. " +
                         audit.notes.joinToString(" ")
                 } else ""
                 val finalAnswer = if (useGroundedSearch && groundedSources.isNotEmpty())
-                    answer + "\\n\\nस्रोत:\\n" + groundedSources.entries.take(6).joinToString("\\n") { "• ${it.value}: ${it.key}" } + sourceAudit
-                else if (useGroundedSearch) answer + "\\n\\nटीप: Google Search कडून पडताळता येणारे स्रोत मिळाले नाहीत; महत्त्वाची माहिती स्वतंत्रपणे तपासा."
+                    answer + "\n\nस्रोत:\n" + groundedSources.entries.take(6).joinToString("\n") { "• ${it.value}: ${it.key}" } + sourceAudit
+                else if (useGroundedSearch) answer + "\n\nटीप: Google Search कडून पडताळता येणारे स्रोत मिळाले नाहीत; महत्त्वाची माहिती स्वतंत्रपणे तपासा."
                 else answer
                 runOnUiThread {
                     status.text = "GEMINI AI • RESPONSE READY"
@@ -3398,7 +3398,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(20), dp(12), dp(20), dp(4))
             addView(input, LinearLayout.LayoutParams(-1, -2))
             val history = if (saved.isEmpty()) tr("अजून कोणतीही आठवण सेव्ह केलेली नाही.","अभी तक कोई याद सेव नहीं है।","No memories saved yet.") else
-                saved.asReversed().joinToString("\\n") { "• $it" }
+                saved.asReversed().joinToString("\n") { "• $it" }
             addView(text(history, 14, Color.rgb(220, 228, 242), false, Gravity.START).apply { setPadding(0, dp(16), 0, dp(8)) })
             addView(actionButton(tr("Encrypted Backup तयार करा","Encrypted Backup बनाएँ","Create encrypted backup"), false) {
                 promptMemoryBackupPassword(false)
