@@ -27,6 +27,19 @@ object AssistantPlanner {
         return actionPatterns.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(text) }
     }
 
+    /** Detect explicit requests to resume an already saved plan. */
+    fun isContinuationRequest(message: String): Boolean {
+        val text = message.lowercase().trim()
+        if (text.isBlank()) return false
+        val patterns = listOf(
+            """\b(continue|resume|pick up where we left off|carry on)\b""",
+            """\b(pudhche|pudhe|pudhil|adhiche|magche)\s+(?:kaam|kam|task|work)\b""",
+            """\b(kaam|kam)\s+(?:chalu|suru)\s+(?:kar|kara|thev)\b""",
+            """(पुढचे काम|पुढील काम|आधीचे काम|मागचे काम|तेच काम|काम पुढे|पुढे चालू करा|पुन्हा सुरू करा)"""
+        )
+        return patterns.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(text) }
+    }
+
     /**
      * Parse only explicit numbered-step progress statements. Avoid broad
      * substring matches that can mistake ordinary conversation for progress.
