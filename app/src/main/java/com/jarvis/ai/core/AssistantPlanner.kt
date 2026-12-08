@@ -326,21 +326,22 @@ object AssistantPlanner {
             "search for", "search ", "find ", "look up", "google", "download",
             "shodh", "shodha", "shodhun", "shodhून", "shodh kar", "shodhun de",
             "photo pahije", "photo dakhav", "image dakhav", "video dakhav", "videos dakhav", "video pahije", "videos pahije",
+            "mujhe", "dikhao", "dikha", "tasveer", "chahiye", "video dikhao", "photo dikhao",
             "gallery", "mahiti shodh", "website shodh",
             "शोध", "शोधून", "शोधा", "गुगल वर", "डाउनलोड", "फोटो शोध",
-            "चित्र शोध", "माहिती शोध", "गॅलरी"
+            "चित्र शोध", "माहिती शोध", "गॅलरी", "मुझे", "दिखाओ", "दिखा", "तस्वीर", "चाहिए", "वीडियो दिखाओ", "फोटो दिखाओ"
         ).any { lower.contains(it) }
         if (!hasSearchIntent) return null
 
         val mode = when {
-            Regex("""\b(video|videos|clip)\b|व्हिडिओ|चित्रफीत""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "videos"
-            Regex("""\b(photo|photos|picture|pictures|image|images)\b|फोटो|चित्र""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "images"
+            Regex("""\b(video|videos|clip)\b|व्हिडिओ|वीडियो|चित्रफीत""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "videos"
+            Regex("""\b(photo|photos|picture|pictures|image|images|tasveer)\b|फोटो|तस्वीर|चित्र""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "images"
             else -> "web"
         }
-        val download = listOf("download", "save", "gallery", "save kar", "download kar", "डाउनलोड", "सेव्ह", "जतन", "गॅलरी").any { lower.contains(it) }
+        val download = listOf("download", "save", "gallery", "save kar", "download kar", "डाउनलोड", "सेव्ह", "जतन", "गॅलरी", "डाउनलोड करो", "सेव करो", "सेव कर", "सेव").any { lower.contains(it) }
         val cleaned = text
-            .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe|mala|majhyasathi|please|pahije|dakhav|de|sathi|var|mahiti)\b"""), " ")
-            .replace(Regex("""shodh(?:a|un)?|shodhून|shodha?|shodhun|शोधून|शोधा?|शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये"""), " ")
+            .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe|mala|majhyasathi|please|pahije|dakhav|de|sathi|var|mahiti|mujhe|dikhao|dikha|chahiye|ki|ko|mein|me|se|par)\b"""), " ")
+            .replace(Regex("""shodh(?:a|un)?|shodhून|shodha?|shodhun|शोधून|शोधा?|शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये|मुझे|दिखाओ|दिखा|चाहिए|तस्वीर|वीडियो|फोटो दिखाओ|सेव करो|सेव कर|डाउनलोड करो"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
         if (cleaned.isBlank()) return SearchActionRequest("", mode, download, download && mode != "web")
