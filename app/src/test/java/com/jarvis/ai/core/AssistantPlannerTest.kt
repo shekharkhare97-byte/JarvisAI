@@ -57,6 +57,18 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun practicalKnowledgeDomainsRouteAcrossMarathiAndEnglish() {
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Teach me for my exam").contains("EDUCATION_AND_LEARNING"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Help me grow my small business").contains("BUSINESS_AND_ENTREPRENEURSHIP"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("शेतीसाठी माती आणि पीक मार्गदर्शन").contains("AGRICULTURE_AND_GARDENING"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("माझे कायदेशीर हक्क काय आहेत?").contains("LAW_AND_CIVIC_INFORMATION"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Explain savings, tax and insurance").contains("FINANCIAL_LITERACY"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Give me a cooking recipe").contains("FOOD_AND_COOKING"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Plan a travel trip").contains("TRAVEL_AND_GEOGRAPHY"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("My bike engine needs maintenance").contains("AUTOMOTIVE_AND_MAINTENANCE"))
+    }
+
+    @Test
     fun capabilityReviewSeparatesSourcePresenceFromRuntimeStatus() {
         val review = AssistantPlanner.capabilityReview()
         assertTrue(review.contains("SOURCE PRESENCE, NOT LIVE DEVICE STATUS"))
