@@ -407,7 +407,7 @@ object AssistantPlanner {
     fun knowledgeDomainHints(message: String): List<String> {
         val text = message.lowercase()
         val domains = linkedMapOf(
-            "WEB_SEARCH_AND_RESEARCH" to listOf("search", "find online", "look up", "research", "source", "website", "download", "web", "शोध", "शोधा", "माहिती शोध", "वेबसाइट", "डाउनलोड"),
+            "WEB_SEARCH_AND_RESEARCH" to listOf("search", "find online", "look up", "research", "source", "sources", "website", "download", "web", "शोध", "शोधा", "माहिती शोध", "वेबसाइट", "डाउनलोड"),
             "CODING_AND_APP_DEVELOPMENT" to listOf("code", "coding", "program", "app", "website", "android", "kotlin", "java", "python", "debug", "build", "deploy", "api", "database", "कोड", "ॲप", "अॅप"),
             "MATHEMATICS" to listOf("math", "mathematics", "maths", "algebra", "calculus", "geometry", "equation", "गणित", "समीकरण"),
             "PHYSICS_AND_ENGINEERING" to listOf("physics", "phisics", "force", "energy", "motion", "electric", "electric components", "circuit", "voltage", "current", "engineering", "भौतिकशास्त्र", "वीज", "विद्युत"),
@@ -418,12 +418,12 @@ object AssistantPlanner {
             "GENERAL_KNOWLEDGE" to listOf("general knowledge", "history", "geography", "current affairs", "इतिहास", "भूगोल", "सामान्य ज्ञान"),
             "EMOTIONS_AND_ENTERTAINMENT" to listOf("mood", "mod", "feeling", "emotion", "sad", "happy", "joke", "comedy", "story", "मन", "मूड", "भावना", "विनोद", "कॉमेडी"),
             "AYURVEDA_AND_PANCHAKARMA" to listOf("ayurveda", "ayurvedic", "panchkarma", "panchakarma", "panchakarm", "ayurved", "vata", "pitta", "kapha", "dosha", "prakriti", "आयुर्वेद", "पंचकर्म", "वात", "पित्त", "कफ"),
-            "FITNESS_AND_WELLNESS" to listOf("fitness", "workout", "exercise", "gym", "yoga", "diet plan", "weight loss", "muscle", "vyayam", "kasrat", "bodybuilding", "फिटनेस", "व्यायाम", "योग", "आहार"),
+            "FITNESS_AND_WELLNESS" to listOf("fitness", "workout", "exercise", "gym", "yoga", "diet plan", "weight loss", "muscle", "vyayam", "vyayamacha", "kasrat", "bodybuilding", "फिटनेस", "व्यायाम", "योग", "आहार"),
             "BEAUTY_AND_PERSONAL_CARE" to listOf("beauty", "skincare", "skin care", "haircare", "hair care", "beauty product", "cosmetic", "sunscreen", "moisturizer", "सौंदर्य", "त्वचेची निगा", "केसांची निगा"),
             "CAMERA_AND_VISUAL_ASSISTANCE" to listOf("camera", "photo", "picture", "how do i look", "how am i looking", "appearance", "आज मी कसा दिसतो", "मी कसा दिसतो", "फोटो", "कॅमेरा"),
             "EDUCATION_AND_LEARNING" to listOf("study", "learn", "teach", "lesson", "exam", "homework", "syllabus", "शिक", "अभ्यास", "परीक्षा", "धडा", "शिक्षण"),
             "BUSINESS_AND_ENTREPRENEURSHIP" to listOf("business", "startup", "entrepreneur", "marketing", "sales", "customer", "profit", "व्यवसाय", "धंदा", "विक्री", "ग्राहक", "नफा"),
-            "AGRICULTURE_AND_GARDENING" to listOf("agriculture", "farming", "farmer", "crop", "soil", "irrigation", "gardening", "sheti", "shetkari", "pik", "mati", "khate", "sinchan", "शेती", "शेतकरी", "पीक", "माती", "सिंचन", "बागकाम"),
+            "AGRICULTURE_AND_GARDENING" to listOf("agriculture", "farming", "farmer", "crop", "soil", "irrigation", "gardening", "sheti", "shetit", "shetkari", "pik", "pikala", "mati", "khate", "sinchan", "शेती", "शेतकरी", "पीक", "माती", "सिंचन", "बागकाम"),
             "LAW_AND_CIVIC_INFORMATION" to listOf("law", "legal", "rights", "constitution", "police complaint", "court", "कायदा", "कायदेशीर", "हक्क", "संविधान", "तक्रार", "न्यायालय"),
             "FINANCIAL_LITERACY" to listOf("budget", "saving", "interest rate", "tax", "loan", "insurance", "investment", "अर्थसंकल्प", "बचत", "व्याज", "कर", "कर्ज", "विमा", "गुंतवणूक"),
             "FOOD_AND_COOKING" to listOf("recipe", "cooking", "ingredient", "nutrition", "meal plan", "रेसिपी", "स्वयंपाक", "साहित्य", "पोषण", "जेवण"),
