@@ -84,13 +84,13 @@ object AssistantPlanner {
         val text = message.lowercase()
         val domains = linkedMapOf(
             "CODING_AND_APP_DEVELOPMENT" to listOf("code", "coding", "program", "app", "website", "android", "kotlin", "java", "python", "debug", "build", "deploy", "api", "database", "कोड", "ॲप", "अॅप"),
-            "MATHEMATICS" to listOf("math", "mathematics", "algebra", "calculus", "geometry", "equation", "गणित", "समीकरण"),
-            "PHYSICS_AND_ENGINEERING" to listOf("physics", "force", "energy", "motion", "electric", "circuit", "voltage", "current", "engineering", "भौतिकशास्त्र", "वीज", "विद्युत"),
-            "CHEMISTRY" to listOf("chemistry", "chemical", "molecule", "reaction", "acid", "base", "रसायनशास्त्र", "रासायनिक"),
-            "BIOLOGY_AND_HEALTH_SCIENCE" to listOf("biology", "cell", "dna", "gene", "plant", "animal", "human body", "जीवशास्त्र", "पेशी"),
+            "MATHEMATICS" to listOf("math", "mathematics", "maths", "algebra", "calculus", "geometry", "equation", "गणित", "समीकरण"),
+            "PHYSICS_AND_ENGINEERING" to listOf("physics", "phisics", "force", "energy", "motion", "electric", "electric components", "circuit", "voltage", "current", "engineering", "भौतिकशास्त्र", "वीज", "विद्युत"),
+            "CHEMISTRY" to listOf("chemistry", "chemestry", "chemical", "reyakshan", "molecule", "reaction", "acid", "base", "रसायनशास्त्र", "रासायनिक"),
+            "BIOLOGY_AND_HEALTH_SCIENCE" to listOf("biology", "bayology", "cell", "dna", "gene", "plant", "animal", "human body", "जीवशास्त्र", "पेशी"),
             "CYBERSECURITY" to listOf("hacking", "cybersecurity", "security test", "penetration test", "vulnerability", "network", "हॅकिंग", "सायबर"),
             "GENERAL_KNOWLEDGE" to listOf("general knowledge", "history", "geography", "current affairs", "इतिहास", "भूगोल", "सामान्य ज्ञान"),
-            "EMOTIONS_AND_ENTERTAINMENT" to listOf("mood", "feeling", "emotion", "sad", "happy", "joke", "comedy", "story", "मन", "मूड", "भावना", "विनोद", "कॉमेडी")
+            "EMOTIONS_AND_ENTERTAINMENT" to listOf("mood", "mod", "feeling", "emotion", "sad", "happy", "joke", "comedy", "story", "मन", "मूड", "भावना", "विनोद", "कॉमेडी")
         )
         return domains.filterValues { words -> words.any { text.contains(it) } }.keys.toList()
     }
