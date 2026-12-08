@@ -10,7 +10,7 @@ object DailyPlanCommand {
         data class Complete(val task: String) : Request()
     }
 
-    private val timePattern = Regex("""(?i)(?:\\bat\\s*)?(\\d{1,2}):(\\d{2})(?:\\s*(am|pm))?(?:\\s*वाजता)?""")
+    private val timePattern = Regex("""(?i)(?:\bat\s*)?(\d{1,2}):(\d{2})(?:\s*(am|pm))?(?:\s*वाजता)?""")
 
     fun parse(message: String): Request? {
         val raw = message.trim()
@@ -44,7 +44,7 @@ object DailyPlanCommand {
         val prefix = addPrefixes.firstOrNull { lower.startsWith(it) } ?: return null
         val body = raw.substring(prefix.length).trim()
         if (body.isBlank()) return null
-        val tasks = body.split(Regex("[,;\\n]+|\\s+आणि\\s+|\\s+and\\s+", RegexOption.IGNORE_CASE))
+        val tasks = body.split(Regex("[,;\\n]+|\s+आणि\s+|\s+and\s+", RegexOption.IGNORE_CASE))
             .mapNotNull(::parseTask)
             .distinctBy { it.title.lowercase() }
             .take(10)
@@ -77,8 +77,8 @@ object DailyPlanCommand {
             else -> "normal"
         }
         title = title
-            .replace(Regex("""(?i)\\[(high|low|normal)\\]"""), "")
-            .replace(Regex("""(?i)\\b(urgent|low priority)\\b"""), "")
+            .replace(Regex("""(?i)\[(high|low|normal)\]"""), "")
+            .replace(Regex("""(?i)\b(urgent|low priority)\b"""), "")
             .replace(Regex("""तातडीचे|तातडीचं|महत्त्वाचे|महत्त्वाचं|कमी प्राधान्य"""), "")
             .trim().trim('-', '•', ' ')
         return title.takeIf { it.length >= 2 }?.let { DailyTask(it.take(300), dueTime, priority) }
@@ -86,7 +86,7 @@ object DailyPlanCommand {
 
     fun sortSaved(items: List<ActivityRecord>): List<ActivityRecord> =
         items.sortedWith(compareBy<ActivityRecord> {
-            Regex("""due_time=(\\d{2}:\\d{2})""").find(it.details)?.groupValues?.get(1) ?: "99:99"
+            Regex("""due_time=(\d{2}:\d{2})""").find(it.details)?.groupValues?.get(1) ?: "99:99"
         }.thenBy {
             when (Regex("""priority=(high|normal|low)""").find(it.details)?.groupValues?.get(1)) {
                 "high" -> 0
@@ -96,7 +96,7 @@ object DailyPlanCommand {
         }.thenBy { it.occurredAt })
 
     fun displaySaved(item: ActivityRecord): String {
-        val time = Regex("""due_time=(\\d{2}:\\d{2})""").find(item.details)?.groupValues?.get(1)
+        val time = Regex("""due_time=(\d{2}:\d{2})""").find(item.details)?.groupValues?.get(1)
         val priority = Regex("""priority=(high|normal|low)""").find(item.details)?.groupValues?.get(1)
         val tags = listOfNotNull(time, when (priority) {
             "high" -> "तातडीचे"
