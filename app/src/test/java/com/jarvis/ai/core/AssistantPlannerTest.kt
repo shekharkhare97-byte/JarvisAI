@@ -363,6 +363,33 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun invalidNegativeAgeClaimsAreIgnoredAndStaleEvidenceIsPenalized() {
+        val staleLeader = AssistantPlanner.assessKnowledgeConflict(
+            listOf(
+                KnowledgeClaimEvidence("Fresh claim", 2, ageDays = 5),
+                KnowledgeClaimEvidence("Stale claim", 3, hasPrimarySource = false, ageDays = 500),
+                KnowledgeClaimEvidence("Invalid claim", 99, hasPrimarySource = true, ageDays = -1)
+            ),
+            timeSensitive = true
+        )
+        assertEquals("conflicting_claims", staleLeader.status)
+        assertEquals(0, staleLeader.bestSupportedClaimIndex)
+    }
+
+    @Test
+    fun unknownDatesDoNotGainFreshnessAdvantage() {
+        val result = AssistantPlanner.assessKnowledgeConflict(
+            listOf(
+                KnowledgeClaimEvidence("Known recent", 2, ageDays = 10),
+                KnowledgeClaimEvidence("Unknown date", 2, ageDays = null)
+            ),
+            timeSensitive = true
+        )
+        assertEquals("conflicting_claims", result.status)
+        assertEquals(0, result.bestSupportedClaimIndex)
+    }
+
+    @Test
     fun duplicateClaimWordingDoesNotCreateArtificialConflict() {
         val result = AssistantPlanner.assessKnowledgeConflict(
             listOf(
