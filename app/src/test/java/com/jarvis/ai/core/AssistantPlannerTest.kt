@@ -49,6 +49,11 @@ class AssistantPlannerTest {
             listOf("PHYSICS_AND_ENGINEERING", "CHEMISTRY", "BIOLOGY_AND_HEALTH_SCIENCE")
         ))
         assertTrue(AssistantPlanner.knowledgeDomainHints("electric components and reyakshan").contains("PHYSICS_AND_ENGINEERING"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Explain ayurveda and panchkarma").contains("AYURVEDA_AND_PANCHAKARMA"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Make me a fitness workout plan").contains("FITNESS_AND_WELLNESS"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Compare skincare and beauty products").contains("BEAUTY_AND_PERSONAL_CARE"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("आज मी कसा दिसतो? camera photo").contains("CAMERA_AND_VISUAL_ASSISTANCE"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Calculate my work hours and overtime").contains("WORK_TIME_AND_PRODUCTIVITY"))
     }
 
     @Test
