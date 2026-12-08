@@ -258,7 +258,9 @@ object AssistantPlanner {
             """\b(continue|resume|pick up where we left off|carry on)\b""",
             """\b(pudhche|pudhe|pudhil|adhiche|magche)\s+(?:kaam|kam|task|work)\b""",
             """\b(kaam|kam)\s+(?:chalu|suru)\s+(?:kar|kara|thev)\b""",
-            """(पुढचे काम|पुढील काम|आधीचे काम|मागचे काम|तेच काम|काम पुढे|पुढे चालू करा|पुन्हा सुरू करा)"""
+            """\b(jithe|jithepan)\s+(?:thamblo|thambale)\b.*\b(tithun|tithunach)\s+(?:pudhe|suru)\b""",
+            """\b(magcha|magche|adhicha|adhiche)\s+(?:task|kaam|kam|work)\s+(?:pudhe|chalu|suru)\s+(?:kar|thev|kara)\b""",
+            """(पुढचे काम|पुढील काम|आधीचे काम|मागचे काम|तेच काम|काम पुढे|पुढे चालू करा|पुन्हा सुरू करा|जिथे थांबलो तिथून पुढे सुरू करा|मागचे काम पुढे चालू ठेवा)"""
         )
         return patterns.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(text) }
     }
