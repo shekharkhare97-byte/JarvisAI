@@ -63,7 +63,7 @@ object AssistantPlanner {
 
         // Negated progress must never be treated as completion or a state change.
         val negatedProgress = Regex(
-            """(?:\b(not|never|nahi|nahin)\s+(?:done|complete|completed|finished|zala|zali|purna|started|start|blocked)\b|(?:झाला|झाली|पूर्ण|सुरू|चालू)\s+नाही)"""
+            """(?:\b(not|never|nahi|nahin)\s+(?:done|complete|completed|finished|zala|zali|purna|started|start|blocked)\b|\b(?:done|complete|completed|finished|zala|zali|purna|started|start|blocked)\s+(?:nahi|nahin)\b|(?:झाला|झाली|पूर्ण|सुरू|चालू)\s+नाही)"""
         ).containsMatchIn(text)
         if (negatedProgress) return null
 
