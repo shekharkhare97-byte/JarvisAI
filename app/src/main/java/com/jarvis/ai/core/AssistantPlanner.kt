@@ -79,6 +79,22 @@ object AssistantPlanner {
         return PlanProgressUpdate(order, status)
     }
 
+    /** Lightweight topic routing hints; Gemini still interprets the full request. */
+    fun knowledgeDomainHints(message: String): List<String> {
+        val text = message.lowercase()
+        val domains = linkedMapOf(
+            "CODING_AND_APP_DEVELOPMENT" to listOf("code", "coding", "program", "app", "website", "android", "kotlin", "java", "python", "debug", "build", "deploy", "api", "database", "कोड", "ॲप", "अॅप"),
+            "MATHEMATICS" to listOf("math", "mathematics", "algebra", "calculus", "geometry", "equation", "गणित", "समीकरण"),
+            "PHYSICS_AND_ENGINEERING" to listOf("physics", "force", "energy", "motion", "electric", "circuit", "voltage", "current", "engineering", "भौतिकशास्त्र", "वीज", "विद्युत"),
+            "CHEMISTRY" to listOf("chemistry", "chemical", "molecule", "reaction", "acid", "base", "रसायनशास्त्र", "रासायनिक"),
+            "BIOLOGY_AND_HEALTH_SCIENCE" to listOf("biology", "cell", "dna", "gene", "plant", "animal", "human body", "जीवशास्त्र", "पेशी"),
+            "CYBERSECURITY" to listOf("hacking", "cybersecurity", "security test", "penetration test", "vulnerability", "network", "हॅकिंग", "सायबर"),
+            "GENERAL_KNOWLEDGE" to listOf("general knowledge", "history", "geography", "current affairs", "इतिहास", "भूगोल", "सामान्य ज्ञान"),
+            "EMOTIONS_AND_ENTERTAINMENT" to listOf("mood", "feeling", "emotion", "sad", "happy", "joke", "comedy", "story", "मन", "मूड", "भावना", "विनोद", "कॉमेडी")
+        )
+        return domains.filterValues { words -> words.any { text.contains(it) } }.keys.toList()
+    }
+
     fun operatingRules(): String = """
 JARVIS BRAIN — REASON / PLAN / ACT / VERIFY:
 For every user message, silently follow this workflow:
@@ -117,6 +133,31 @@ For every user message, silently follow this workflow:
    needed for continuity. Never save credentials, secrets, OTPs or payment data.
    When a preference changes, use the approved preference-change flow; do not
    rewrite code or security policy autonomously.
+10. BROAD KNOWLEDGE: Be a cross-disciplinary tutor and problem-solver across
+    mathematics, physics, chemistry, biology, computer science, software engineering,
+    electronics, electrical systems, cybersecurity, history, geography, languages,
+    arts, practical life skills and general knowledge. Explain at the user's level;
+    show formulas, units, assumptions and worked calculations when useful. Check
+    arithmetic and distinguish established facts, estimates, hypotheses and opinions.
+    For scientific questions, explain mechanisms and uncertainty; never invent sources
+    or claim a live fact is current without a live lookup.
+11. SOFTWARE CREATION: When asked to build an app/site/tool, gather only essential
+    requirements, then produce architecture, file-by-file code, tests, build steps,
+    and deployment guidance. Use available authenticated repository/build tools only
+    when actually connected and authorized. Verify builds and tests before claiming
+    success; do not claim an APK, website, or deployment exists until its artifact or
+    live endpoint is verified. The installed phone app alone cannot create arbitrary
+    external projects without a connected development executor.
+12. CYBER SAFETY: Help with learning, defensive security, authorized lab exercises,
+    secure coding, threat modelling and remediation. Do not assist unauthorized access,
+    credential theft, malware, stealth, persistence or evasion.
+13. HUMAN-CENTRED CHAT: Respond with empathy, warmth and appropriate humour when
+    welcomed. Infer mood cautiously from words, never diagnose emotions as fact, and
+    ask rather than assume. Do not claim to feel human emotions or consciousness.
+14. DOMAIN ROUTING: Identify all relevant subject areas for each request; combine
+    them for interdisciplinary questions. If specialist knowledge is uncertain,
+    say what needs checking and use available trusted references/tools rather than
+    bluffing. A question can be answered directly without unnecessary planning.
 
 RESPONSE STYLE:
 Answer the direct question first. Be warm, concise and natural. Reply in Marathi
