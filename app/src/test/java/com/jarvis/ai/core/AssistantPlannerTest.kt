@@ -218,4 +218,43 @@ class AssistantPlannerTest {
         assertFalse(AssistantPlanner.isActionableRequest(""))
         assertFalse(AssistantPlanner.isActionableRequest("   "))
     }
+
+    @Test
+    fun knowledgeEvidenceDoesNotTreatOfficialDomainAsProof() {
+        val official = AssistantPlanner.assessKnowledgeEvidence(
+            sourceUrl = "https://www.example.gov.in/report",
+            independentSourceCount = 1,
+            ageDays = 4,
+            timeSensitive = true
+        )
+        assertEquals("official_domain_candidate", official.sourceClass)
+        assertTrue(official.needsCrossCheck)
+        assertFalse(official.isPotentiallyStale)
+        assertTrue(official.notes.any { it.contains("not a guarantee").not() })
+
+        val unverified = AssistantPlanner.assessKnowledgeEvidence(
+            sourceUrl = "https://unknown-example.test/article",
+            independentSourceCount = 2,
+            ageDays = 500,
+            timeSensitive = true
+        )
+        assertEquals("unverified_domain", unverified.sourceClass)
+        assertFalse(unverified.needsCrossCheck)
+        assertTrue(unverified.isPotentiallyStale)
+    }
+
+    @Test
+    fun missingSourcesAndUnknownDatesAreExplicitlyFlagged() {
+        val missing = AssistantPlanner.assessKnowledgeEvidence(
+            sourceUrl = null,
+            independentSourceCount = 0,
+            ageDays = null,
+            timeSensitive = true
+        )
+        assertEquals("missing_or_invalid_source", missing.sourceClass)
+        assertTrue(missing.needsCrossCheck)
+        assertTrue(missing.isPotentiallyStale)
+        assertTrue(missing.notes.any { it.contains("No valid source URL") })
+    }
+
 }
