@@ -115,7 +115,11 @@ object DailyPlanCommand {
             "low" -> "कमी प्राधान्य"
             else -> null
         })
-        val status = if (item.status == "completed") "पूर्ण: " else "बाकी: "
+        val status = when (item.status) {
+            "completed" -> "पूर्ण: "
+            "cancelled" -> "रद्द: "
+            else -> "बाकी: "
+        }
         return status + item.title + if (tags.isEmpty()) "" else " (" + tags.joinToString(" • ") + ")"
     }
 }
