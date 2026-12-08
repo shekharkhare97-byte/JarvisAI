@@ -107,22 +107,23 @@ object AssistantPlanner {
         if (text.isBlank()) return null
         val lower = text.lowercase()
         val hasSearchIntent = listOf(
-            "search", "search for", "find", "look up", "google", "download",
+            "search", "find", "look up", "google", "download", "photo", "image",
+            "video", "shodh", "shodha", "shodhun", "download", "gallery",
             "शोध", "शोधून", "शोधा", "गुगल वर", "डाउनलोड", "फोटो शोध",
-            "चित्र शोध", "माहिती शोध"
+            "चित्र शोध", "माहिती शोध", "गॅलरी"
         ).any { lower.contains(it) }
         if (!hasSearchIntent) return null
 
         val mode = when {
-            Regex("""\\b(video|videos|clip)\\b|व्हिडिओ|चित्रफीत""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "videos"
-            Regex("""\\b(photo|photos|picture|pictures|image|images)\\b|फोटो|चित्र""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "images"
+            Regex("""\b(video|videos|clip)\b|व्हिडिओ|चित्रफीत""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "videos"
+            Regex("""\b(photo|photos|picture|pictures|image|images)\b|फोटो|चित्र""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "images"
             else -> "web"
         }
         val download = listOf("download", "save", "डाउनलोड", "सेव्ह", "जतन", "gallery", "गॅलरी").any { lower.contains(it) }
         val cleaned = text
-            .replace(Regex("""(?i)\\b(jarvis|google|search|search for|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe)\\b"""), " ")
+            .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe)\b"""), " ")
             .replace(Regex("""शोधून|शोधा?|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये"""), " ")
-            .replace(Regex("""\\s+"""), " ")
+            .replace(Regex("""\s+"""), " ")
             .trim()
         if (cleaned.isBlank()) return SearchActionRequest("", mode, download, download && mode != "web")
         return SearchActionRequest(cleaned, mode, download, download && mode != "web")
