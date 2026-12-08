@@ -233,7 +233,7 @@ class AssistantMemoryStore(context: Context) :
     fun addDailyPlanItem(title: String, dueTime: String? = null, priority: String = "normal"): Long {
         val clean = title.trim().take(300)
         if (clean.isBlank() || containsCredentialLikeText(clean)) return -1L
-        val safeTime = dueTime?.takeIf { Regex("""^([01]\\d|2[0-3]):[0-5]\\d$""").matches(it) }
+        val safeTime = dueTime?.takeIf { Regex("""^([01]\d|2[0-3]):[0-5]\d$""").matches(it) }
         val safePriority = priority.takeIf { it in setOf("high", "normal", "low") } ?: "normal"
         val metadata = listOfNotNull(safeTime?.let { "due_time=$it" }, "priority=$safePriority")
             .joinToString(";")
