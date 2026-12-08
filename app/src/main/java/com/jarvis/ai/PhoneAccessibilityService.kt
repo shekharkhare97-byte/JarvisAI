@@ -514,6 +514,41 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
         }
 
+        // A model-proposed screen action is replayed only after a fresh, explicit owner confirmation.
+        val pendingAgentGoal = callPrefs.getString("pending_agent_goal", null)
+        if (!pendingAgentGoal.isNullOrBlank()) {
+            val requestedAt = callPrefs.getLong("pending_agent_requested_at", 0L)
+            val expired = requestedAt <= 0L || System.currentTimeMillis() - requestedAt > 60_000L
+            val yes = low in setOf("हो", "होय", "yes", "yeah", "yep", "confirm", "कर", "पुढे जा", "हो सुरू कर")
+            val no = low in setOf("नाही", "नको", "रद्द", "cancel", "no", "stop")
+            if (expired || no) {
+                callPrefs.edit().remove("pending_agent_goal").remove("pending_agent_step")
+                    .remove("pending_agent_history").remove("pending_agent_action")
+                    .remove("pending_agent_requested_at").apply()
+                speakAndResume(if (expired) "सुरक्षिततेसाठी जुनी कृती-विनंती रद्द केली आहे." else "ठीक आहे सर, कृती रद्द केली.")
+                return
+            }
+            if (yes) {
+                val savedGoal = pendingAgentGoal
+                val savedStep = callPrefs.getInt("pending_agent_step", 0)
+                val savedHistory = try {
+                    val array = JSONArray(callPrefs.getString("pending_agent_history", "[]") ?: "[]")
+                    MutableList(array.length()) { index -> array.optString(index) }
+                } catch (_: Exception) { mutableListOf() }
+                callPrefs.edit().remove("pending_agent_goal").remove("pending_agent_step")
+                    .remove("pending_agent_history").remove("pending_agent_action")
+                    .remove("pending_agent_requested_at").apply()
+                speakAndResume("ठीक आहे सर, पुष्टी मिळाली. कृती सुरू करते.")
+                Thread { runAgentLoop(savedGoal, savedStep, savedHistory) }.start()
+                return
+            }
+            callPrefs.edit().remove("pending_agent_goal").remove("pending_agent_step")
+                .remove("pending_agent_history").remove("pending_agent_action")
+                .remove("pending_agent_requested_at").apply()
+            speakAndResume("पुष्टी स्पष्ट मिळाली नाही, त्यामुळे कृती केली नाही.")
+            return
+        }
+
         if (isFinancialOrCredentialRequest(goal)) {
             recordActionOutcome(goal, "blocked", "Financial or credential safety gate")
             speakAndResume("माफ करा सर, सुरक्षिततेसाठी मी UPI, बँक व्यवहार, पैसे पाठवणे, PIN किंवा OTP संबंधित कृती करू शकत नाही.")
@@ -764,6 +799,41 @@ class PhoneAccessibilityService : AccessibilityService() {
             val idx = obj.optInt("nodeIndex", -1)
             val text = obj.optString("text", "")
             val reply = obj.optString("reply", "")
+
+            // Fail closed on unknown model actions and gate consequential screen actions.
+            val actionIntent = when (action) {
+                "open_app" -> com.jarvis.ai.core.AssistantIntent.OPEN_APP
+                "click" -> com.jarvis.ai.core.AssistantIntent.TAP
+                "type" -> com.jarvis.ai.core.AssistantIntent.TYPE_TEXT
+                "sms" -> com.jarvis.ai.core.AssistantIntent.SEND_SMS
+                "call" -> com.jarvis.ai.core.AssistantIntent.CALL_CONTACT
+                "uninstall" -> com.jarvis.ai.core.AssistantIntent.UNINSTALL_APP
+                "scroll", "scroll_back", "back", "home", "done" -> com.jarvis.ai.core.AssistantIntent.CHAT
+                else -> com.jarvis.ai.core.AssistantIntent.UNKNOWN
+            }
+            val proposed = com.jarvis.ai.core.AssistantCommand(
+                intent = actionIntent, target = target, text = text
+            )
+            if (!AssistantPolicy.isAllowed(proposed)) {
+                releaseCapturedNodes()
+                recordActionOutcome(goal, "blocked", "Action Engine policy rejected model action: $action")
+                speakAndResume("सुरक्षिततेसाठी ही कृती नाकारली आहे.")
+                return
+            }
+            if (AssistantPolicy.requiresConfirmation(actionIntent, target, text)) {
+                val prefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
+                val historyJson = JSONArray().apply { history.forEach { put(it) } }
+                prefs.edit()
+                    .putString("pending_agent_goal", goal)
+                    .putInt("pending_agent_step", step)
+                    .putString("pending_agent_history", historyJson.toString())
+                    .putString("pending_agent_action", "$action:$target")
+                    .putLong("pending_agent_requested_at", System.currentTimeMillis())
+                    .apply()
+                releaseCapturedNodes()
+                speakAndResume("सर, पुढची कृती $action आहे: ${target.take(80)}. पुढे जाऊ का? हो किंवा नाही सांगा. ६० सेकंदांत उत्तर द्या.")
+                return
+            }
 
             // A phone call may begin while Gemini is responding. Do not execute
             // the stale screen action after the call has taken audio focus.
