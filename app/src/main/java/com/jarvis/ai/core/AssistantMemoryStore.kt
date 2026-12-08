@@ -271,13 +271,13 @@ class AssistantMemoryStore(context: Context) :
                     it.title.lowercase().contains(needle) ||
                     needle.contains(it.title.lowercase()))
         } ?: return null
-        val safeTime = dueTime?.takeIf { Regex("""^([01]\\d|2[0-3]):[0-5]\\d$""").matches(it) }
+        val safeTime = dueTime?.takeIf { Regex("""^([01]\d|2[0-3]):[0-5]\d$""").matches(it) }
         val safePriority = priority?.takeIf { it in setOf("high", "normal", "low") }
         if (safeTime == null && safePriority == null) return null
         var details = match.details
         if (safeTime != null) {
-            details = if (Regex("""due_time=\\d{2}:\\d{2}""").containsMatchIn(details)) {
-                details.replace(Regex("""due_time=\\d{2}:\\d{2}"""), "due_time=$safeTime")
+            details = if (Regex("""due_time=\d{2}:\d{2}""").containsMatchIn(details)) {
+                details.replace(Regex("""due_time=\d{2}:\d{2}"""), "due_time=$safeTime")
             } else "$details; due_time=$safeTime"
         }
         if (safePriority != null) {
