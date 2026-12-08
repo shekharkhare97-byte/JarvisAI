@@ -237,11 +237,20 @@ class AssistantPlannerTest {
     fun voiceBrainContextRequiresHonestLiveLookupForCurrentFacts() {
         val current = AssistantPlanner.voiceBrainContext("Aajcha gold rate kay aahe?")
         assertTrue(current.contains("LIVE LOOKUP REQUIRED"))
-        assertTrue(current.contains("No retrieved web results"))
-        assertTrue(current.contains("Do not pretend to have searched"))
+        assertTrue(current.contains("SEARCH AND VOICE INTEGRATION"))
+        assertTrue(current.contains("Google Search grounding"))
+        assertTrue(current.contains("If the tool is unavailable or returns no sources"))
+        assertTrue(current.contains("never pretend to have searched"))
 
         val ordinary = AssistantPlanner.voiceBrainContext("Explain photosynthesis")
         assertFalse(ordinary.contains("LIVE LOOKUP REQUIRED"))
+    }
+
+    @Test
+    fun explicitRomanMarathiInternetSearchRequestsRequireGrounding() {
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Internet var shodh ghe ani mala mahiti sang"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Google var shodh ghe"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("मला वेबवर शोधून सांग"))
     }
 
     @Test

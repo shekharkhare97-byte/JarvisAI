@@ -61,7 +61,7 @@ object AssistantPlanner {
         val explicit = listOf(
             "search", "look up", "find sources", "research", "latest",
             "right now", "news", "price today", "recent update", "compare sources",
-            "web var shodh", "shodhun sang", "taji mahiti", "aajchi batmi", "sadhyachi mahiti",
+            "web var shodh", "internet var shodh", "google var shodh", "shodhun sang", "shodh ghe", "taji mahiti", "aajchi batmi", "sadhyachi mahiti",
             "atta chi mahiti", "latest update sang", "aajche news", "abhi ki khabar",
             "taaza update", "nayi jankari", "वेबवर शोध", "शोधून सांग", "ताजी माहिती",
             "आजची बातमी", "सध्याची माहिती", "आत्ताची माहिती", "नवीन अपडेट"
@@ -104,7 +104,7 @@ object AssistantPlanner {
             appendLine("Answer the actual question directly. For uncertain facts, state uncertainty; never fabricate details, sources, searches, or completed actions.")
             if (needsLiveLookup) {
                 appendLine("LIVE LOOKUP REQUIRED: this request depends on current or researched information.")
-                appendLine("No retrieved web results are attached to this voice request. Do not pretend to have searched or state a current result as verified; ask the user to use the Search feature or explain that a live lookup is needed.")
+                appendLine("SEARCH AND VOICE INTEGRATION: the caller may attach Google Search grounding to this same Gemini request. Use retrieved grounding results when they are actually present, cite their provided titles and URLs, and distinguish them from model knowledge. If the tool is unavailable or returns no sources, say live verification is unavailable; never pretend to have searched.")
             }
             if (domains.any { it in setOf("MEDICINE_AND_CLINICAL_HEALTH", "AYURVEDA_AND_PANCHAKARMA") }) {
                 appendLine("HEALTH SAFETY: distinguish traditional claims from clinical evidence; do not diagnose, prescribe medicines/doses, or promise cures. Flag urgent symptoms.")
