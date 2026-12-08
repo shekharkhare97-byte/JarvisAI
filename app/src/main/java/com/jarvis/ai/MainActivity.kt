@@ -1588,18 +1588,33 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
             s.contains("whatsapp") || s.contains("व्हॉट्सअॅप") -> openWhatsAppDraft(q)
-            s.contains("search") || s.contains("शोध") || s.contains("गुगल वर") -> {
-                val query = q.replace(Regex("(?i)google|search|शोधा?|गुगल वर"), " ").trim()
+            s.contains("search") || s.contains("शोध") || s.contains("गुगल वर") ||
+                s.contains("download") || s.contains("डाउनलोड") || s.contains("gallery मध्ये save") ||
+                s.contains("गॅलरीत सेव्ह") || s.contains("गॅलरी मध्ये सेव्ह") -> {
+                val query = q.replace(
+                    Regex("(?i)\\b(?:jarvis|google|search|search for|find|download|save|to gallery|in gallery|gallery)\\b|शोधा?|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|गॅलरीत|गॅलरी मध्ये|gallery मध्ये"),
+                    " "
+                ).replace(Regex("\\s+"), " ").trim()
                 if (query.isNotBlank()) {
-                    try {
-                        startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query))
-                        status.text = "WEB SEARCH OPENED"
-                        log("Opened web search for: $query")
-                    } catch (_: Exception) {
-                        val uri = android.net.Uri.parse("https://www.google.com/search?q=" + java.net.URLEncoder.encode(query, "UTF-8"))
-                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    val mode = when {
+                        Regex("(?i)\\b(video|videos|clip)\\b|व्हिडिओ|चित्रफीत").containsMatchIn(q) -> "videos"
+                        Regex("(?i)\\b(photo|photos|picture|pictures|image|images)\\b|फोटो|चित्र").containsMatchIn(q) -> "images"
+                        else -> "web"
                     }
-                } else speak("काय शोधायचे ते सांगा.")
+                    try {
+                        startActivity(Intent(this, JarvisSearchActivity::class.java).apply {
+                            putExtra(JarvisSearchActivity.EXTRA_QUERY, query)
+                            putExtra(JarvisSearchActivity.EXTRA_MODE, mode)
+                        })
+                        status.text = "JARVIS SEARCH OPENED"
+                        log("Opened in-app $mode search for: $query")
+                        speak("शोध सुरू केला आहे. योग्य फोटो किंवा फाइल निवडल्यावर डाउनलोडसाठी विचारेल.")
+                    } catch (e: Exception) {
+                        val message = "JARVIS Search उघडता आले नाही: ${e.message ?: "त्रुटी"}"
+                        aiResponse.text = message
+                        speak(message)
+                    }
+                } else speak("काय शोधायचे किंवा डाउनलोड करायचे ते सांगा.")
             }
             s.contains("आज मी कसा दिसतो") || s.contains("मी कसा दिसतो") ||
                 s.contains("मी कशी दिसते") || s.contains("माझा लुक") || s.contains("माझा फोटो बघ") ||
