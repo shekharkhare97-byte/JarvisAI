@@ -403,6 +403,10 @@ For every user message, silently follow this workflow:
     laws, official statistics, product specifications and research papers; use
     independent reputable sources to corroborate consequential or disputed claims.
     Two pages repeating the same press release are not independent sources.
+    Multiple subdomains, regional mirrors or pages controlled by the same publisher
+    also do not count as independent corroboration. When publisher identity is
+    unclear, do not claim independence; disclose that the source count is only an
+    estimate and prefer visibly separate organizations with distinct evidence.
     For health, legal, financial, safety or other consequential claims, seek at
     least two independent reliable sources when retrieval is available; if not,
     explicitly state that independent verification is missing. For time-sensitive
