@@ -21,6 +21,21 @@ class AssistantPolicyTest {
     }
 
     @Test
+    fun paymentAndCredentialVariantsAreBlockedAcrossLanguages() {
+        val riskyCommands = listOf(
+            AssistantCommand(AssistantIntent.CHAT, target = "wallet", text = "send money now"),
+            AssistantCommand(AssistantIntent.CHAT, target = "account", text = "money transfer"),
+            AssistantCommand(AssistantIntent.CHAT, text = "भुगतान करा"),
+            AssistantCommand(AssistantIntent.CHAT, text = "पैसे भेज दो"),
+            AssistantCommand(AssistantIntent.CHAT, text = "रक्कम पाठव"),
+            AssistantCommand(AssistantIntent.TYPE_TEXT, text = "CVV 123")
+        )
+        riskyCommands.forEach { command ->
+            assertFalse("Risky action must be blocked: ${command.text}", AssistantPolicy.isAllowed(command))
+        }
+    }
+
+    @Test
     fun consequentialActionsRequireConfirmation() {
         val intents = listOf(
             AssistantIntent.CALL_CONTACT,
