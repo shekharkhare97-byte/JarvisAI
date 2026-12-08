@@ -54,6 +54,15 @@ object AssistantPlanner {
      * Estimate independent publishers from URLs. Subdomains and www aliases
      * are grouped conservatively; this is a heuristic, not a public-suffix database.
      */
+    /** Use live search only when the request explicitly needs current or researched information. */
+    fun requiresGroundedSearch(prompt: String): Boolean {
+        val p = prompt.lowercase().trim()
+        if (p.isBlank()) return false
+        val explicit = listOf("search", "look up", "find sources", "research", "latest", "current", "today", "right now", "news", "price today", "वेबवर शोध", "शोधून सांग", "ताजी माहिती", "आजची बातमी", "सध्याची माहिती", "आत्ताची माहिती", "recent update", "compare sources")
+        val current = listOf("weather", "forecast", "stock price", "exchange rate", "election result", "match score", "schedule", "opening hours", "आज", "आत्ता", "सध्या", "नवीन नियम", "नवीन दर", "ताज्या घडामोडी")
+        return explicit.any { p.contains(it) } || current.any { p.contains(it) }
+    }
+
     fun countIndependentPublishers(sourceUrls: List<String>): Int {
         fun hostFor(rawUrl: String): String? = try {
             val raw = rawUrl.trim()
