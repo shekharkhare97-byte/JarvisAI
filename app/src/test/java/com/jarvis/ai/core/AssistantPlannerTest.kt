@@ -659,5 +659,16 @@ class AssistantPlannerTest {
         assertTrue(AssistantPlanner.knowledgeDomainHints("Help me build an app").contains("CODING_AND_APP_DEVELOPMENT"))
     }
 
+    @Test
+    fun unifiedBrainContextCoordinatesAllTenCapabilityAreasAndStatesBoundaries() {
+        val context = AssistantPlanner.voiceBrainContext("Mala photo baghun aajchi mahiti shodhun sang ani mag call kar")
+        listOf(
+            "INTENT AND REASONING", "KNOWLEDGE AND SEARCH", "IMAGE AND CAMERA",
+            "MEMORY", "MULTILINGUAL UNDERSTANDING", "VOICE CONVERSATION",
+            "PHONE AND APP CONTROL", "TASK EXECUTION", "SAFETY AND PRIVACY",
+            "VERIFICATION AND CONTINUITY", "do not create missing tools"
+        ).forEach { expected -> assertTrue("Missing brain rule: $expected", context.contains(expected, ignoreCase = true)) }
+    }
+
 
 }
