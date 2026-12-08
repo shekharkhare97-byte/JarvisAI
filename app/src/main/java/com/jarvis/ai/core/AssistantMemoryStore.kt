@@ -261,6 +261,34 @@ class AssistantMemoryStore(context: Context) :
         return match.copy(status = "completed")
     }
 
+    /** Update only explicitly supplied schedule fields on a pending daily task. */
+    fun updateDailyPlanItem(query: String, dueTime: String?, priority: String?): ActivityRecord? {
+        val needle = query.trim().lowercase()
+        if (needle.isBlank()) return null
+        val match = dailyPlanToday().firstOrNull {
+            it.status !in setOf("completed", "cancelled") &&
+                (it.title.lowercase() == needle ||
+                    it.title.lowercase().contains(needle) ||
+                    needle.contains(it.title.lowercase()))
+        } ?: return null
+        val safeTime = dueTime?.takeIf { Regex("""^([01]\\d|2[0-3]):[0-5]\\d$""").matches(it) }
+        val safePriority = priority?.takeIf { it in setOf("high", "normal", "low") }
+        if (safeTime == null && safePriority == null) return null
+        var details = match.details
+        if (safeTime != null) {
+            details = if (Regex("""due_time=\\d{2}:\\d{2}""").containsMatchIn(details)) {
+                details.replace(Regex("""due_time=\\d{2}:\\d{2}"""), "due_time=$safeTime")
+            } else "$details; due_time=$safeTime"
+        }
+        if (safePriority != null) {
+            details = if (Regex("""priority=(high|normal|low)""").containsMatchIn(details)) {
+                details.replace(Regex("""priority=(high|normal|low)"""), "priority=$safePriority")
+            } else "$details; priority=$safePriority"
+        }
+        updateTaskResult(match.id, details, "planned")
+        return match.copy(details = details, status = "planned")
+    }
+
     /** Cancel a matching pending checklist item without erasing its history. */
     fun cancelDailyPlanItem(query: String): ActivityRecord? {
         val needle = query.trim().lowercase()
