@@ -35,6 +35,7 @@ class JarvisSearchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
+        searchMode = intent.getStringExtra(EXTRA_MODE)?.takeIf { it in setOf("web", "images", "videos") } ?: "web"
         val initial = intent.getStringExtra(EXTRA_QUERY).orEmpty()
         if (initial.isNotBlank()) {
             searchInput.setText(initial)
@@ -219,5 +220,6 @@ class JarvisSearchActivity : Activity() {
 
     companion object {
         const val EXTRA_QUERY = "com.jarvis.ai.extra.SEARCH_QUERY"
+        const val EXTRA_MODE = "com.jarvis.ai.extra.SEARCH_MODE"
     }
 }
