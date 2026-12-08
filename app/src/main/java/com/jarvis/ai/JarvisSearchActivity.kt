@@ -30,9 +30,11 @@ class JarvisSearchActivity : Activity() {
     private lateinit var searchInput: EditText
     private lateinit var webView: WebView
     private var searchMode = "web"
+    private var searchProvider = "google"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        searchProvider = getSharedPreferences("jarvis_search", MODE_PRIVATE).getString("provider", "google") ?: "google"
         buildScreen()
         searchMode = intent.getStringExtra(EXTRA_MODE)?.takeIf { it in setOf("web", "images", "videos") } ?: "web"
         val initial = intent.getStringExtra(EXTRA_QUERY).orEmpty()
@@ -97,6 +99,28 @@ class JarvisSearchActivity : Activity() {
             }, LinearLayout.LayoutParams(0, 48, 1f))
         }
         root.addView(tabs)
+
+        val providerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf("Google" to "google", "DuckDuckGo" to "duckduckgo").forEach { (label, provider) ->
+            providerRow.addView(Button(this).apply {
+                text = if (searchProvider == provider) "✓ " + label else label
+                setOnClickListener {
+                    searchProvider = provider
+                    getSharedPreferences("jarvis_search", MODE_PRIVATE).edit().putString("provider", provider).apply()
+                    val selectedIndex = if (provider == "google") 0 else 1
+                    for (index in 0 until providerRow.childCount) {
+                        val button = providerRow.getChildAt(index) as? Button ?: continue
+                        val name = if (index == 0) "Google" else "DuckDuckGo"
+                        button.text = if (index == selectedIndex) "✓ " + name else name
+                    }
+                    performSearch(searchInput.text.toString())
+                }
+            }, LinearLayout.LayoutParams(0, 44, 1f))
+        }
+        root.addView(providerRow)
 
         val hint = TextView(this).apply {
             text = "फोटोवर थोडा वेळ दाबून ठेवा → Gallery मध्ये सेव्ह करा. इतर फाइल्स Downloads मध्ये जातील."
@@ -165,7 +189,7 @@ class JarvisSearchActivity : Activity() {
             Toast.makeText(this, "या प्रकारचा अश्लील मजकूर शोधणे JARVIS मध्ये बंद आहे.", Toast.LENGTH_LONG).show()
             return
         }
-        webView.loadUrl(JarvisSearchProviders.current().buildSearchUrl(query, searchMode))
+        webView.loadUrl(JarvisSearchProviders.current(searchProvider).buildSearchUrl(query, searchMode))
     }
 
     private fun askToDownload(url: String, contentDisposition: String?, mimeType: String?) {
