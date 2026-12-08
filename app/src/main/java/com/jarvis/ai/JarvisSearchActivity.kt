@@ -165,13 +165,7 @@ class JarvisSearchActivity : Activity() {
             Toast.makeText(this, "या प्रकारचा अश्लील मजकूर शोधणे JARVIS मध्ये बंद आहे.", Toast.LENGTH_LONG).show()
             return
         }
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val mode = when (searchMode) {
-            "images" -> "&tbm=isch"
-            "videos" -> "&tbm=vid"
-            else -> ""
-        }
-        webView.loadUrl("https://www.google.com/search?q=$encoded&safe=active$mode")
+        webView.loadUrl(JarvisSearchProviders.current().buildSearchUrl(query, searchMode))
     }
 
     private fun askToDownload(url: String, contentDisposition: String?, mimeType: String?) {
