@@ -1,12 +1,16 @@
 package com.jarvis.ai.core
 
-/** Parses only explicit daily-checklist commands; it does not create calendar alarms. */
+/** Parses explicit daily-checklist commands; times are labels, not scheduled alarms. */
 object DailyPlanCommand {
+    data class DailyTask(val title: String, val dueTime: String?, val priority: String)
+
     sealed class Request {
-        data class Add(val tasks: List<String>) : Request()
+        data class Add(val tasks: List<DailyTask>) : Request()
         object ListToday : Request()
         data class Complete(val task: String) : Request()
     }
+
+    private val timePattern = Regex("""(?i)(?:\\bat\\s*)?(\\d{1,2}):(\\d{2})(?:\\s*(am|pm))?(?:\\s*वाजता)?""")
 
     fun parse(message: String): Request? {
         val raw = message.trim()
@@ -28,8 +32,7 @@ object DailyPlanCommand {
         val completePrefix = completePrefixes.firstOrNull { lower.startsWith(it) }
         if (completePrefix != null) {
             val task = raw.substring(completePrefix.length).trim()
-            if (task.isNotBlank()) return Request.Complete(task)
-            return null
+            return task.takeIf { it.isNotBlank() }?.let { Request.Complete(it) }
         }
 
         val addPrefixes = listOf(
@@ -42,10 +45,65 @@ object DailyPlanCommand {
         val body = raw.substring(prefix.length).trim()
         if (body.isBlank()) return null
         val tasks = body.split(Regex("[,;\\n]+|\\s+आणि\\s+|\\s+and\\s+", RegexOption.IGNORE_CASE))
-            .map { it.trim().trim('-', '•', ' ') }
-            .filter { it.length >= 2 }
-            .distinctBy { it.lowercase() }
+            .mapNotNull(::parseTask)
+            .distinctBy { it.title.lowercase() }
             .take(10)
         return tasks.takeIf { it.isNotEmpty() }?.let { Request.Add(it) }
+    }
+
+    private fun parseTask(raw: String): DailyTask? {
+        var title = raw.trim().trim('-', '•', ' ')
+        if (title.length < 2) return null
+        val timeMatch = timePattern.find(title)
+        var dueTime: String? = null
+        if (timeMatch != null) {
+            var hour = timeMatch.groupValues[1].toIntOrNull() ?: return null
+            val minute = timeMatch.groupValues[2].toIntOrNull() ?: return null
+            val meridiem = timeMatch.groupValues[3].lowercase()
+            if (minute !in 0..59 || hour !in 0..23) return null
+            if (meridiem.isNotBlank()) {
+                if (hour !in 1..12) return null
+                if (meridiem == "am") hour = if (hour == 12) 0 else hour
+                if (meridiem == "pm") hour = if (hour == 12) 12 else hour + 12
+            }
+            dueTime = "%02d:%02d".format(hour, minute)
+            title = title.removeRange(timeMatch.range).trim()
+        }
+
+        val lower = title.lowercase()
+        val priority = when {
+            listOf("[high]", "urgent", "तातडीचे", "तातडीचं", "महत्त्वाचे", "महत्त्वाचं").any { lower.contains(it) } -> "high"
+            listOf("[low]", "low priority", "कमी प्राधान्य").any { lower.contains(it) } -> "low"
+            else -> "normal"
+        }
+        title = title
+            .replace(Regex("""(?i)\\[(high|low|normal)\\]"""), "")
+            .replace(Regex("""(?i)\\b(urgent|low priority)\\b"""), "")
+            .replace(Regex("""तातडीचे|तातडीचं|महत्त्वाचे|महत्त्वाचं|कमी प्राधान्य"""), "")
+            .trim().trim('-', '•', ' ')
+        return title.takeIf { it.length >= 2 }?.let { DailyTask(it.take(300), dueTime, priority) }
+    }
+
+    fun sortSaved(items: List<ActivityRecord>): List<ActivityRecord> =
+        items.sortedWith(compareBy<ActivityRecord> {
+            Regex("""due_time=(\\d{2}:\\d{2})""").find(it.details)?.groupValues?.get(1) ?: "99:99"
+        }.thenBy {
+            when (Regex("""priority=(high|normal|low)""").find(it.details)?.groupValues?.get(1)) {
+                "high" -> 0
+                "low" -> 2
+                else -> 1
+            }
+        }.thenBy { it.occurredAt })
+
+    fun displaySaved(item: ActivityRecord): String {
+        val time = Regex("""due_time=(\\d{2}:\\d{2})""").find(item.details)?.groupValues?.get(1)
+        val priority = Regex("""priority=(high|normal|low)""").find(item.details)?.groupValues?.get(1)
+        val tags = listOfNotNull(time, when (priority) {
+            "high" -> "तातडीचे"
+            "low" -> "कमी प्राधान्य"
+            else -> null
+        })
+        val status = if (item.status == "completed") "पूर्ण: " else "बाकी: "
+        return status + item.title + if (tags.isEmpty()) "" else " (" + tags.joinToString(" • ") + ")"
     }
 }
