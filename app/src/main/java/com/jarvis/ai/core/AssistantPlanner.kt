@@ -157,9 +157,10 @@ object AssistantPlanner {
         timeSensitive: Boolean
     ): KnowledgeConflictAssessment {
         val usable = claims.withIndex().filter {
+            val age = it.value.ageDays
             it.value.claim.isNotBlank() &&
                 it.value.independentSourceCount >= 0 &&
-                (it.value.ageDays == null || it.value.ageDays >= 0)
+                (age == null || age >= 0)
         }
         val distinct = usable.distinctBy {
             it.value.claim.trim().lowercase().replace(Regex("\\s+"), " ")
