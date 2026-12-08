@@ -517,4 +517,15 @@ class AssistantPlannerTest {
     }
 
 
+
+    @Test
+    fun domainRoutingDoesNotMatchEnglishWordsByAccidentalSubstrings() {
+        assertFalse(AssistantPlanner.knowledgeDomainHints("I am happy and I care about my appearance").contains("CODING_AND_APP_DEVELOPMENT"))
+        assertFalse(AssistantPlanner.knowledgeDomainHints("I care about my daily routine").contains("AUTOMOTIVE_AND_MAINTENANCE"))
+        assertFalse(AssistantPlanner.knowledgeDomainHints("The laptop is working").contains("MEDICINE_AND_CLINICAL_HEALTH"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Mala tap ani khokla aahe").contains("MEDICINE_AND_CLINICAL_HEALTH"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Help me build an app").contains("CODING_AND_APP_DEVELOPMENT"))
+    }
+
+
 }
