@@ -1791,10 +1791,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         geminiRequestInFlight = true
         saveChatTurn("You", prompt + if (imageUri != null) "  [फोटो जोडला]" else "")
-        // A clear user progress report updates the latest saved plan instead of opening a duplicate task.
+        // Explicit progress updates the saved plan; generic continuation resumes it without creating duplicate tasks.
         val progressUpdated = taskMemory.updateLatestPlanStepFromUser(prompt)
-        // Keep casual Q&A and plan-progress reports out of the new-task ledger.
-        val brainTurnId = if (!progressUpdated && com.jarvis.ai.core.AssistantPlanner.isActionableRequest(prompt)) {
+        val resumeExistingPlan = com.jarvis.ai.core.AssistantPlanner.isContinuationRequest(prompt) && taskMemory.hasOpenPlan()
+        // Keep casual Q&A, progress reports and resumptions out of the new-task ledger.
+        val brainTurnId = if (!progressUpdated && !resumeExistingPlan &&
+            com.jarvis.ai.core.AssistantPlanner.isActionableRequest(prompt)) {
             taskMemory.recordTask(
                 kind = "assistant_task",
                 title = prompt.take(280),
