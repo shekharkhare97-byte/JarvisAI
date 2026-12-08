@@ -362,7 +362,18 @@ class PhoneAccessibilityService : AccessibilityService() {
                     }
                     override fun onResults(results: Bundle?) {
                         val heard = bestBargeInHypothesis(results)
-                        interruptForBargeIn(heard, speechId)
+                        if (heard.isBlank() && bargeInTriggered && activeAgentSpeechId == speechId) {
+                            // Playback was stopped on a partial phrase, but Android
+                            // supplied no final transcript. Recover instead of leaving
+                            // the assistant silent with a stale active speech session.
+                            activeAgentSpeechId = null
+                            currentSpokenReply = ""
+                            pendingBargeInText = ""
+                            stopBargeInRecognizer()
+                            speakAndResume("माफ करा, तुमचं वाक्य पूर्ण ऐकू आलं नाही. कृपया पुन्हा सांगा.")
+                        } else {
+                            interruptForBargeIn(heard, speechId)
+                        }
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
                         val heard = bestBargeInHypothesis(partialResults)
