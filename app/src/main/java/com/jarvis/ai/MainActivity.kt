@@ -2092,10 +2092,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             lastFailure = failure
                             continue
                         }
+                        lastFailure = failure
+                        if (useGroundedSearch) break
                         throw failure
                     } catch (e: java.net.SocketTimeoutException) {
-                        // Do not wait through a second model after a slow response; return promptly.
+                        // Do not wait through a second model after a slow response; allow non-grounded fallback.
                         lastFailure = e
+                        if (useGroundedSearch) break
+                        throw e
+                    } catch (e: Exception) {
+                        lastFailure = e
+                        if (useGroundedSearch) break
                         throw e
                     } finally {
                         conn?.disconnect()
