@@ -134,6 +134,16 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun codingEngineRequiresInspectionTestsAndVerifiedResults() {
+        val rules = AssistantPlanner.operatingRules()
+        assertTrue(rules.contains("CODING ENGINE"))
+        assertTrue(rules.contains("Inspect the relevant files and call sites before editing"))
+        assertTrue(rules.contains("add or update focused tests"))
+        assertTrue(rules.contains("Never fabricate test output"))
+        assertTrue(rules.contains("remaining manual/device tests"))
+    }
+
+    @Test
     fun capabilityReviewSeparatesSourcePresenceFromRuntimeStatus() {
         val review = AssistantPlanner.capabilityReview()
         assertTrue(review.contains("SOURCE PRESENCE, NOT LIVE DEVICE STATUS"))
