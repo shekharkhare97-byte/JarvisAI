@@ -80,6 +80,15 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun clinicalHealthQuestionsRouteSeparatelyFromBiologyAndAyurveda() {
+        assertTrue(AssistantPlanner.knowledgeDomainHints("I have a fever and sore throat").contains("MEDICINE_AND_CLINICAL_HEALTH"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("मला ताप आणि डोकेदुखी आहे").contains("MEDICINE_AND_CLINICAL_HEALTH"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Explain diabetes medicine safely").contains("MEDICINE_AND_CLINICAL_HEALTH"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Explain ayurveda and panchkarma").contains("AYURVEDA_AND_PANCHAKARMA"))
+        assertFalse(AssistantPlanner.knowledgeDomainHints("Explain photosynthesis").contains("MEDICINE_AND_CLINICAL_HEALTH"))
+    }
+
+    @Test
     fun practicalKnowledgeDomainsRouteAcrossMarathiAndEnglish() {
         assertTrue(AssistantPlanner.knowledgeDomainHints("Teach me for my exam").contains("EDUCATION_AND_LEARNING"))
         assertTrue(AssistantPlanner.knowledgeDomainHints("Help me grow my small business").contains("BUSINESS_AND_ENTREPRENEURSHIP"))
