@@ -16,8 +16,8 @@ data class WorkTimeResult(
 }
 
 object WorkTimeCalculator {
-    private val timePattern = Regex("""(?<!\\d)(\\d{1,2}):(\\d{2})(?:\\s*(am|pm))?""", RegexOption.IGNORE_CASE)
-    private val breakPattern = Regex("""(?:break|ब्रेक)\\s*[:=]?\\s*(\\d{1,3})\\s*(?:min|mins|minutes|मिनिटे|मिनिट)?""", RegexOption.IGNORE_CASE)
+    private val timePattern = Regex("""(?<!\d)(\d{1,2}):(\d{2})(?:\s*(am|pm))?""", RegexOption.IGNORE_CASE)
+    private val breakPattern = Regex("""(?:break|ब्रेक)\s*[:=]?\s*(\d{1,3})\s*(?:min|mins|minutes|मिनिटे|मिनिट)?""", RegexOption.IGNORE_CASE)
 
     fun calculate(start: String, end: String, breakMinutes: Int = 0, standardWorkMinutes: Int = 480): WorkTimeResult? {
         val startMinutes = parseClock(start) ?: return null
