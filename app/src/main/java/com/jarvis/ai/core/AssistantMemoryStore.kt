@@ -539,11 +539,11 @@ class AssistantMemoryStore(context: Context) :
     fun clearPersonalNotes(): Int =
         writableDatabase.delete("activity_log", "kind=?", arrayOf("personal_note"))
 
-    /** Escape SQL LIKE metacharacters so a user's %, _ or \\ is searched literally. */
+    /** Escape SQL LIKE metacharacters so a user's %, _ or \ is searched literally. */
     private fun escapeLikeQuery(value: String): String =
-        value.replace("\\\\", "\\\\\\\\")
-            .replace("%", "\\\\%")
-            .replace("_", "\\\\_")
+        value.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
 
     fun deleteNotesMatching(query: String): Int {
         val needle = query.trim().take(100)
