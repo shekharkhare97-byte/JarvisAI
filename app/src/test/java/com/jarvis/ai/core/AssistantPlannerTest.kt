@@ -72,6 +72,15 @@ class AssistantPlannerTest {
         assertEquals(null, AssistantPlanner.parsePlanProgress("second thought, done"))
     }
 
+
+    @Test
+    fun negatedProgressIsNeverMarkedAsCompleted() {
+        assertEquals(null, AssistantPlanner.parsePlanProgress("Step 1 not done"))
+        assertEquals(null, AssistantPlanner.parsePlanProgress("dusra step ajun purna nahi"))
+        assertEquals(null, AssistantPlanner.parsePlanProgress("पहिला टप्पा पूर्ण नाही"))
+        assertEquals(null, AssistantPlanner.parsePlanProgress("Step 2 not started"))
+    }
+
     @Test
     fun blankInputIsNotActionable() {
         assertFalse(AssistantPlanner.isActionableRequest(""))
