@@ -35,6 +35,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val voiceCommandMemory by lazy { AssistantMemoryStore(this) }
     private var commandRecognizer: SpeechRecognizer? = null
     private var bargeInRecognizer: SpeechRecognizer? = null
+    @Volatile private var bargeInSpeechId: String? = null
     @Volatile private var currentSpokenReply: String = ""
     @Volatile private var bargeInTriggered = false
     @Volatile private var pendingBargeInText: String = ""
@@ -318,10 +319,15 @@ class PhoneAccessibilityService : AccessibilityService() {
             isPhoneCallCurrentlyActive()) return
         mainHandler.post {
             if (activeAgentSpeechId != speechId || bargeInTriggered) return@post
+            // Synthesis-start and playback-start callbacks belong to the same reply.
+            // Keep the existing listener across that transition; recreating it here
+            // can cut off the first words of an owner interruption.
+            if (bargeInSpeechId == speechId && bargeInRecognizer != null) return@post
             stopBargeInRecognizer()
             try {
                 val listener = SpeechRecognizer.createSpeechRecognizer(this)
                 bargeInRecognizer = listener
+                bargeInSpeechId = speechId
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
@@ -432,6 +438,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun stopBargeInRecognizer() {
         val old = bargeInRecognizer
         bargeInRecognizer = null
+        bargeInSpeechId = null
         try { old?.cancel() } catch (_: Exception) {}
         try { old?.destroy() } catch (_: Exception) {}
     }
