@@ -227,6 +227,7 @@ class AssistantPlannerTest {
         assertEquals("payment integration", AssistantPlanner.parseTaskRecallQuery("payment integration पर पिछला काम"))
         assertEquals("camera", AssistantPlanner.parseTaskRecallQuery("camera ke baare mein humne kya tay kiya"))
         assertEquals("", AssistantPlanner.parseTaskRecallQuery("आपण कुठे थांबलो होतो?"))
+        assertEquals("", AssistantPlanner.parseTaskRecallQuery("apan kuthe thamblo hoto?"))
         assertEquals(null, AssistantPlanner.parseTaskRecallQuery("तू कशी आहेस?"))
         assertEquals(null, AssistantPlanner.parseTaskRecallQuery("How does memory work?"))
     }
