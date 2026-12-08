@@ -1848,6 +1848,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     speak(answer)
                     return
                 }
+                is com.jarvis.ai.core.DailyPlanCommand.Request.Remove -> {
+                    val removed = taskMemory.cancelDailyPlanItem(daily.task)
+                    val answer = if (removed != null) {
+                        "'${removed.title}' हे काम आजच्या यादीतून रद्द केले."
+                    } else {
+                        "आजच्या यादीत ते प्रलंबित काम सापडले नाही. पूर्ण झालेली कामे रद्द केलेली नाहीत."
+                    }
+                    saveChatTurn("You", prompt)
+                    saveChatTurn("J.A.R.V.I.S", answer)
+                    status.text = "JARVIS • DAILY PLAN UPDATED"
+                    aiResponse.text = answer
+                    speak(answer)
+                    return
+                }
                 null -> Unit
             }
         }
