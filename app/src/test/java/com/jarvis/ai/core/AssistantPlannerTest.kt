@@ -118,6 +118,22 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun naturalInternetSearchCommandsKeepOnlyTheActualTopic() {
+        val roman = AssistantPlanner.parseSearchAction("Google var shodh ghe ani mala organic farming chi mahiti sang")
+        assertEquals("web", roman?.mode)
+        assertTrue(roman?.query?.contains("organic farming", ignoreCase = true) == true)
+        assertFalse(roman?.query?.contains("google", ignoreCase = true) == true)
+        assertFalse(roman?.query?.contains("sang", ignoreCase = true) == true)
+
+        val hindi = AssistantPlanner.parseSearchAction("Internet par search karo organic farming ke baare mein")
+        assertEquals("web", hindi?.mode)
+        assertTrue(hindi?.query?.contains("organic farming", ignoreCase = true) == true)
+
+        assertEquals(null, AssistantPlanner.parseSearchAction("What is Google?"))
+        assertEquals(null, AssistantPlanner.parseSearchAction("Explain how Google Search works"))
+    }
+
+    @Test
     fun webResearchIsIncludedInBrainDomainRouting() {
         assertTrue(AssistantPlanner.knowledgeDomainHints("Find reliable sources about solar energy").contains("WEB_SEARCH_AND_RESEARCH"))
         val roman = AssistantPlanner.parseSearchAction("mala moracha photo shodh")

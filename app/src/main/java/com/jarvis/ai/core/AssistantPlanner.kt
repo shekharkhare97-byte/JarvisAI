@@ -454,7 +454,7 @@ object AssistantPlanner {
         val lower = text.lowercase()
         if (Regex("""(?i)\b(what is|define|explain|samjhao|samjha|kaise samjhe)\b.*\bsearch engine\b|\bsearch engine\b.*\b(kaise kaam karta|kaise kaam karata)\b""").containsMatchIn(text)) return null
         val explicitSearchIntent = listOf(
-            "search for", "search ", "find ", "look up", "google", "download",
+            "search for", "search ", "find ", "look up", "google search", "search on google", "google var shodh", "google var shodhun", "internet var shodh", "internet var shodhun", "internet par search", "web var shodh", "download",
             "shodh", "shodha", "shodhun", "shodhून", "shodh kar", "shodhun de",
             "photo pahije", "photo dakhav", "image dakhav", "video dakhav", "videos dakhav", "video pahije", "videos pahije",
             "tasveer", "video dikhao", "photo dikhao",
@@ -484,8 +484,8 @@ object AssistantPlanner {
         }
         val download = listOf("download", "save", "gallery", "save kar", "download kar", "डाउनलोड", "सेव्ह", "जतन", "गॅलरी", "डाउनलोड करो", "सेव करो", "सेव कर", "सेव").any { lower.contains(it) }
         val cleaned = text
-            .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe|mala|majhyasathi|please|pahije|dakhav|de|sathi|var|mahiti|mujhe|dikhao|dikha|chahiye|ki|की|को|में|mein|me|se|par)\b"""), " ")
-            .replace(Regex("""shodh(?:a|un)?|shodhून|shodha?|shodhun|शोधून|शोधा?|शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये|मुझे|मला|दिखाओ|दिखा|दाखव|दाखवा|चाहिए|तस्वीर|वीडियो|फोटो दिखाओ|फोटो दाखव|फोटो दाखवा|चित्र दाखव|चित्र दाखवा|व्हिडिओ दाखव|व्हिडिओ दाखवा|सेव करो|सेव कर|डाउनलोड करो"""), " ")
+            .replace(Regex("""(?i)\b(jarvis|google|internet|web|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|ghe|ghya|madhe|mala|majhyasathi|please|pahije|dakhav|de|dakhva|sathi|var|mahiti|sang|batao|bata|mujhe|dikhao|dikha|chahiye|kya|hai|ahe|aahe|ani|chi|cha|che|ki|की|को|में|mein|me|se|par)\b"""), " ")
+            .replace(Regex("""shodh(?:a|un)?|shodhून|shodha?|shodhun|शोधून|शोधा?|शोध|इंटरनेटवर शोध|गुगलवर शोध|गुगल वर शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये|मुझे|मला|दिखाओ|दिखा|दाखव|दाखवा|चाहिए|तस्वीर|वीडियो|फोटो दिखाओ|फोटो दाखव|फोटो दाखवा|चित्र दाखव|चित्र दाखवा|व्हिडिओ दाखव|व्हिडिओ दाखवा|सेव करो|सेव कर|डाउनलोड करो"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
         if (cleaned.isBlank()) return SearchActionRequest("", mode, download, download && mode != "web")
