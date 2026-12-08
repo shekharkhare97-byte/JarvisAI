@@ -1801,9 +1801,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val added = daily.tasks.mapNotNull { task ->
                         taskMemory.addDailyPlanItem(task.title, task.dueTime, task.priority).takeIf { it > 0L }?.let { task }
                     }
+                    var reminderCount = 0
                     added.forEach { task ->
                         val saved = taskMemory.dailyPlanToday().lastOrNull { it.title == task.title && it.status == "planned" }
-                        if (saved != null) DailyPlanReminder.schedule(this, saved.id, saved.title, task.dueTime)
+                        if (saved != null && DailyPlanReminder.schedule(this, saved.id, saved.title, task.dueTime)) reminderCount++
                     }
                     val answer = if (added.isEmpty()) {
                         "ही कामे जतन करता आली नाहीत. कृपया पुन्हा सांगा."
@@ -1812,7 +1813,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             added.map { task ->
                                 task.title + (task.dueTime?.let { " • $it" } ?: "") +
                                     (if (task.priority == "high") " • तातडीचे" else "")
-                            }.joinToString("، ") + "।"
+                            }.joinToString("، ") + "।" +
+                            when {
+                                added.none { it.dueTime != null } -> ""
+                                !DailyPlanReminder.hasNotificationPermission(this) -> " रिमाइंडरसाठी Notifications permission द्या."
+                                reminderCount > 0 -> " वेळेवर आठवण देण्यासाठी नोटिफिकेशन सेट केले."
+                                else -> " दिलेली वेळ निघून गेली असल्यास पुढील वेळ ठेवा."
+                            }
                     }
                     saveChatTurn("You", prompt)
                     saveChatTurn("J.A.R.V.I.S", answer)
