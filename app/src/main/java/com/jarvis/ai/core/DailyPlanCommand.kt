@@ -59,7 +59,7 @@ object DailyPlanCommand {
             val separator = body.indexOf('=')
             if (separator <= 0) return null
             val task = body.substring(0, separator).trim()
-            val updated = parseTask(body.substring(separator + 1).trim())
+            val updated = parseTask("task " + body.substring(separator + 1).trim())
             if (task.isBlank() || updated == null) return null
             return Request.Update(task, updated.dueTime, updated.priority.takeIf { it != "normal" })
         }
