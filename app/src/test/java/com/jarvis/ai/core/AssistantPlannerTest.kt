@@ -153,6 +153,35 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun voiceBrainContextRoutesInterdisciplinaryQuestionsAndAddsHealthSafety() {
+        val context = AssistantPlanner.voiceBrainContext("Ayurveda ani fitness workout plan sang")
+        assertTrue(context.contains("AYURVEDA_AND_PANCHAKARMA"))
+        assertTrue(context.contains("FITNESS_AND_WELLNESS"))
+        assertTrue(context.contains("traditional claims"))
+        assertTrue(context.contains("native script"))
+    }
+
+    @Test
+    fun voiceBrainContextRequiresHonestLiveLookupForCurrentFacts() {
+        val current = AssistantPlanner.voiceBrainContext("Aajcha gold rate kay aahe?")
+        assertTrue(current.contains("LIVE LOOKUP REQUIRED"))
+        assertTrue(current.contains("No retrieved web results"))
+        assertTrue(current.contains("Do not pretend to have searched"))
+
+        val ordinary = AssistantPlanner.voiceBrainContext("Explain photosynthesis")
+        assertFalse(ordinary.contains("LIVE LOOKUP REQUIRED"))
+    }
+
+    @Test
+    fun voiceBrainContextAddsDefensiveCyberAndFinancialBoundaries() {
+        val cyber = AssistantPlanner.voiceBrainContext("Teach me cybersecurity")
+        assertTrue(cyber.contains("CYBER SAFETY"))
+        val finance = AssistantPlanner.voiceBrainContext("Explain savings and tax")
+        assertTrue(finance.contains("FINANCIAL SAFETY"))
+        assertTrue(finance.contains("never perform payments"))
+    }
+
+    @Test
     fun romanizedMarathiSearchCommandsRouteToImagesAndVideos() {
         val photo = AssistantPlanner.parseSearchAction("Jarvis mala moracha photo shodhun de")
         assertEquals("images", photo?.mode)
