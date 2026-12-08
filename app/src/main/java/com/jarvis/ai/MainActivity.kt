@@ -939,9 +939,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun analyzeSelectedPhoto(uri: Uri) {
         val prompt = when (voiceLanguage) {
-            "hi-IN" -> "इस फोटो का ध्यान से विश्लेषण करें। दिखाई देने वाली वस्तुओं, सब्ज़ियों या फलों के नाम और उनकी स्थिति बताएं। जो स्पष्ट नहीं है उसका अनुमान न लगाएं।"
-            "en-IN" -> "Carefully analyze this photo. Identify visible objects, vegetables or fruits and describe their condition. Do not guess about anything unclear."
-            else -> "या फोटोचे काळजीपूर्वक निरीक्षण करा. दिसणाऱ्या वस्तू, भाज्या किंवा फळांची नावे आणि त्यांची स्थिती सांगा. जे स्पष्ट दिसत नाही त्याबद्दल अंदाज बांधू नका."
+            "hi-IN" -> "इस फोटो का ध्यान से विश्लेषण करें। पहले साफ़ दिखाई देने वाली चीज़ों का वर्णन करें। यदि कोई व्यक्ति दिखता है, तो केवल दिखाई देने वाली गैर-संवेदनशील बातें जैसे कपड़े, रंगों का मेल, ग्रूमिंग, पोज़ और रोशनी पर विनम्र व उपयोगी सुझाव दें। सब्ज़ियों, फलों और अन्य वस्तुओं को भी पहचानें जहाँ स्पष्ट हों। पहचान, उम्र, स्वास्थ्य, व्यक्तित्व या संवेदनशील गुणों का अनुमान न लगाएं। जो स्पष्ट नहीं है उसके बारे में साफ़ बताएं।"
+            "en-IN" -> "Carefully analyze this photo. Describe clearly visible things first. If a person is visible, give kind, useful feedback only on non-sensitive visible presentation such as clothing, color coordination, grooming, pose and lighting. Also identify vegetables, fruits and other objects when clear. Do not infer identity, age, health, personality or sensitive traits. State clearly what is uncertain."
+            else -> "या फोटोचे काळजीपूर्वक निरीक्षण करा. आधी स्पष्ट दिसणाऱ्या गोष्टी सांगा. एखादी व्यक्ती दिसत असल्यास कपडे, रंगसंगती, ग्रूमिंग, पोझ आणि प्रकाशयोजना यांसारख्या फक्त दिसणाऱ्या, असंवेदनशील बाबींवर नम्र आणि उपयोगी अभिप्राय द्या. भाज्या, फळे आणि इतर वस्तू स्पष्ट दिसत असल्यास ओळखा. व्यक्तीची ओळख, वय, आरोग्य, स्वभाव किंवा संवेदनशील गुणांचा अंदाज बांधू नका. जे स्पष्ट नाही ते स्पष्टपणे सांगा."
         }
         aiResponse.text = when (voiceLanguage) { "hi-IN" -> "फोटो का विश्लेषण हो रहा है..."; "en-IN" -> "Analyzing photo..."; else -> "फोटोचे विश्लेषण सुरू आहे..." }
         status.text = when (voiceLanguage) { "hi-IN" -> "GEMINI AI • फोटो का विश्लेषण"; "en-IN" -> "GEMINI AI • ANALYZING PHOTO"; else -> "GEMINI AI • फोटो विश्लेषण" }
