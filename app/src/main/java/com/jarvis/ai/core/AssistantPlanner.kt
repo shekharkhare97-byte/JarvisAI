@@ -262,6 +262,44 @@ object AssistantPlanner {
         return actionPatterns.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(text) }
     }
 
+    /**
+     * Parse explicit requests to recall saved work. Returns null for ordinary
+     * conversation and an empty query when the user asks for the latest history.
+     */
+    fun parseTaskRecallQuery(message: String): String? {
+        val text = message.trim()
+        if (text.isBlank()) return null
+        val phrases = listOf(
+            "काम शोधा", "काम शोध", "मागचे काम", "आधीचे काम", "जुने काम",
+            "आपण कुठे थांबलो", "आपण कुठे पोहोचलो", "मागच्या वेळी कुठे होतो",
+            "मागे काय ठरवलं", "आपण काय ठरवलं", "मागचं काम पुढे",
+            "आठवण करून दे", "मला आठवण करून दे",
+            "apan kuthe thamblo", "magchya veli kuthe hoto", "apan kay tharavla",
+            "maghe kay tharavla", "athvan karun de", "magche kaam", "adhiche kaam",
+            "pichhla kaam", "pichhle kaam", "hum kahan ruke the", "hum kahan ruke",
+            "pichli baar kahan the", "humne kya tay kiya", "mujhe yaad dila do",
+            "mera kaam dhundo", "mera kaam khojo",
+            "पिछला काम", "पिछले काम", "हम कहाँ रुके थे", "हम कहाँ रुके",
+            "पिछली बार कहाँ थे", "हमने क्या तय किया", "मुझे याद दिलाओ", "मेरा काम खोजो",
+            "search tasks", "search my work", "find my task", "previous task",
+            "what did i do about", "what work did i do", "where did we leave off",
+            "where were we", "what did we decide", "remind me what we"
+        )
+        val matched = phrases.filter { text.contains(it, ignoreCase = true) }
+        if (matched.isEmpty()) return null
+        var query = text.replace(Regex("(?i)^jarvis[, ]*"), "")
+        matched.sortedByDescending { it.length }.forEach { phrase ->
+            query = query.replace(phrase, " ", ignoreCase = true)
+        }
+        query = query.replace(
+            Regex("(?i)\\b(please|jarvis|about|the|we|were|last time|continue|mera|mere|ka|ki|ke|kya|batao|dhundo|khojo)\\b"),
+            " "
+        ).replace(Regex("[,;:!?]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return query
+    }
+
     /** Detect explicit requests to resume an already saved plan. */
     fun isContinuationRequest(message: String): Boolean {
         val text = message.lowercase().trim()
