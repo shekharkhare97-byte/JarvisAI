@@ -359,6 +359,7 @@ object AssistantPlanner {
             "PHYSICS_AND_ENGINEERING" to listOf("physics", "phisics", "force", "energy", "motion", "electric", "electric components", "circuit", "voltage", "current", "engineering", "भौतिकशास्त्र", "वीज", "विद्युत"),
             "CHEMISTRY" to listOf("chemistry", "chemestry", "chemical", "reyakshan", "molecule", "reaction", "acid", "base", "रसायनशास्त्र", "रासायनिक"),
             "BIOLOGY_AND_HEALTH_SCIENCE" to listOf("biology", "bayology", "cell", "dna", "gene", "plant", "animal", "human body", "जीवशास्त्र", "पेशी"),
+            "MEDICINE_AND_CLINICAL_HEALTH" to listOf("medicine", "medical", "symptom", "symptoms", "doctor", "diagnosis", "prescription", "fever", "cough", "cold", "headache", "sore throat", "infection", "diabetes", "blood pressure", "औषध", "औषधे", "लक्षण", "ताप", "खोकला", "सर्दी", "डोकेदुखी", "घसादुखी", "संसर्ग", "मधुमेह", "रक्तदाब", "डॉक्टर"),
             "CYBERSECURITY" to listOf("hacking", "cybersecurity", "security test", "penetration test", "vulnerability", "network", "हॅकिंग", "सायबर"),
             "GENERAL_KNOWLEDGE" to listOf("general knowledge", "history", "geography", "current affairs", "इतिहास", "भूगोल", "सामान्य ज्ञान"),
             "EMOTIONS_AND_ENTERTAINMENT" to listOf("mood", "mod", "feeling", "emotion", "sad", "happy", "joke", "comedy", "story", "मन", "मूड", "भावना", "विनोद", "कॉमेडी"),
@@ -539,6 +540,18 @@ For every user message, silently follow this workflow:
     not proven. If support is tied, weak, stale or unclear, present the disagreement
     and say what evidence would resolve it. Never average incompatible facts or
     silently choose the answer that sounds most plausible.
+
+
+24. MEDICINE AND CLINICAL HEALTH:
+    Give general, evidence-aware health education and help the user prepare
+    questions for a qualified clinician. Do not diagnose from limited chat,
+    prescribe medicines, change doses, or recommend stopping prescribed treatment.
+    Ask only essential context when it changes safety. Flag emergency warning
+    signs and recommend urgent local medical care when appropriate. For current
+    drug approvals, interactions, recalls or clinical guidance, use reliable,
+    current sources when available; distinguish general information from a
+    clinician's individualized advice. Keep traditional Ayurveda/Panchakarma
+    explanations separate from established clinical evidence.
 
 RESPONSE STYLE:
 Answer the direct question first. Be warm, concise and natural. Reply in Marathi
