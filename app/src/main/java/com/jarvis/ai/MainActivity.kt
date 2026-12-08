@@ -2110,10 +2110,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     saveChatTurn("JARVIS", answer)
                     if (brainTurnId > 0L) {
                         // Persist concise numbered/bulleted plan items so a later turn can resume them.
-                        val planSteps = answer.lineSequence().mapNotNull { line ->
-                            Regex("""^\\s*(?:\\d+[.)]|[-*])\\s+(.+)$""")
-                                .find(line)?.groupValues?.getOrNull(1)?.trim()
-                        }.filter { it.length in 4..300 }.take(10).toList()
+                        val planSteps = com.jarvis.ai.core.AssistantPlanner.extractPlanSteps(answer)
                         val savedSteps = taskMemory.savePlanSteps(brainTurnId, planSteps)
                         val taskStatus = if (savedSteps > 0) "planned" else "answered"
                         val outcome = if (savedSteps > 0) {
