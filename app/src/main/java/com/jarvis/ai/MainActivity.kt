@@ -213,6 +213,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         GeminiCloudVoice.warmUp(applicationContext)
         deviceStatusHandler.removeCallbacks(deviceStatusRefresh)
         updateDeviceStatus()
+        DailyPlanReminder.rescheduleToday(this)
         deviceStatusHandler.postDelayed(deviceStatusRefresh, 15_000L)
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
         val voiceModeEnabled = prefs.getBoolean("wake_word_enabled", false) ||
