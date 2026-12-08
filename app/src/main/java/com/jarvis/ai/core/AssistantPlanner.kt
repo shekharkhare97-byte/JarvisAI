@@ -27,6 +27,37 @@ object AssistantPlanner {
         return actionPatterns.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(text) }
     }
 
+    /**
+     * Parse only explicit numbered-step progress statements. Avoid broad
+     * substring matches that can mistake ordinary conversation for progress.
+     */
+    fun parsePlanProgress(message: String): PlanProgressUpdate? {
+        val text = message.lowercase().trim()
+        if (text.isBlank()) return null
+
+        val number = Regex("""(?:^|\\s)(?:step|टप्पा)\\s*(\\d+)(?:\\s|$)""")
+            .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val ordinalPatterns = listOf(
+            1 to Regex("""(?:^|[\\s,])(?:first|pahila|pahili|पहिला|पहिली)(?:$|[\\s,])"""),
+            2 to Regex("""(?:^|[\\s,])(?:second|dusra|dusri|दुसरा|दुसरी)(?:$|[\\s,])"""),
+            3 to Regex("""(?:^|[\\s,])(?:third|tisra|tisri|तिसरा|तिसरी)(?:$|[\\s,])""")
+        )
+        val order = number ?: ordinalPatterns.firstOrNull { it.second.containsMatchIn(text) }?.first
+            ?: return null
+        if (order !in 1..10) return null
+
+        val status = when {
+            Regex("""(?:\\b(done|complete|completed|finished)\\b|\\b(zala|zali|purna)\\b|झाला|झाली|पूर्ण)""")
+                .containsMatchIn(text) -> "completed"
+            Regex("""(?:\\b(blocked|stuck)\\b|\\b(adak)\\w*|अडकल|अडचण)""")
+                .containsMatchIn(text) -> "blocked"
+            Regex("""(?:\\b(start|started|in progress)\\b|\\b(chalu)\\b|सुरू|चालू)""")
+                .containsMatchIn(text) -> "in_progress"
+            else -> return null
+        }
+        return PlanProgressUpdate(order, status)
+    }
+
     fun operatingRules(): String = """
 JARVIS BRAIN — REASON / PLAN / ACT / VERIFY:
 For every user message, silently follow this workflow:
