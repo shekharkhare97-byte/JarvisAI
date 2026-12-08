@@ -7,6 +7,9 @@ package com.jarvis.ai.core
  * a repeatable plan/recall/safety/verification loop while Android remains the
  * only authority allowed to execute device actions.
  */
+
+data class PlanProgressUpdate(val order: Int, val status: String)
+
 object AssistantPlanner {
     /**
      * Keep ordinary conversation out of the unfinished-work ledger.
