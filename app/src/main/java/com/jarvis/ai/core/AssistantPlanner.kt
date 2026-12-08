@@ -292,7 +292,7 @@ object AssistantPlanner {
             query = query.replace(phrase, " ", ignoreCase = true)
         }
         query = query.replace(
-            Regex("(?i)\\b(please|jarvis|about|the|we|were|last time|continue|mera|mere|ka|ki|ke|kya|batao|dhundo|khojo)\\b"),
+            Regex("(?i)\\b(please|jarvis|about|the|we|were|last time|continue|mera|mere|ka|ki|ke|kya|batao|dhundo|khojo|var|baddal|shodh|shodha|शोध|शोधा|बद्दल|पर)\\b|के बारे में"),
             " "
         ).replace(Regex("[,;:!?]+"), " ")
             .replace(Regex("\\s+"), " ")
