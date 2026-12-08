@@ -540,6 +540,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     .remove("pending_agent_history").remove("pending_agent_action")
                     .remove("pending_agent_requested_at")
                     .putString("approved_agent_action", approvedAction)
+                    .putLong("approved_agent_action_at", System.currentTimeMillis())
                     .apply()
                 speakAndResume("ठीक आहे सर, पुष्टी मिळाली. कृती सुरू करते.")
                 Thread { runAgentLoop(savedGoal, savedStep, savedHistory) }.start()
@@ -810,10 +811,12 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
             val actionPrefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
             val actionKey = "$action:$target"
-            val previouslyApproved = actionPrefs.getString("approved_agent_action", null) == actionKey
-            if (previouslyApproved) {
-                actionPrefs.edit().remove("approved_agent_action").apply()
-            }
+            val approvedAt = actionPrefs.getLong("approved_agent_action_at", 0L)
+            val approvalAge = System.currentTimeMillis() - approvedAt
+            val previouslyApproved = actionPrefs.getString("approved_agent_action", null) == actionKey &&
+                approvedAt > 0L && approvalAge in 0..60_000L
+            // Approval is single-use and short-lived; never leave stale authorization behind.
+            actionPrefs.edit().remove("approved_agent_action").remove("approved_agent_action_at").apply()
             if (!previouslyApproved && AssistantPolicy.requiresConfirmation(actionIntent, target, text)) {
                 val prefs = actionPrefs
                 val historyJson = JSONArray().apply { history.forEach { put(it) } }
