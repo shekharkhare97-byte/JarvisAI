@@ -32,6 +32,13 @@ class DailyPlanCommandTest {
             (DailyPlanCommand.parse("काम पूर्ण झाले: बिल भरणे") as DailyPlanCommand.Request.Complete).task)
     }
 
+    @Test fun parsesExplicitDailyTaskRemoval() {
+        val result = DailyPlanCommand.parse("आजच्या यादीतून काढा: supplier ला फोन")
+            as DailyPlanCommand.Request.Remove
+        assertEquals("supplier ला फोन", result.task)
+        assertTrue(DailyPlanCommand.parse("remove task: check stock") is DailyPlanCommand.Request.Remove)
+    }
+
     @Test fun ignoresOrdinaryConversation() {
         assertEquals(null, DailyPlanCommand.parse("आज हवामान कसे आहे?"))
     }
