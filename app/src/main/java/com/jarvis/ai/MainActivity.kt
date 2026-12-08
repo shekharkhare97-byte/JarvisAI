@@ -2052,6 +2052,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val requestBody = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
                     put("contents", recentContents)
+                    val useGroundedSearch = com.jarvis.ai.core.AssistantPlanner.requiresGroundedSearch(prompt)
+                    if (useGroundedSearch) put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
                     put("generationConfig", JSONObject().put("temperature", 0.25).put("topP", 0.85).put("maxOutputTokens", 512))
                 }.toString().toByteArray(Charsets.UTF_8)
 
@@ -2110,12 +2112,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 }.trim()
                 if (answer.isBlank()) throw Exception("Gemini कडून उत्तर मिळाले नाही.")
+                val groundingChunks = candidates?.optJSONObject(0)?.optJSONObject("groundingMetadata")?.optJSONArray("groundingChunks")
+                val groundedSources = linkedMapOf<String, String>()
+                if (groundingChunks != null) for (i in 0 until groundingChunks.length()) {
+                    val source = groundingChunks.optJSONObject(i)?.optJSONObject("web") ?: continue
+                    val uri = source.optString("uri").trim()
+                    val title = source.optString("title").trim().ifBlank { "स्रोत" }
+                    if (uri.startsWith("https://") || uri.startsWith("http://")) groundedSources.putIfAbsent(uri, title)
+                }
+                val finalAnswer = if (useGroundedSearch && groundedSources.isNotEmpty())
+                    answer + "\n\nस्रोत:\n" + groundedSources.entries.take(6).joinToString("\n") { "• ${it.value}: ${it.key}" }
+                else if (useGroundedSearch) answer + "\n\nटीप: Google Search कडून पडताळता येणारे स्रोत मिळाले नाहीत; महत्त्वाची माहिती स्वतंत्रपणे तपासा."
+                else answer
                 runOnUiThread {
                     status.text = "GEMINI AI • RESPONSE READY"
                     if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Connected • Ready"; aiConnectionState.setTextColor(green) }
                     log("Gemini replied using $usedModel")
-                    aiResponse.text = answer
-                    saveChatTurn("JARVIS", answer)
+                    aiResponse.text = finalAnswer
+                    saveChatTurn("JARVIS", finalAnswer)
                     if (brainTurnId > 0L) {
                         // Persist concise numbered/bulleted plan items so a later turn can resume them.
                         val planSteps = com.jarvis.ai.core.AssistantPlanner.extractPlanSteps(answer)
@@ -2128,7 +2142,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         )
                         taskMemory.updateTaskResult(brainTurnId, assessment.detail, assessment.status)
                     }
-                    speak(answer)
+                    speak(finalAnswer)
                 }
             } catch (e: Exception) {
                 val message = when (e) {
