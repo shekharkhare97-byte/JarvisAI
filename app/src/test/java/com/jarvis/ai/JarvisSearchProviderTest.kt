@@ -8,36 +8,36 @@ class JarvisSearchProviderTest {
     private val duckDuckGo: JarvisSearchProvider = DuckDuckGoSearchProvider()
 
     @Test
-    fun webSearchUsesSafeSearchAndEncodedQuery() {
+    fun googleWebSearchUsesSafeSearchAndEncodedQuery() {
         assertEquals("https://www.google.com/search?q=solar+system&safe=active", google.buildSearchUrl("solar system", "web"))
     }
 
     @Test
-    fun imageAndVideoModesUseTheirOwnSearchVerticals() {
+    fun googleImageAndVideoModesUseTheirSearchVerticals() {
         assertEquals("https://www.google.com/search?q=peacock&safe=active&tbm=isch", google.buildSearchUrl("peacock", "images"))
         assertEquals("https://www.google.com/search?q=space+documentary&safe=active&tbm=vid", google.buildSearchUrl("space documentary", "videos"))
     }
 
     @Test
-    fun unknownModeFallsBackToWeb() {
+    fun unknownGoogleModeFallsBackToWeb() {
         assertEquals("https://www.google.com/search?q=weather&safe=active", google.buildSearchUrl("weather", "other"))
     }
 
     @Test
-    fun duckDuckGoProvidesSafeAlternateWebSearch() {
-        assertEquals("https://html.duckduckgo.com/html/?q=solar+system&kp=1", duckDuckGo.buildSearchUrl("solar system", "web"))
+    fun duckDuckGoWebSearchUsesSafeSearch() {
+        assertEquals("https://duckduckgo.com/?q=solar+system&kp=1", duckDuckGo.buildSearchUrl("solar system", "web"))
     }
 
     @Test
-    fun duckDuckGoUsesGoogleForImageAndVideoVerticals() {
-        assertEquals("https://www.google.com/search?q=peacock&safe=active&tbm=isch", duckDuckGo.buildSearchUrl("peacock", "images"))
-        assertEquals("https://www.google.com/search?q=space+documentary&safe=active&tbm=vid", duckDuckGo.buildSearchUrl("space documentary", "videos"))
+    fun duckDuckGoImageAndVideoModesStayOnDuckDuckGo() {
+        assertEquals("https://duckduckgo.com/?q=peacock&kp=1&iax=images&ia=images", duckDuckGo.buildSearchUrl("peacock", "images"))
+        assertEquals("https://duckduckgo.com/?q=space+documentary&kp=1&iax=videos&ia=videos", duckDuckGo.buildSearchUrl("space documentary", "videos"))
     }
 
     @Test
     fun providerSelectionDefaultsSafelyToGoogle() {
         assertEquals("https://www.google.com/search?q=test&safe=active", JarvisSearchProviders.current().buildSearchUrl("test", "web"))
-        assertEquals("https://html.duckduckgo.com/html/?q=test&kp=1", JarvisSearchProviders.current("duckduckgo").buildSearchUrl("test", "web"))
+        assertEquals("https://duckduckgo.com/?q=test&kp=1", JarvisSearchProviders.current("duckduckgo").buildSearchUrl("test", "web"))
         assertEquals("https://www.google.com/search?q=test&safe=active", JarvisSearchProviders.current("unknown").buildSearchUrl("test", "web"))
     }
 }
