@@ -9,6 +9,8 @@ package com.jarvis.ai.core
  */
 
 data class PlanProgressUpdate(val order: Int, val status: String)
+data class TaskResponseAssessment(val status: String, val detail: String)
+
 
 data class SearchActionRequest(
     val query: String,
@@ -19,6 +21,28 @@ data class SearchActionRequest(
 
 
 object AssistantPlanner {
+    /**
+     * Model wording is never execution evidence. Only a trusted executor result
+     * may move an action task to completed; a plan remains open until then.
+     */
+    fun assessTaskResponse(
+        planStepCount: Int,
+        hasVerifiedExecutorEvidence: Boolean
+    ): TaskResponseAssessment = when {
+        hasVerifiedExecutorEvidence -> TaskResponseAssessment(
+            "completed",
+            "A trusted executor returned a verifiable success result."
+        )
+        planStepCount > 0 -> TaskResponseAssessment(
+            "planned",
+            "A $planStepCount-step plan was saved; no verified execution result exists yet."
+        )
+        else -> TaskResponseAssessment(
+            "awaiting_execution",
+            "A response was generated, but no executable result or completion evidence was received."
+        )
+    }
+
     /**
      * Keep ordinary conversation out of the unfinished-work ledger.
      * This is deliberately conservative: a false negative is safer than
@@ -192,8 +216,13 @@ For every user message, silently follow this workflow:
 7. ACT: only use an actually available Android capability. If no executor or
    permission is available, explain the limitation and provide the safe handoff.
    Never claim a task has started or completed merely because you planned it.
-8. VERIFY: require a real tool/device result before saying success. If it fails,
-   identify the failure, preserve the user's data, and propose the next safe fix.
+8. VERIFY: treat model-generated text, a proposed plan, a claimed action, and a
+   search result as different from execution evidence. Require a trusted executor's
+   success response (or an explicit owner confirmation for a step the owner performed)
+   before marking work complete. Record what was attempted, the observable result,
+   remaining uncertainty and any failure. If evidence is absent, say "planned" or
+   "awaiting execution", never "completed". If it fails, preserve user data and
+   identify the smallest safe recovery step.
 9. LEARN: save only facts the user explicitly asks to remember and task metadata
    needed for continuity. Never save credentials, secrets, OTPs or payment data.
    When a preference changes, use the approved preference-change flow; do not
