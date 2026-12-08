@@ -926,7 +926,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (result != null) return result
 
                 val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
-                val rateLimited = lastApiError.startsWith("Gemini quota") ||
+                val rateLimited = lastApiError.contains("quota", ignoreCase = true) ||
+                    lastApiError.contains("rate limit", ignoreCase = true) ||
                     lastApiError.startsWith("Gemini प्रति-मिनिट") ||
                     lastApiError.startsWith("HTTP 429")
                 val transientServerError = lastApiError.startsWith("HTTP 500") ||
