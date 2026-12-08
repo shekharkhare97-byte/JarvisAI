@@ -187,10 +187,16 @@ class AssistantMemoryStore(context: Context) :
         val progress = AssistantPlanner.parsePlanProgress(message) ?: return false
         val order = progress.order
         val newStatus = progress.status
-        val parent = unfinishedTasks(30).firstOrNull {
-            it.kind == "assistant_task" && planStepsForTask(it.id).any { step -> step.order == order }
+        // Bind progress only to the newest open plan. Never let a step number
+        // accidentally modify an older, unrelated task that happens to use it.
+        val parent = unfinishedTasks(100).firstOrNull {
+            it.kind == "assistant_task" && planStepsForTask(it.id).any { step ->
+                step.status !in setOf("completed", "failed")
+            }
         } ?: return false
         val step = planStepsForTask(parent.id).firstOrNull { it.order == order } ?: return false
+        if (step.status == "completed" && newStatus == "in_progress") return false
+        if (step.status == newStatus) return false
         if (!updatePlanStep(step.id, newStatus)) return false
         val allSteps = planStepsForTask(parent.id)
         when {
