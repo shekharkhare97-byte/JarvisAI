@@ -531,13 +531,16 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (yes) {
                 val savedGoal = pendingAgentGoal
                 val savedStep = callPrefs.getInt("pending_agent_step", 0)
+                val approvedAction = callPrefs.getString("pending_agent_action", null)
                 val savedHistory = try {
                     val array = JSONArray(callPrefs.getString("pending_agent_history", "[]") ?: "[]")
                     MutableList(array.length()) { index -> array.optString(index) }
                 } catch (_: Exception) { mutableListOf() }
                 callPrefs.edit().remove("pending_agent_goal").remove("pending_agent_step")
                     .remove("pending_agent_history").remove("pending_agent_action")
-                    .remove("pending_agent_requested_at").apply()
+                    .remove("pending_agent_requested_at")
+                    .putString("approved_agent_action", approvedAction)
+                    .apply()
                 speakAndResume("ठीक आहे सर, पुष्टी मिळाली. कृती सुरू करते.")
                 Thread { runAgentLoop(savedGoal, savedStep, savedHistory) }.start()
                 return
@@ -805,8 +808,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                 speakAndResume("सुरक्षिततेसाठी ही कृती नाकारली आहे.")
                 return
             }
-            if (AssistantPolicy.requiresConfirmation(actionIntent, target, text)) {
-                val prefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
+            val actionPrefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
+            val actionKey = "$action:$target"
+            val previouslyApproved = actionPrefs.getString("approved_agent_action", null) == actionKey
+            if (previouslyApproved) {
+                actionPrefs.edit().remove("approved_agent_action").apply()
+            }
+            if (!previouslyApproved && AssistantPolicy.requiresConfirmation(actionIntent, target, text)) {
+                val prefs = actionPrefs
                 val historyJson = JSONArray().apply { history.forEach { put(it) } }
                 prefs.edit()
                     .putString("pending_agent_goal", goal)
