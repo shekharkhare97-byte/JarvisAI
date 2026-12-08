@@ -916,30 +916,37 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
         lastApiError = "No response from Gemini."
-        // Try the selected model first, then the supported low-latency Flash-Lite fallback.
+        // Keep the configured model first; use the current GA Flash model if it is
+        // unavailable, rate-limited, overloaded, or times out.
         val models = listOf(primary, "gemini-3.5-flash").distinct()
-        for (m in models) {
-            for (attempt in 0..0) {
-                val res = callGemini(apiKey, m, prompt)
-                if (res != null) return res
+        for (model in models) {
+            var attempt = 0
+            while (attempt < 2) {
+                val result = callGemini(apiKey, model, prompt)
+                if (result != null) return result
 
                 val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
-                val retryable = lastApiError.startsWith("HTTP 503") ||
+                val rateLimited = lastApiError.startsWith("Gemini quota") ||
+                    lastApiError.startsWith("Gemini प्रति-मिनिट") ||
+                    lastApiError.startsWith("HTTP 429")
+                val transientServerError = lastApiError.startsWith("HTTP 500") ||
                     lastApiError.startsWith("HTTP 502") ||
-                    lastApiError.startsWith("HTTP 504") ||
-                    lastApiError.startsWith("HTTP 500")
-                if (modelMissing) break
-                if (!retryable) return null
+                    lastApiError.startsWith("HTTP 503") ||
+                    lastApiError.startsWith("HTTP 504")
+                val timedOut = lastApiError.startsWith("Connection timed out")
+                if (modelMissing || rateLimited || timedOut) break
+                if (!transientServerError || attempt == 1) break
 
-                if (attempt < 1) {
-                    try { Thread.sleep(500L) } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        lastApiError = "Request cancelled."
-                        return null
-                    }
+                attempt++
+                try {
+                    Thread.sleep(300L)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    lastApiError = "Request cancelled."
+                    return null
                 }
             }
-            // If this model stayed overloaded or was not found, move to the fallback model.
+            // Do not repeat quota/time-out failures on the same model; try the fallback.
         }
         if (lastApiError.startsWith("MODEL_NOT_FOUND:")) {
             lastApiError = "No supported Gemini model responded. Check model availability in Google AI Studio."
