@@ -1795,6 +1795,60 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun askGemini(prompt: String, imageUri: Uri? = null) {
+        if (imageUri == null) {
+            when (val daily = com.jarvis.ai.core.DailyPlanCommand.parse(prompt)) {
+                is com.jarvis.ai.core.DailyPlanCommand.Request.Add -> {
+                    val added = daily.tasks.mapNotNull { task ->
+                        taskMemory.addDailyPlanItem(task).takeIf { it > 0L }?.let { task }
+                    }
+                    val answer = if (added.isEmpty()) {
+                        "ही कामे जतन करता आली नाहीत. कृपया पुन्हा सांगा."
+                    } else {
+                        "आजच्या यादीत ${added.size} कामे जतन केली: " +
+                            added.joinToString("، ") + "।"
+                    }
+                    saveChatTurn("You", prompt)
+                    saveChatTurn("J.A.R.V.I.S", answer)
+                    status.text = "JARVIS • DAILY PLAN SAVED OFFLINE"
+                    aiResponse.text = answer
+                    log("Saved ${added.size} daily checklist items locally")
+                    speak(answer)
+                    return
+                }
+                is com.jarvis.ai.core.DailyPlanCommand.Request.ListToday -> {
+                    val items = taskMemory.dailyPlanToday()
+                    val answer = if (items.isEmpty()) {
+                        "आजच्या कामांची यादी अजून तयार केलेली नाही."
+                    } else {
+                        "आजची कामे: " + items.sortedBy { it.occurredAt }.joinToString("। ") {
+                            (if (it.status == "completed") "पूर्ण: " else "बाकी: ") + it.title
+                        }
+                    }
+                    saveChatTurn("You", prompt)
+                    saveChatTurn("J.A.R.V.I.S", answer)
+                    status.text = "JARVIS • DAILY PLAN"
+                    aiResponse.text = answer
+                    speak(answer)
+                    return
+                }
+                is com.jarvis.ai.core.DailyPlanCommand.Request.Complete -> {
+                    val completed = taskMemory.completeDailyPlanItem(daily.task)
+                    val answer = if (completed != null) {
+                        "छान! '${completed.title}' हे काम पूर्ण म्हणून नोंदवले."
+                    } else {
+                        "आजच्या यादीत ते काम सापडले नाही. कामाचे नाव पुन्हा सांगा."
+                    }
+                    saveChatTurn("You", prompt)
+                    saveChatTurn("J.A.R.V.I.S", answer)
+                    status.text = "JARVIS • DAILY PLAN UPDATED"
+                    aiResponse.text = answer
+                    speak(answer)
+                    return
+                }
+                null -> Unit
+            }
+        }
+        // Work-hour arithmetic is deterministic and works offline; do not spend a
         // Work-hour arithmetic is deterministic and works offline; do not spend a
         // network/model request when the message contains an unambiguous shift.
         if (imageUri == null) {
