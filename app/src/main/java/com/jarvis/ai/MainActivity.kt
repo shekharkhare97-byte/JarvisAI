@@ -2120,9 +2120,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val title = source.optString("title").trim().ifBlank { "स्रोत" }
                     if (uri.startsWith("https://") || uri.startsWith("http://")) groundedSources.putIfAbsent(uri, title)
                 }
+                val sourceAudit = if (useGroundedSearch && groundedSources.isNotEmpty()) {
+                    val audit = com.jarvis.ai.core.AssistantPlanner.assessKnowledgeSources(
+                        sourceUrls = groundedSources.keys.toList(),
+                        ageDays = null,
+                        timeSensitive = true
+                    )
+                    val publisherCount = com.jarvis.ai.core.AssistantPlanner.countIndependentPublishers(groundedSources.keys.toList())
+                    "\\n\\nस्रोत-पडताळणी: अंदाजे स्वतंत्र प्रकाशक: $publisherCount. " +
+                        audit.notes.joinToString(" ")
+                } else ""
                 val finalAnswer = if (useGroundedSearch && groundedSources.isNotEmpty())
-                    answer + "\n\nस्रोत:\n" + groundedSources.entries.take(6).joinToString("\n") { "• ${it.value}: ${it.key}" }
-                else if (useGroundedSearch) answer + "\n\nटीप: Google Search कडून पडताळता येणारे स्रोत मिळाले नाहीत; महत्त्वाची माहिती स्वतंत्रपणे तपासा."
+                    answer + "\\n\\nस्रोत:\\n" + groundedSources.entries.take(6).joinToString("\\n") { "• ${it.value}: ${it.key}" } + sourceAudit
+                else if (useGroundedSearch) answer + "\\n\\nटीप: Google Search कडून पडताळता येणारे स्रोत मिळाले नाहीत; महत्त्वाची माहिती स्वतंत्रपणे तपासा."
                 else answer
                 runOnUiThread {
                     status.text = "GEMINI AI • RESPONSE READY"
