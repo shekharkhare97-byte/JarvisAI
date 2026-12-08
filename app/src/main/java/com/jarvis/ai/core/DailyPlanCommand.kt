@@ -8,6 +8,7 @@ object DailyPlanCommand {
         data class Add(val tasks: List<DailyTask>) : Request()
         object ListToday : Request()
         data class Complete(val task: String) : Request()
+        data class Remove(val task: String) : Request()
     }
 
     private val timePattern = Regex("""(?i)(?:\bat\s*)?(\d{1,2}):(\d{2})(?:\s*(am|pm))?(?:\s*वाजता)?""")
@@ -33,6 +34,17 @@ object DailyPlanCommand {
         if (completePrefix != null) {
             val task = raw.substring(completePrefix.length).trim()
             return task.takeIf { it.isNotBlank() }?.let { Request.Complete(it) }
+        }
+
+        val removePrefixes = listOf(
+            "आजच्या यादीतून काढा:", "आजची कामे रद्द करा:", "आजचं काम काढा:",
+            "remove today's task:", "remove task:", "delete task:",
+            "aajchya yadeetun kadha:"
+        )
+        val removePrefix = removePrefixes.firstOrNull { lower.startsWith(it) }
+        if (removePrefix != null) {
+            val task = raw.substring(removePrefix.length).trim()
+            return task.takeIf { it.isNotBlank() }?.let { Request.Remove(it) }
         }
 
         val addPrefixes = listOf(
