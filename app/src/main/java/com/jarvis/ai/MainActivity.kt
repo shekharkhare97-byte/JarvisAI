@@ -2108,7 +2108,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     searchFallbackUsed = true
                     val fallbackBody = JSONObject().apply {
                         put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put(
-                            "text", systemText + "\\nLIVE WEB SEARCH IS UNAVAILABLE FOR THIS REQUEST. Do not claim you searched the web, do not invent sources or current facts, and clearly say when current verification is unavailable."
+                            "text", systemText + "\nLIVE WEB SEARCH IS UNAVAILABLE FOR THIS REQUEST. Do not claim you searched the web, do not invent sources or current facts, and clearly say when current verification is unavailable."
                         ))))
                         put("contents", recentContents)
                         put("generationConfig", JSONObject().put("temperature", 0.25).put("topP", 0.85).put("maxOutputTokens", 512))
