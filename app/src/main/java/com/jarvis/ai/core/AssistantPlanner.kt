@@ -326,10 +326,10 @@ object AssistantPlanner {
             "search for", "search ", "find ", "look up", "google", "download",
             "shodh", "shodha", "shodhun", "shodhून", "shodh kar", "shodhun de",
             "photo pahije", "photo dakhav", "image dakhav", "video dakhav", "videos dakhav", "video pahije", "videos pahije",
-            "mujhe", "dikhao", "dikha", "tasveer", "chahiye", "video dikhao", "photo dikhao",
+            "tasveer", "video dikhao", "photo dikhao",
             "gallery", "mahiti shodh", "website shodh",
             "शोध", "शोधून", "शोधा", "गुगल वर", "डाउनलोड", "फोटो शोध",
-            "चित्र शोध", "माहिती शोध", "गॅलरी", "मुझे", "दिखाओ", "दिखा", "तस्वीर", "चाहिए", "वीडियो दिखाओ", "फोटो दिखाओ"
+            "चित्र शोध", "माहिती शोध", "गॅलरी", "तस्वीर", "वीडियो दिखाओ", "फोटो दिखाओ"
         ).any { lower.contains(it) }
         if (!hasSearchIntent) return null
 
