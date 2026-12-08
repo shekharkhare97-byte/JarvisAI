@@ -79,6 +79,17 @@ object AssistantPlanner {
         return PlanProgressUpdate(order, status)
     }
 
+    /** Extract concise ordered plan items from a model response for durable task continuity. */
+    fun extractPlanSteps(response: String): List<String> = response.lineSequence()
+        .mapNotNull { line ->
+            Regex("""^\\s*(?:\\d+[.)]|[-*])\\s+(.+)$""")
+                .find(line)?.groupValues?.getOrNull(1)?.trim()
+        }
+        .filter { it.length in 4..300 }
+        .distinctBy { it.lowercase() }
+        .take(10)
+        .toList()
+
     /** Lightweight topic routing hints; Gemini still interprets the full request. */
     fun knowledgeDomainHints(message: String): List<String> {
         val text = message.lowercase()
