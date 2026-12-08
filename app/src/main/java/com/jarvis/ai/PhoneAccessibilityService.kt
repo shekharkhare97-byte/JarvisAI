@@ -247,14 +247,42 @@ class PhoneAccessibilityService : AccessibilityService() {
         .trim()
 
     private fun buildAgentMemoryContext(): String {
-        return getSharedPreferences("jarvis_memories", MODE_PRIVATE)
+        val approvedNotes = getSharedPreferences("jarvis_memories", MODE_PRIVATE)
             .getStringSet("notes", emptySet())
             ?.map { it.trim() }
             ?.filter { it.isNotBlank() }
             ?.sorted()
             ?.take(20)
-            ?.joinToString("\n") { "- ${it.take(350)}" }
             .orEmpty()
+
+        // Bring the on-device task ledger into the actual Gemini context.
+        // Exclude raw voice-command transcripts and include titles/status only.
+        val openWork = runCatching {
+            voiceCommandMemory.unfinishedTasks(40)
+                .filter { it.kind in setOf("assistant_task", "daily_plan") }
+                .take(8)
+        }.getOrDefault(emptyList())
+        val openIds = openWork.map { it.id }.toSet()
+        val recentWork = runCatching {
+            voiceCommandMemory.recentTasks(40)
+                .filter { it.kind !in setOf("voice_command") && it.id !in openIds }
+                .take(6)
+        }.getOrDefault(emptyList())
+
+        return buildString {
+            if (approvedNotes.isNotEmpty()) {
+                appendLine("APPROVED NOTES:")
+                approvedNotes.forEach { appendLine("- ${it.take(350)}") }
+            }
+            if (openWork.isNotEmpty()) {
+                appendLine("OPEN WORK (newest first; continue only when the user asks):")
+                openWork.forEach { appendLine("- ${it.title.take(180)} [${it.status}]") }
+            }
+            if (recentWork.isNotEmpty()) {
+                appendLine("RECENT RECORDED WORK (context, not proof of completion):")
+                recentWork.forEach { appendLine("- ${it.title.take(180)} [${it.status}]") }
+            }
+        }.trim()
     }
 
     private fun speak(message: String) {
@@ -450,6 +478,31 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     fun executeGoal(goal: String) {
         val low = goal.lowercase().trim()
+
+        // Recall saved task history locally before recording this recall request.
+        val recallQuery = AssistantPlanner.parseTaskRecallQuery(goal)
+        if (recallQuery != null) {
+            val recalled = runCatching {
+                if (recallQuery.isBlank()) {
+                    val open = voiceCommandMemory.unfinishedTasks(40)
+                        .filter { it.kind != "voice_command" }
+                    if (open.isNotEmpty()) open else voiceCommandMemory.recentTasks(40)
+                        .filter { it.kind != "voice_command" }
+                } else {
+                    voiceCommandMemory.searchTasks(recallQuery, 40)
+                        .filter { it.kind != "voice_command" }
+                }
+            }.getOrDefault(emptyList())
+            if (recalled.isEmpty()) {
+                speakAndResume("सर, त्या कामाची जतन केलेली नोंद सापडली नाही.")
+            } else {
+                val summary = recalled.take(8).joinToString("\n") { item ->
+                    "- ${item.title.take(180)} — ${item.status}"
+                }
+                speakAndResume("सर, जतन केलेल्या कामांची नोंद अशी आहे:\n$summary")
+            }
+            return
+        }
         // Record voice requests locally with phone numbers masked. Never retain
         // the contents of banking, payment, PIN, password, or OTP requests.
         try {
