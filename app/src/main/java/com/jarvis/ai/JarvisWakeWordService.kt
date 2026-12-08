@@ -521,13 +521,28 @@ class JarvisWakeWordService : Service() {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                 if (Build.VERSION.SDK_INT >= 33) {
-                    // Help compatible Android speech providers recognize common JARVIS commands.
+                    // Bias supported providers toward the user's common Marathi phone,
+                    // planning and daily-assistant vocabulary. This is a hint, not a
+                    // replacement for the speech provider or a guarantee of accuracy.
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
-                        "हे जार्विस", "जार्विस", "कॉल लाव", "फोन लाव", "कॉल कट कर",
-                        "कॉल उचल", "मेसेज वाच", "एसएमएस वाच", "व्हॉट्सॲप उघड",
-                        "नंबर सेव्ह कर", "कॉन्टॅक्ट शोध", "फोन लॉक कर", "यूट्यूब उघड",
-                        "बॅटरी किती आहे", "नेटवर्क तपास", "Hey Jarvis", "call someone",
-                        "read my messages", "open WhatsApp", "save this number"
+                        "हे जार्विस", "ए जार्विस", "हॅलो जार्विस", "जार्विस",
+                        "कॉल लाव", "फोन लाव", "कॉल कर", "कॉल कट कर", "कॉल उचल",
+                        "मेसेज वाच", "एसएमएस वाच", "मेसेज पाठव", "व्हॉट्सॲप उघड",
+                        "व्हॉट्सॲपवर मेसेज पाठव", "नंबर सेव्ह कर", "कॉन्टॅक्ट शोध",
+                        "फोन लॉक कर", "यूट्यूब उघड", "अॅप उघड", "सेटिंग्ज उघड",
+                        "बॅटरी किती आहे", "बॅटरी किती टक्के आहे", "नेटवर्क तपास",
+                        "आजची कामे दाखव", "आजची कामे", "काम पूर्ण झाले", "काम रद्द कर",
+                        "कामाची वेळ बदल", "कामाचे प्राधान्य बदल", "मला आठवण करून दे",
+                        "उद्या आठवण करून दे", "कामाचे तास मोज", "ओव्हरटाईम मोज",
+                        "माझा फोटो बघ", "मी कसा दिसतो", "मी कशी दिसते", "कॅमेरा उघड",
+                        "आयुर्वेद", "पंचकर्म", "फिटनेस", "व्यायाम", "पाणी पिणे",
+                        "मराठीत उत्तर दे", "पुन्हा सांग", "थांब", "सुरू ठेव",
+                        "Hey Jarvis", "call someone", "make a call", "end the call",
+                        "read my messages", "send a message", "open WhatsApp",
+                        "save this number", "show today's tasks", "complete the task",
+                        "remind me", "change task time", "check my battery",
+                        "open camera", "check my appearance", "open YouTube",
+                        "open settings", "speak in Marathi"
                     ))
                 }
                 if (Build.VERSION.SDK_INT >= 33) {
