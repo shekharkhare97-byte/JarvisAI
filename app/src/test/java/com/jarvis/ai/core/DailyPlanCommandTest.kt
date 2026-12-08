@@ -9,13 +9,21 @@ class DailyPlanCommandTest {
         val result = DailyPlanCommand.parse("आजची कामे: भाजी आणणे, बिल भरणे आणि व्यायाम")
         assertTrue(result is DailyPlanCommand.Request.Add)
         assertEquals(listOf("भाजी आणणे", "बिल भरणे", "व्यायाम"),
-            (result as DailyPlanCommand.Request.Add).tasks)
+            (result as DailyPlanCommand.Request.Add).tasks.map { it.title })
     }
 
     @Test fun parsesEnglishDailyTasks() {
         val result = DailyPlanCommand.parse("plan my day: call supplier; check stock")
         assertEquals(listOf("call supplier", "check stock"),
-            (result as DailyPlanCommand.Request.Add).tasks)
+            (result as DailyPlanCommand.Request.Add).tasks.map { it.title })
+    }
+
+    @Test fun extractsTimeAndPriority() {
+        val result = DailyPlanCommand.parse("आजची कामे: 9:30 वाजता supplier ला फोन [high], 2:15 pm stock तपासणे")
+            as DailyPlanCommand.Request.Add
+        assertEquals("09:30", result.tasks[0].dueTime)
+        assertEquals("high", result.tasks[0].priority)
+        assertEquals("14:15", result.tasks[1].dueTime)
     }
 
     @Test fun parsesListAndCompletion() {
