@@ -2,10 +2,7 @@ package com.jarvis.ai
 
 import java.net.URLEncoder
 
-/**
- * Search backend contract. The current backend opens Google result pages;
- * alternate legal/free providers can be added without changing the Activity.
- */
+/** Search backend contract. Downloads still require policy checks and user confirmation. */
 internal interface JarvisSearchProvider {
     fun buildSearchUrl(query: String, mode: String): String
 }
@@ -22,7 +19,20 @@ internal class GoogleWebSearchProvider : JarvisSearchProvider {
     }
 }
 
+internal class DuckDuckGoSearchProvider : JarvisSearchProvider {
+    override fun buildSearchUrl(query: String, mode: String): String {
+        if (mode.lowercase() != "web") {
+            return GoogleWebSearchProvider().buildSearchUrl(query, mode)
+        }
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        return "https://html.duckduckgo.com/html/?q=$encoded&kp=1"
+    }
+}
+
 internal object JarvisSearchProviders {
-    // Keep backend selection in one place for future provider/API integration.
-    fun current(): JarvisSearchProvider = GoogleWebSearchProvider()
+    fun current(providerId: String = "google"): JarvisSearchProvider =
+        when (providerId.lowercase()) {
+            "duckduckgo", "ddg" -> DuckDuckGoSearchProvider()
+            else -> GoogleWebSearchProvider()
+        }
 }
