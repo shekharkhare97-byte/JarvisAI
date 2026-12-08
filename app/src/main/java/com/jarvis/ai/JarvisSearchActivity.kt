@@ -107,18 +107,34 @@ class JarvisSearchActivity : Activity() {
         root.addView(hint)
 
         webView = WebView(this).apply {
+            // Search pages need JavaScript, but must not gain access to local app files.
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.safeBrowsingEnabled = true
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val uri = request?.url ?: return false
-                    if (uri.scheme == "http" || uri.scheme == "https") return false
+                    val uri = request?.url ?: return true
+                    if (uri.scheme == "https" || uri.scheme == "http") return false
                     return try {
                         startActivity(Intent(Intent.ACTION_VIEW, uri))
                         true
                     } catch (_: Exception) { true }
+                }
+
+                override fun onReceivedSslError(
+                    view: WebView?,
+                    handler: android.webkit.SslErrorHandler?,
+                    error: android.net.http.SslError?
+                ) {
+                    // Never let a certificate warning be bypassed inside JARVIS.
+                    handler?.cancel()
                 }
             }
             setDownloadListener(DownloadListener { url, _, contentDisposition, mimeType, _ ->
