@@ -27,6 +27,10 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
         <receiver
+            android:name=".DailyPlanReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".JarvisBootReceiver"
             android:enabled="true"
             android:exported="false">
