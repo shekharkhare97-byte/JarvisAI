@@ -136,6 +136,17 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun groundedSearchRecognizesRomanizedMarathiAndHindiCurrentInformation() {
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Aajcha weather kasa aahe?"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Atta cha gold rate sang"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Mala latest Android update shodhun sang"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Abhi ki taaza khabar batao"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("आजचा सोन्याचा दर काय आहे?"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("Mala ek goshta samjavun sang"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("मला एक गोष्ट समजावून सांग"))
+    }
+
+    @Test
     fun romanizedMarathiSearchCommandsRouteToImagesAndVideos() {
         val photo = AssistantPlanner.parseSearchAction("Jarvis mala moracha photo shodhun de")
         assertEquals("images", photo?.mode)
