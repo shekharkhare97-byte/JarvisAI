@@ -2044,7 +2044,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val requestBody = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
                     put("contents", recentContents)
-                    put("generationConfig", JSONObject().put("temperature", 0.25).put("topP", 0.85).put("maxOutputTokens", 384))
+                    put("generationConfig", JSONObject().put("temperature", 0.25).put("topP", 0.85).put("maxOutputTokens", 512))
                 }.toString().toByteArray(Charsets.UTF_8)
 
                 var responseBody: String? = null
@@ -2052,7 +2052,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 var lastFailure: Exception? = null
                 // Try the preferred higher-capability model first, then use the
                 // lighter Flash-Lite model if it is unavailable or rate-limited.
-                val models = listOf("gemini-3.5-flash-lite", "gemini-3.5-flash")
+                val models = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
                 for ((index, model) in models.withIndex()) {
                     var conn: HttpURLConnection? = null
                     try {
