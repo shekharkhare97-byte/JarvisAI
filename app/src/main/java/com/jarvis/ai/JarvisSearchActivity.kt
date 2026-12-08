@@ -29,6 +29,7 @@ import java.util.Locale
 class JarvisSearchActivity : Activity() {
     private lateinit var searchInput: EditText
     private lateinit var webView: WebView
+    private lateinit var sourceStatus: TextView
     private var searchMode = "web"
     private var searchProvider = "google"
 
@@ -130,6 +131,14 @@ class JarvisSearchActivity : Activity() {
         }
         root.addView(hint)
 
+        sourceStatus = TextView(this).apply {
+            text = "स्रोत: शोध सुरू झाल्यावर येथे दिसेल"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(4, 2, 4, 8)
+        }
+        root.addView(sourceStatus, LinearLayout.LayoutParams(-1, -2))
+
         webView = WebView(this).apply {
             // Search pages need JavaScript, but must not gain access to local app files.
             settings.javaScriptEnabled = true
@@ -143,6 +152,14 @@ class JarvisSearchActivity : Activity() {
             settings.safeBrowsingEnabled = true
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    sourceStatus.text = JarvisSearchSourceLabel.fromUrl(url)
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    sourceStatus.text = JarvisSearchSourceLabel.fromUrl(url)
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return true
                     if (uri.scheme == "https" || uri.scheme == "http") return false
