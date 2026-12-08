@@ -194,7 +194,7 @@ class JarvisSearchActivity : Activity() {
 
     private fun askToDownload(url: String, contentDisposition: String?, mimeType: String?) {
         val safeUri = try { Uri.parse(url) } catch (_: Exception) { null }
-        if (safeUri == null || (safeUri.scheme != "https" && safeUri.scheme != "http")) {
+        if (safeUri == null || safeUri.scheme != "https") {
             Toast.makeText(this, "हा download link सुरक्षित नाही.", Toast.LENGTH_LONG).show()
             return
         }
