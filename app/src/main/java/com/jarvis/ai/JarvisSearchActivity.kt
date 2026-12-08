@@ -70,7 +70,7 @@ class JarvisSearchActivity : Activity() {
             setSelectAllOnFocus(false)
             setOnEditorActionListener { _, action, _ ->
                 if (action == EditorInfo.IME_ACTION_SEARCH) {
-                    performSearch(text.toString())
+                    performSearch(searchInput.text.toString())
                     true
                 } else false
             }
