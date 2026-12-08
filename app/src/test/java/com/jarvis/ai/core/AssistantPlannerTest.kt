@@ -300,4 +300,78 @@ class AssistantPlannerTest {
         assertTrue(assessment.isPotentiallyStale)
     }
 
+
+
+    @Test
+    fun knowledgeConflictIsNotSilentlyResolvedWhenEvidenceIsTied() {
+        val result = AssistantPlanner.assessKnowledgeConflict(
+            listOf(
+                KnowledgeClaimEvidence("Claim A", 2, hasPrimarySource = false, ageDays = 3),
+                KnowledgeClaimEvidence("Claim B", 2, hasPrimarySource = false, ageDays = 4)
+            ),
+            timeSensitive = true
+        )
+        assertEquals("conflicting_claims", result.status)
+        assertEquals(null, result.bestSupportedClaimIndex)
+        assertTrue(result.explanation.contains("does not establish a clear leader"))
+    }
+
+    @Test
+    fun knowledgeConflictCanIdentifyStrongerEvidenceWithoutCallingItTruth() {
+        val result = AssistantPlanner.assessKnowledgeConflict(
+            listOf(
+                KnowledgeClaimEvidence("Claim A", 1),
+                KnowledgeClaimEvidence("Claim B", 3, hasPrimarySource = true)
+            ),
+            timeSensitive = false
+        )
+        assertEquals("conflicting_claims", result.status)
+        assertEquals(1, result.bestSupportedClaimIndex)
+        assertTrue(result.explanation.contains("not established as true"))
+    }
+
+    @Test
+    fun knowledgeEvidenceDistinguishesCorroborationFromLimitedEvidence() {
+        val corroborated = AssistantPlanner.assessKnowledgeConflict(
+            listOf(KnowledgeClaimEvidence("Same claim", 2)),
+            timeSensitive = false
+        )
+        assertEquals("corroborated", corroborated.status)
+        assertEquals(0, corroborated.bestSupportedClaimIndex)
+
+        val limited = AssistantPlanner.assessKnowledgeConflict(
+            listOf(KnowledgeClaimEvidence("Same claim", 1)),
+            timeSensitive = false
+        )
+        assertEquals("limited_evidence", limited.status)
+        assertEquals(null, limited.bestSupportedClaimIndex)
+    }
+
+    @Test
+    fun emptyOrBlankKnowledgeClaimsRemainInsufficient() {
+        assertEquals(
+            "insufficient_evidence",
+            AssistantPlanner.assessKnowledgeConflict(emptyList(), false).status
+        )
+        assertEquals(
+            "insufficient_evidence",
+            AssistantPlanner.assessKnowledgeConflict(
+                listOf(KnowledgeClaimEvidence("   ", 5)),
+                false
+            ).status
+        )
+    }
+
+    @Test
+    fun duplicateClaimWordingDoesNotCreateArtificialConflict() {
+        val result = AssistantPlanner.assessKnowledgeConflict(
+            listOf(
+                KnowledgeClaimEvidence("The result is 42", 1),
+                KnowledgeClaimEvidence("  THE   RESULT IS 42 ", 1)
+            ),
+            timeSensitive = false
+        )
+        assertEquals("limited_evidence", result.status)
+    }
+
 }
