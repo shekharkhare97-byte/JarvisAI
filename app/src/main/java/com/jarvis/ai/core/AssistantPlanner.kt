@@ -48,6 +48,12 @@ object AssistantPlanner {
             ?: return null
         if (order !in 1..10) return null
 
+        // Negated progress must never be treated as completion or a state change.
+        val negatedProgress = Regex(
+            """(?:\b(not|never|nahi|nahin)\s+(?:done|complete|completed|finished|zala|zali|purna|started|start|blocked)\b|(?:झाला|झाली|पूर्ण|सुरू|चालू)\s+नाही)"""
+        ).containsMatchIn(text)
+        if (negatedProgress) return null
+
         val status = when {
             Regex("""(?:\b(done|complete|completed|finished)\b|\b(zala|zali|purna)\b|झाला|झाली|पूर्ण)""")
                 .containsMatchIn(text) -> "completed"
