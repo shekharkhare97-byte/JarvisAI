@@ -312,6 +312,7 @@ CODE PRESENT:
 - Structured command schema, allowlist-style intent parsing and financial/credential safety policy.
 - Brain-level web/image/video search intent parser linked to the built-in JARVIS Search screen; download requests require owner confirmation.
 - User-approved preference proposals (not unrestricted self-modification).
+- Evidence-gated task completion: generated plans and model claims remain open until a trusted executor result or explicit owner step confirmation exists.
 - Android wake-word foreground service, Accessibility service, notification listener and cloud speech classes.
 
 REQUIRES PHONE / ACCOUNT / NETWORK VERIFICATION:
