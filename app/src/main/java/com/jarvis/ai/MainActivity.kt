@@ -2045,7 +2045,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (recentContents.length() == 0) {
                     recentContents.put(JSONObject().put("role", "user").put("parts", userParts))
                 }
-                val useGroundedSearch = com.jarvis.ai.core.AssistantPlanner.requiresGroundedSearch(prompt)
+                val requestRoute = com.jarvis.ai.core.BrainRequestRouter.route(prompt, hasImage = userParts.length() > 1)
+                val useGroundedSearch = requestRoute.needsLiveSearch
                 val requestBody = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
                     put("contents", recentContents)

@@ -92,10 +92,15 @@ object AssistantPlanner {
      * Keep this small to avoid adding unnecessary latency or token cost.
      */
     fun voiceBrainContext(message: String): String {
-        val domains = knowledgeDomainHints(message)
-        val needsLiveLookup = requiresGroundedSearch(message)
+        val route = BrainRequestRouter.route(message)
+        val domains = route.relevantDomains
+        val needsLiveLookup = route.needsLiveSearch
         return buildString {
             appendLine("BRAIN ROUTING:")
+            appendLine("Deterministic route: language=${route.language}; memory_recall=${route.needsMemoryRecall}; multi_step_plan=${route.needsMultiStepPlan}; financial_or_credential_risk=${route.financialOrCredentialRisk}.")
+            if (route.financialOrCredentialRisk) appendLine("BLOCKED ACTION: this request contains payment or credential language. Explain safely; do not execute or request secrets.")
+            if (route.needsMemoryRecall) appendLine("MEMORY ROUTE: retrieve only relevant prior user-approved facts and recent matching tasks; do not guess missing history.")
+            if (route.needsMultiStepPlan) appendLine("PLANNING ROUTE: break the goal into ordered, dependency-aware steps and keep unverified steps open.")
             appendLine("Relevant domains: ${domains.joinToString(", ").ifBlank { "GENERAL_KNOWLEDGE" }}.")
             appendLine("Understand mixed Marathi/Hindi/English and Roman Marathi without asking the user to rephrase.")
             appendLine("LANGUAGE AND VOICE: If the user speaks Marathi (including Roman Marathi), answer in natural Marathi using Devanagari; if Hindi, use Devanagari Hindi; if English, use English. For mixed messages, follow the dominant language. Do not write Romanized Marathi in spoken replies.")

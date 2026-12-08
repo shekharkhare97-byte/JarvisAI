@@ -671,4 +671,30 @@ class AssistantPlannerTest {
     }
 
 
+    @Test
+    fun deterministicBrainRouterCoordinatesSearchMemoryPlanningAndImageRoutes() {
+        val route = BrainRequestRouter.route(
+            "Mala aajchi mahiti shodhun sang, magchya veli tharavlela plan pudhe chalu kar",
+            hasImage = true
+        )
+        assertEquals("Marathi", route.language)
+        assertTrue(route.needsLiveSearch)
+        assertTrue(route.needsMemoryRecall)
+        assertTrue(route.needsMultiStepPlan)
+        assertTrue(route.hasImageContext)
+    }
+
+    @Test
+    fun deterministicBrainRouterFlagsFinancialCredentialRiskBeforeExecution() {
+        val route = BrainRequestRouter.route("UPI payment sathi PIN enter kar")
+        assertTrue(route.financialOrCredentialRisk)
+    }
+
+    @Test
+    fun deterministicBrainRouterDoesNotForceSearchForStableQuestions() {
+        val route = BrainRequestRouter.route("Explain photosynthesis")
+        assertFalse(route.needsLiveSearch)
+        assertFalse(route.financialOrCredentialRisk)
+    }
+
 }
