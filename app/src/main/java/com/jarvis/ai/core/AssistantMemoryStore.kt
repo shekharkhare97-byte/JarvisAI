@@ -539,22 +539,30 @@ class AssistantMemoryStore(context: Context) :
     fun clearPersonalNotes(): Int =
         writableDatabase.delete("activity_log", "kind=?", arrayOf("personal_note"))
 
+    /** Escape SQL LIKE metacharacters so a user's %, _ or \\ is searched literally. */
+    private fun escapeLikeQuery(value: String): String =
+        value.replace("\\\\", "\\\\\\\\")
+            .replace("%", "\\\\%")
+            .replace("_", "\\\\_")
+
     fun deleteNotesMatching(query: String): Int {
         val needle = query.trim().take(100)
         if (needle.isBlank()) return 0
+        val pattern = "%${escapeLikeQuery(needle)}%"
         return writableDatabase.delete(
             "activity_log",
-            "kind=? AND LOWER(title) LIKE LOWER(?)",
-            arrayOf("personal_note", "%$needle%")
+            "kind=? AND LOWER(title) LIKE LOWER(?) ESCAPE '\\'",
+            arrayOf("personal_note", pattern)
         )
     }
 
     fun searchTasks(query: String, limit: Int = 30): List<ActivityRecord> {
         val needle = query.trim().take(100)
         if (needle.isBlank()) return emptyList()
+        val pattern = "%${escapeLikeQuery(needle)}%"
         return readEvents(
-            "(title LIKE ? OR details LIKE ? OR kind LIKE ?)",
-            arrayOf("%$needle%", "%$needle%", "%$needle%"),
+            "(title LIKE ? ESCAPE '\\' OR details LIKE ? ESCAPE '\\' OR kind LIKE ? ESCAPE '\\')",
+            arrayOf(pattern, pattern, pattern),
             limit.coerceIn(1, 100)
         )
     }
