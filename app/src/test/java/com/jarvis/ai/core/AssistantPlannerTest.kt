@@ -215,6 +215,10 @@ class AssistantPlannerTest {
         assertTrue(AssistantPlanner.isContinuationRequest("Thik ahe mg pudhche kaam chalu kar"))
         assertTrue(AssistantPlanner.isContinuationRequest("पुढचे काम सुरू करा"))
         assertTrue(AssistantPlanner.isContinuationRequest("तेच काम पुढे चालू करा"))
+        assertTrue(AssistantPlanner.isContinuationRequest("मागचे काम पुढे चालू ठेवा"))
+        assertTrue(AssistantPlanner.isContinuationRequest("जिथे थांबलो तिथून पुढे सुरू करा"))
+        assertTrue(AssistantPlanner.isContinuationRequest("magcha task pudhe chalu kar"))
+        assertTrue(AssistantPlanner.isContinuationRequest("apan jithe thamblo tithun pudhe suru kar"))
     }
 
     @Test
