@@ -227,7 +227,7 @@ class AssistantPlannerTest {
 
     @Test
     fun voiceBrainContextAddsRepairAndAnimalSafety() {
-        val repair = AssistantPlanner.voiceBrainContext("Gharachi electrical wiring durusti")
+        val repair = AssistantPlanner.voiceBrainContext("Gharachi durusti ani wiring")
         assertTrue(repair.contains("REPAIR SAFETY"))
         val pet = AssistantPlanner.voiceBrainContext("My dog is sick, pet care")
         assertTrue(pet.contains("ANIMAL CARE"))
