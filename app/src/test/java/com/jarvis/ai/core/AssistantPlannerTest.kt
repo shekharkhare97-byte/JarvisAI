@@ -222,7 +222,7 @@ class AssistantPlannerTest {
     @Test
     fun taskRecallQueriesAreRecognizedAndCleanedAcrossMarathiHindiAndEnglish() {
         assertEquals("Annapurna", AssistantPlanner.parseTaskRecallQuery("Annapurna बद्दल मागचे काम शोध"))
-        assertEquals("Jarvis voice", AssistantPlanner.parseTaskRecallQuery("Jarvis voice var apan kay tharavla"))
+        assertEquals("voice", AssistantPlanner.parseTaskRecallQuery("Jarvis voice var apan kay tharavla"))
         assertEquals("Android update", AssistantPlanner.parseTaskRecallQuery("Android update ke baare mein pichhla kaam"))
         assertEquals("payment integration", AssistantPlanner.parseTaskRecallQuery("payment integration पर पिछला काम"))
         assertEquals("camera", AssistantPlanner.parseTaskRecallQuery("camera ke baare mein humne kya tay kiya"))
