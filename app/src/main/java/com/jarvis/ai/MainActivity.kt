@@ -1779,6 +1779,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun askGemini(prompt: String, imageUri: Uri? = null) {
+        // Work-hour arithmetic is deterministic and works offline; do not spend a
+        // network/model request when the message contains an unambiguous shift.
+        if (imageUri == null) {
+            val workTime = com.jarvis.ai.core.WorkTimeCalculator.calculateFromMessage(prompt)
+            if (workTime != null) {
+                val answer = workTime.summary()
+                saveChatTurn("You", prompt)
+                saveChatTurn("J.A.R.V.I.S", answer)
+                status.text = "JARVIS • WORK TIME CALCULATED OFFLINE"
+                aiResponse.text = answer
+                log("Calculated work duration locally without network")
+                speak(answer)
+                return
+            }
+        }
         val apiKey = ApiKeyVault.read(this)
         if (apiKey.isNullOrBlank()) {
             status.text = "GEMINI KEY REQUIRED"
