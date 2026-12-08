@@ -2101,6 +2101,53 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         conn?.disconnect()
                     }
                 }
+                var searchFallbackUsed = false
+                if (responseBody == null && useGroundedSearch) {
+                    // Some Gemini projects (including free-tier projects) may not have Search grounding access.
+                    // Retry ordinary generation without the unavailable tool; never pretend this is live-verified.
+                    searchFallbackUsed = true
+                    val fallbackBody = JSONObject().apply {
+                        put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put(
+                            "text", systemText + "\\nLIVE WEB SEARCH IS UNAVAILABLE FOR THIS REQUEST. Do not claim you searched the web, do not invent sources or current facts, and clearly say when current verification is unavailable."
+                        ))))
+                        put("contents", recentContents)
+                        put("generationConfig", JSONObject().put("temperature", 0.25).put("topP", 0.85).put("maxOutputTokens", 512))
+                    }.toString().toByteArray(Charsets.UTF_8)
+                    for (model in models) {
+                        var conn: HttpURLConnection? = null
+                        try {
+                            val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                            conn = (endpoint.openConnection() as HttpURLConnection).apply {
+                                requestMethod = "POST"
+                                connectTimeout = 12000
+                                readTimeout = 25000
+                                doOutput = true
+                                useCaches = false
+                                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                                setRequestProperty("x-goog-api-key", apiKey)
+                            }
+                            conn.outputStream.use { it.write(fallbackBody) }
+                            val code = conn.responseCode
+                            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                            val fallbackResponse = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                            if (code in 200..299) {
+                                responseBody = fallbackResponse
+                                usedModel = "$model (without live search)"
+                                break
+                            }
+                            val detail = try { JSONObject(fallbackResponse).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                            lastFailure = Exception(detail?.takeIf { it.isNotBlank() } ?: "Gemini API error ($code)")
+                            if (code == 401 || code == 403) break
+                        } catch (e: java.net.SocketTimeoutException) {
+                            lastFailure = e
+                            break
+                        } catch (e: Exception) {
+                            lastFailure = e
+                        } finally {
+                            conn?.disconnect()
+                        }
+                    }
+                }
                 val body = responseBody ?: throw (lastFailure ?: Exception("Gemini कडून प्रतिसाद मिळाला नाही."))
                 val root = JSONObject(body)
                 val candidates = root.optJSONArray("candidates")
@@ -2130,7 +2177,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     "\n\nस्रोत-पडताळणी: अंदाजे स्वतंत्र प्रकाशक: $publisherCount. " +
                         audit.notes.joinToString(" ")
                 } else ""
-                val finalAnswer = if (useGroundedSearch && groundedSources.isNotEmpty())
+                val finalAnswer = if (searchFallbackUsed)
+                    answer + "\n\nटीप: या प्रकल्पाला Gemini Live Search उपलब्ध झाले नाही. हे उत्तर इंटरनेटवरून आत्ता पडताळलेले नाही; ताजी किंवा महत्त्वाची माहिती JARVIS Search मध्ये तपासा."
+                else if (useGroundedSearch && groundedSources.isNotEmpty())
                     answer + "\n\nस्रोत:\n" + groundedSources.entries.take(6).joinToString("\n") { "• ${it.value}: ${it.key}" } + sourceAudit
                 else if (useGroundedSearch) answer + "\n\nटीप: Google Search कडून पडताळता येणारे स्रोत मिळाले नाहीत; महत्त्वाची माहिती स्वतंत्रपणे तपासा."
                 else answer
