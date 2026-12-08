@@ -1806,9 +1806,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     } else {
                         "आजच्या यादीत ${added.size} कामे जतन केली: " +
                             added.joinToString("، ") { task ->
-                            task.title + (task.dueTime?.let { " • $it" } ?: "") +
-                                (if (task.priority == "high") " • तातडीचे" else "")
-                        } + "।"
+                                task.title + (task.dueTime?.let { " • $it" } ?: "") +
+                                    (if (task.priority == "high") " • तातडीचे" else "")
+                            } + "।"
                     }
                     saveChatTurn("You", prompt)
                     saveChatTurn("J.A.R.V.I.S", answer)
