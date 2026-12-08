@@ -37,6 +37,57 @@ object AssistantPlanner {
      * Conservative provenance check. A domain suffix is only a source-type hint,
      * never proof that a page is accurate, current, or genuinely official.
      */
+    /**
+     * Estimate independent publishers from URLs. Subdomains and www aliases
+     * are grouped conservatively; this is a heuristic, not a public-suffix database.
+     */
+    fun countIndependentPublishers(sourceUrls: List<String>): Int {
+        fun hostFor(rawUrl: String): String? = try {
+            val raw = rawUrl.trim()
+            if (raw.isBlank()) null else {
+                val uri = java.net.URI(if (raw.contains("://")) raw else "https://$raw")
+                val host = uri.host?.lowercase()?.removePrefix("www.")?.trimEnd('.')
+                if (host.isNullOrBlank() || host.any { it.isWhitespace() }) null else host
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        fun publisherKey(host: String): String {
+            val labels = host.split('.').filter { it.isNotBlank() }
+            if (labels.size <= 2) return host
+            val commonMultiLabelSuffixes = setOf(
+                "co.uk", "org.uk", "gov.uk", "ac.uk",
+                "com.au", "net.au", "org.au", "edu.au", "gov.au",
+                "co.in", "firm.in", "net.in", "org.in", "gen.in", "ind.in",
+                "com.br", "com.cn", "com.sg", "com.mx", "co.nz", "co.jp"
+            )
+            val suffix = labels.takeLast(2).joinToString(".")
+            val keep = if (suffix in commonMultiLabelSuffixes) 3 else 2
+            return labels.takeLast(keep).joinToString(".")
+        }
+
+        return sourceUrls.mapNotNull(::hostFor)
+            .map(::publisherKey)
+            .distinct()
+            .size
+    }
+
+    fun assessKnowledgeSources(
+        sourceUrls: List<String>,
+        ageDays: Int?,
+        timeSensitive: Boolean
+    ): KnowledgeEvidenceAssessment {
+        val validUrls = sourceUrls.map { it.trim() }.filter { it.isNotBlank() }
+        val publisherCount = countIndependentPublishers(validUrls)
+        return assessKnowledgeEvidence(
+            sourceUrl = validUrls.firstOrNull(),
+            independentSourceCount = publisherCount,
+            ageDays = ageDays,
+            timeSensitive = timeSensitive
+        )
+    }
+
     fun assessKnowledgeEvidence(
         sourceUrl: String?,
         independentSourceCount: Int,
