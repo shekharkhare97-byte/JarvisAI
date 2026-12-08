@@ -196,6 +196,26 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun voiceBrainContextAddsCrossDomainReasoningAndSafetyGuidance() {
+        val legal = AssistantPlanner.voiceBrainContext("Explain my legal rights")
+        assertTrue(legal.contains("LEGAL CONTEXT"))
+        assertTrue(legal.contains("jurisdiction"))
+
+        val farming = AssistantPlanner.voiceBrainContext("Sheti sathi fertilizer guide")
+        assertTrue(farming.contains("AGRICULTURE"))
+        assertTrue(farming.contains("Do not invent pesticide or fertilizer dosages"))
+
+        val travel = AssistantPlanner.voiceBrainContext("Plan my travel route")
+        assertTrue(travel.contains("TRAVEL"))
+        assertTrue(travel.contains("live lookup"))
+
+        val general = AssistantPlanner.voiceBrainContext("Compare two ways to learn Kotlin")
+        assertTrue(general.contains("REASONING QUALITY"))
+        assertTrue(general.contains("FOLLOW-UP RESOLUTION"))
+        assertTrue(general.contains("CAPABILITY HONESTY"))
+    }
+
+    @Test
     fun voiceBrainContextRequiresHonestLiveLookupForCurrentFacts() {
         val current = AssistantPlanner.voiceBrainContext("Aajcha gold rate kay aahe?")
         assertTrue(current.contains("LIVE LOOKUP REQUIRED"))

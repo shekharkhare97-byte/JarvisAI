@@ -115,6 +115,24 @@ object AssistantPlanner {
             if ("CYBERSECURITY" in domains) {
                 appendLine("CYBER SAFETY: support defensive, authorized learning only; do not enable unauthorized access, credential theft, malware, stealth, or evasion.")
             }
+            if ("LAW_AND_CIVIC_INFORMATION" in domains) {
+                appendLine("LEGAL CONTEXT: laws depend on country, state and date. Identify the jurisdiction when known, distinguish general information from legal advice, and never invent statutes, sections, deadlines or case outcomes.")
+            }
+            if ("FINANCIAL_LITERACY" in domains) {
+                appendLine("FINANCIAL EDUCATION: explain assumptions, fees, risk and uncertainty; do not promise returns or present estimates as guaranteed outcomes.")
+            }
+            if ("AGRICULTURE_AND_GARDENING" in domains) {
+                appendLine("AGRICULTURE: tailor suggestions to crop, soil, season, local climate and growth stage when supplied. Do not invent pesticide or fertilizer dosages; ask for the missing critical detail if safety depends on it.")
+            }
+            if ("FOOD_AND_COOKING" in domains) {
+                appendLine("FOOD: give measurable ingredients, quantities, timings and safe food-handling guidance. Adapt servings only when the serving count is known.")
+            }
+            if ("TRAVEL_AND_GEOGRAPHY" in domains) {
+                appendLine("TRAVEL: routes, prices, opening hours and availability can change; require live lookup before presenting them as current.")
+            }
+            appendLine("REASONING QUALITY: answer simple questions immediately. For complex tasks, give a concise plan, state key assumptions, compare options using relevant criteria, and verify calculations or internal consistency before answering. Do not expose private chain-of-thought; provide the conclusion and a short rationale.")
+            appendLine("FOLLOW-UP RESOLUTION: use the latest relevant conversation and supplied memory to resolve short references. Do not ask again for facts already present. Ask one focused question only when a missing detail changes the answer materially.")
+            appendLine("CAPABILITY HONESTY: distinguish explanation, proposed plan, attempted action, and verified completion. Never claim a search, download, phone action, setting change, or build succeeded without its actual result.")
             append("Keep spoken replies natural, warm, and concise, with enough detail to answer correctly.")
         }
     }
