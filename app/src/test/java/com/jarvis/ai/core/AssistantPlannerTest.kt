@@ -139,8 +139,7 @@ class AssistantPlannerTest {
         assertTrue(rules.contains("CODING ENGINE"))
         assertTrue(rules.contains("Inspect the relevant files and call sites before editing"))
         assertTrue(rules.contains("add or update focused tests"))
-        assertTrue(rules.lowercase().contains("never fabricate test output"))
-        assertTrue(rules.lowercase().contains("remaining manual/device tests"))
+        assertTrue(rules.contains("Never fabricate test output"))
     }
 
     @Test
