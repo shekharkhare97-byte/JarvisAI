@@ -18,6 +18,19 @@ data class KnowledgeEvidenceAssessment(
     val notes: List<String>
 )
 
+data class KnowledgeClaimEvidence(
+    val claim: String,
+    val independentSourceCount: Int,
+    val hasPrimarySource: Boolean = false,
+    val ageDays: Int? = null
+)
+
+data class KnowledgeConflictAssessment(
+    val status: String,
+    val bestSupportedClaimIndex: Int?,
+    val explanation: String
+)
+
 
 
 data class SearchActionRequest(
@@ -123,6 +136,64 @@ object AssistantPlanner {
             if (!crossCheck && !stale) add("Basic provenance checks passed; this is not a guarantee of factual accuracy.")
         }
         return KnowledgeEvidenceAssessment(sourceClass, crossCheck, stale, notes)
+    }
+
+    /**
+     * Compare materially different claims without pretending that source counts
+     * prove truth. A leading claim is named only when its evidence advantage is
+     * clear; otherwise the conflict remains unresolved.
+     */
+    fun assessKnowledgeConflict(
+        claims: List<KnowledgeClaimEvidence>,
+        timeSensitive: Boolean
+    ): KnowledgeConflictAssessment {
+        val usable = claims.withIndex().filter {
+            it.value.claim.isNotBlank() && it.value.independentSourceCount >= 0
+        }
+        val distinct = usable.distinctBy {
+            it.value.claim.trim().lowercase().replace(Regex("\\s+"), " ")
+        }
+        if (distinct.isEmpty()) {
+            return KnowledgeConflictAssessment(
+                "insufficient_evidence", null,
+                "No usable claim was supplied; do not infer an answer."
+            )
+        }
+        if (distinct.size == 1) {
+            val item = distinct.first()
+            return if (item.value.independentSourceCount >= 2) {
+                KnowledgeConflictAssessment(
+                    "corroborated", item.index,
+                    "One distinct claim has support from at least two independent publishers; this is corroboration, not proof."
+                )
+            } else {
+                KnowledgeConflictAssessment(
+                    "limited_evidence", null,
+                    "Only one distinct claim is available, with fewer than two independent publishers."
+                )
+            }
+        }
+
+        fun score(item: IndexedValue<KnowledgeClaimEvidence>): Int {
+            val evidence = item.value
+            var score = evidence.independentSourceCount.coerceAtMost(5)
+            if (evidence.hasPrimarySource) score += 2
+            if (timeSensitive && evidence.ageDays != null && evidence.ageDays in 0..30) score += 1
+            return score
+        }
+        val ranked = distinct.sortedByDescending(::score)
+        val top = ranked[0]
+        val second = ranked[1]
+        val clearLead = score(top) >= score(second) + 2
+        return KnowledgeConflictAssessment(
+            "conflicting_claims",
+            if (clearLead) top.index else null,
+            if (clearLead) {
+                "Claims conflict. One claim has stronger available provenance/support, but it is not established as true; explain the disagreement and evidence limits."
+            } else {
+                "Claims conflict and the evidence does not establish a clear leader; present both claims and explain what needs verification."
+            }
+        )
     }
 
     fun assessTaskResponse(
