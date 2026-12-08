@@ -8,6 +8,29 @@ import org.junit.Test
 class AssistantPlannerTest {
 
     @Test
+    fun taskResponseNeedsVerifiedEvidenceBeforeCompletion() {
+        val planned = AssistantPlanner.assessTaskResponse(
+            planStepCount = 3,
+            hasVerifiedExecutorEvidence = false
+        )
+        assertEquals("planned", planned.status)
+        assertTrue(planned.detail.contains("no verified execution result"))
+
+        val noPlan = AssistantPlanner.assessTaskResponse(
+            planStepCount = 0,
+            hasVerifiedExecutorEvidence = false
+        )
+        assertEquals("awaiting_execution", noPlan.status)
+
+        val verified = AssistantPlanner.assessTaskResponse(
+            planStepCount = 0,
+            hasVerifiedExecutorEvidence = true
+        )
+        assertEquals("completed", verified.status)
+        assertTrue(verified.detail.contains("trusted executor"))
+    }
+
+    @Test
     fun casualQuestionsAreNotLoggedAsOpenTasks() {
         assertFalse(AssistantPlanner.isActionableRequest("What can you do?"))
         assertFalse(AssistantPlanner.isActionableRequest("How does JARVIS work?"))
