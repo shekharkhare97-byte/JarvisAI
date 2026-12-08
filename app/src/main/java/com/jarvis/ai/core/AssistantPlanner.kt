@@ -123,7 +123,7 @@ object AssistantPlanner {
         val download = listOf("download", "save", "डाउनलोड", "सेव्ह", "जतन", "gallery", "गॅलरी").any { lower.contains(it) }
         val cleaned = text
             .replace(Regex("""(?i)\b(jarvis|google|search|find|look up|download|save|to gallery|in gallery|gallery|karun|karo|kara|kar|madhe|mala|majhyasathi|please)\b"""), " ")
-            .replace(Regex("""शोधून|शोधा?|शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये"""), " ")
+            .replace(Regex("""shodh(?:a|un)?|शोधून|शोधा?|शोध|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
         if (cleaned.isBlank()) return SearchActionRequest("", mode, download, download && mode != "web")
@@ -134,6 +134,7 @@ object AssistantPlanner {
     fun knowledgeDomainHints(message: String): List<String> {
         val text = message.lowercase()
         val domains = linkedMapOf(
+            "WEB_SEARCH_AND_RESEARCH" to listOf("search", "find online", "look up", "research", "source", "website", "download", "web", "शोध", "शोधा", "माहिती शोध", "वेबसाइट", "डाउनलोड"),
             "CODING_AND_APP_DEVELOPMENT" to listOf("code", "coding", "program", "app", "website", "android", "kotlin", "java", "python", "debug", "build", "deploy", "api", "database", "कोड", "ॲप", "अॅप"),
             "MATHEMATICS" to listOf("math", "mathematics", "maths", "algebra", "calculus", "geometry", "equation", "गणित", "समीकरण"),
             "PHYSICS_AND_ENGINEERING" to listOf("physics", "phisics", "force", "energy", "motion", "electric", "electric components", "circuit", "voltage", "current", "engineering", "भौतिकशास्त्र", "वीज", "विद्युत"),
