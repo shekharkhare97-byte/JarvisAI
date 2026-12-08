@@ -54,7 +54,15 @@ object GeminiCloudVoice {
         }
     }
 
-    fun speak(context: Context, text: String, language: String, onComplete: () -> Unit, onUnavailable: () -> Unit, onPlaybackStarted: () -> Unit = {}) {
+    fun speak(
+        context: Context,
+        text: String,
+        language: String,
+        onComplete: () -> Unit,
+        onUnavailable: () -> Unit,
+        onPlaybackStarted: () -> Unit = {},
+        onSynthesisStarted: () -> Unit = {}
+    ) {
         val prefs = context.getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
         val enabled = prefs.getBoolean("gemini_tts_enabled", true)
         val endpoint = prefs.getString("gemini_tts_url", DEFAULT_ENDPOINT).orEmpty().trim().ifBlank { DEFAULT_ENDPOINT }
@@ -70,6 +78,9 @@ object GeminiCloudVoice {
         activeConnection.getAndSet(null)?.let { previous ->
             try { previous.disconnect() } catch (_: Exception) {}
         }
+        // Open the interruption-listening window before cloud synthesis begins.
+        // This lets a follow-up cancel a slow TTS request instead of waiting for audio.
+        main.post { if (requestId == sequence.get()) onSynthesisStarted() }
         worker.execute {
             var file: File? = null
             try {
