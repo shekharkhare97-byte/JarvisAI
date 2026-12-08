@@ -44,6 +44,33 @@ class AssistantPlannerTest {
         assertTrue(review.contains("Payment, banking, UPI"))
     }
 
+
+    @Test
+    fun explicitStepProgressIsParsedAcrossLanguages() {
+        assertEquals(PlanProgressUpdate(1, "completed"),
+            AssistantPlanner.parsePlanProgress("Step 1 completed"))
+        assertEquals(PlanProgressUpdate(2, "completed"),
+            AssistantPlanner.parsePlanProgress("dusra step purna zala"))
+        assertEquals(PlanProgressUpdate(3, "blocked"),
+            AssistantPlanner.parsePlanProgress("तिसरा टप्पा अडचणीत अडकला"))
+        assertEquals(PlanProgressUpdate(1, "in_progress"),
+            AssistantPlanner.parsePlanProgress("पहिला टप्पा सुरू आहे"))
+    }
+
+    @Test
+    fun ordinaryConversationIsNotMistakenForPlanProgress() {
+        assertEquals(null, AssistantPlanner.parsePlanProgress("This is the first time we talked"))
+        assertEquals(null, AssistantPlanner.parsePlanProgress("I started learning Kotlin"))
+        assertEquals(null, AssistantPlanner.parsePlanProgress("How are you?"))
+        assertEquals(null, AssistantPlanner.parsePlanProgress("Step 1"))
+    }
+
+    @Test
+    fun outOfRangeAndAmbiguousStepUpdatesAreRejected() {
+        assertEquals(null, AssistantPlanner.parsePlanProgress("Step 11 completed"))
+        assertEquals(null, AssistantPlanner.parsePlanProgress("second thought, done"))
+    }
+
     @Test
     fun blankInputIsNotActionable() {
         assertFalse(AssistantPlanner.isActionableRequest(""))
