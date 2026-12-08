@@ -431,7 +431,20 @@ object AssistantPlanner {
             "AUTOMOTIVE_AND_MAINTENANCE" to listOf("car", "bike", "vehicle", "engine", "maintenance", "repair vehicle", "गाडी", "दुचाकी", "चारचाकी", "इंजिन", "दुरुस्ती"),
             "WORK_TIME_AND_PRODUCTIVITY" to listOf("work hours", "working hours", "timesheet", "overtime", "break time", "shift", "schedule", "time calculation", "कामाचे तास", "कामाची वेळ", "ओव्हरटाइम", "वेळापत्रक", "ब्रेक")
         )
-        return domains.filterValues { words -> words.any { text.contains(it) } }.keys.toList()
+        return domains.filterValues { words ->
+            words.any { hint ->
+                if (hint.any { it in 'a'..'z' || it in '0'..'9' }) {
+                    if (hint.any { it.isWhitespace() }) {
+                        text.contains(hint)
+                    } else {
+                        Regex("(?<![a-z0-9])" + Regex.escape(hint) + "(?![a-z0-9])")
+                            .containsMatchIn(text)
+                    }
+                } else {
+                    text.contains(hint)
+                }
+            }
+        }.keys.toList()
     }
 
     fun operatingRules(): String = """
