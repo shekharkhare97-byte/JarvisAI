@@ -86,6 +86,14 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun webResearchIsIncludedInBrainDomainRouting() {
+        assertTrue(AssistantPlanner.knowledgeDomainHints("Find reliable sources about solar energy").contains("WEB_SEARCH_AND_RESEARCH"))
+        val roman = AssistantPlanner.parseSearchAction("mala moracha photo shodh")
+        assertEquals("images", roman?.mode)
+        assertTrue(roman?.query?.contains("shodh", ignoreCase = true) == false)
+    }
+
+    @Test
     fun ordinaryQuestionsDoNotTriggerSearchExecutor() {
         assertEquals(null, AssistantPlanner.parseSearchAction("What is a search engine?"))
         assertEquals(null, AssistantPlanner.parseSearchAction("तू कशी आहेस?"))
