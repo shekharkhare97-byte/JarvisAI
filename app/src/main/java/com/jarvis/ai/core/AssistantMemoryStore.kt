@@ -271,7 +271,7 @@ class AssistantMemoryStore(context: Context) :
                     it.title.lowercase().contains(needle) ||
                     needle.contains(it.title.lowercase()))
         } ?: return null
-        updateTaskResult(match.id, "Cancelled at the user's explicit request.", "cancelled")
+        updateTaskResult(match.id, match.details + "; Cancelled at the user's explicit request.", "cancelled")
         return match.copy(status = "cancelled")
     }
 
