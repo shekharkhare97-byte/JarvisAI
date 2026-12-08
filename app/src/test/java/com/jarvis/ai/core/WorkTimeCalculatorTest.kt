@@ -21,7 +21,8 @@ class WorkTimeCalculatorTest {
         assertEquals(480, day.netMinutes)
         assertEquals(0, day.overtimeMinutes)
         val night = WorkTimeCalculator.calculate("22:00", "06:00", 30)!!
-        assertEquals(480, night.netMinutes)
+        assertEquals(450, night.netMinutes)
+        assertEquals(0, night.overtimeMinutes)
     }
 
     @Test
