@@ -179,7 +179,7 @@ class AssistantPlannerTest {
         assertTrue(context.contains("AYURVEDA_AND_PANCHAKARMA"))
         assertTrue(context.contains("FITNESS_AND_WELLNESS"))
         assertTrue(context.contains("traditional claims"))
-        assertTrue(context.contains("native script"))
+        assertTrue(context.contains("natural Marathi using Devanagari"))
     }
 
 
