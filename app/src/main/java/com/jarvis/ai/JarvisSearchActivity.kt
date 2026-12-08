@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.view.Gravity
-import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.DownloadListener
 import android.webkit.WebChromeClient
@@ -176,7 +175,7 @@ class JarvisSearchActivity : Activity() {
             fileName.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
         val isVideo = actualMime.startsWith("video/") ||
             fileName.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("mp4", "webm", "mov", "m4v")
-        val directory = if (isImage) "Pictures/JARVIS" else "Download/JARVIS"
+        val directory = when { isImage -> "Pictures/JARVIS (Gallery)"; isVideo -> "Movies/JARVIS (Gallery)"; else -> "Download/JARVIS" }
         AlertDialog.Builder(this)
             .setTitle(if (isImage) "Gallery मध्ये सेव्ह करायचा?" else "फाइल डाउनलोड करायची?")
             .setMessage("फाइल: $fileName\nस्रोत: ${safeUri.host ?: "वेबसाइट"}\nजागा: $directory\n\nफाइल उघडण्यापूर्वी तिचा स्रोत तपासा.")
@@ -194,12 +193,13 @@ class JarvisSearchActivity : Activity() {
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setAllowedOverMetered(true)
                 setAllowedOverRoaming(false)
-                val folder = if (isImage) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_DOWNLOADS
+                allowScanningByMediaScanner()
+                val folder = when { isImage -> Environment.DIRECTORY_PICTURES; isVideo -> Environment.DIRECTORY_MOVIES; else -> Environment.DIRECTORY_DOWNLOADS }
                 setDestinationInExternalPublicDir(folder, "JARVIS/$fileName")
             }
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
-            val message = if (isImage) "डाउनलोड सुरू. पूर्ण झाल्यावर फोटो Gallery मध्ये दिसेल." else "डाउनलोड सुरू केले आहे. पूर्ण झाल्यावर Downloads मध्ये दिसेल."
+            val message = when { isImage -> "डाउनलोड सुरू. पूर्ण झाल्यावर फोटो Gallery मध्ये दिसेल."; isVideo -> "डाउनलोड सुरू. पूर्ण झाल्यावर व्हिडिओ Gallery मध्ये दिसेल."; else -> "डाउनलोड सुरू केले आहे. पूर्ण झाल्यावर Downloads मध्ये दिसेल." }
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(this, "डाउनलोड सुरू करता आले नाही: ${e.message ?: "त्रुटी"}", Toast.LENGTH_LONG).show()
