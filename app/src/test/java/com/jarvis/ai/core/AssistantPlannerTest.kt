@@ -160,6 +160,14 @@ class AssistantPlannerTest {
         val devanagariVideo = AssistantPlanner.parseSearchAction("मुझे शैक्षणिक वीडियो दिखाओ")
         assertEquals("videos", devanagariVideo?.mode)
         assertTrue(devanagariVideo?.query?.contains("शैक्षणिक") == true)
+
+        val marathiPhoto = AssistantPlanner.parseSearchAction("मला मोराचा फोटो दाखव")
+        assertEquals("images", marathiPhoto?.mode)
+        assertTrue(marathiPhoto?.query?.contains("मोराचा") == true)
+
+        val marathiVideo = AssistantPlanner.parseSearchAction("मला शैक्षणिक व्हिडिओ दाखव")
+        assertEquals("videos", marathiVideo?.mode)
+        assertTrue(marathiVideo?.query?.contains("शैक्षणिक") == true)
     }
 
     @Test
