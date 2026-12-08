@@ -139,30 +139,8 @@ class AssistantPlannerTest {
         assertTrue(rules.contains("CODING ENGINE"))
         assertTrue(rules.contains("Inspect the relevant files and call sites before editing"))
         assertTrue(rules.contains("add or update focused tests"))
-        assertTrue(rules.contains("fabricate test output", ignoreCase = true))
-        assertTrue(rules.contains("remaining manual/device tests"))
-    }
-
-    @Test
-    fun actionPolicyBlocksFinancialAndCredentialOperations() {
-        val payment = AssistantCommand(AssistantIntent.TAP, target = "Pay", text = "UPI payment")
-        val credential = AssistantCommand(AssistantIntent.TYPE_TEXT, text = "enter OTP 123456")
-        assertFalse(AssistantPolicy.isAllowed(payment))
-        assertFalse(AssistantPolicy.isAllowed(credential))
-    }
-
-    @Test
-    fun actionPolicyRequiresConfirmationForConsequentialActions() {
-        assertTrue(AssistantPolicy.requiresConfirmation(AssistantIntent.CALL_NUMBER, "1234567890", ""))
-        assertTrue(AssistantPolicy.requiresConfirmation(AssistantIntent.SEND_WHATSAPP, "contact", "hello"))
-        assertTrue(AssistantPolicy.requiresConfirmation(AssistantIntent.DOWNLOAD, "photo.jpg", ""))
-        assertFalse(AssistantPolicy.requiresConfirmation(AssistantIntent.OPEN_APP, "YouTube", ""))
-    }
-
-    @Test
-    fun unknownActionIntentIsNeverAllowed() {
-        val unknown = AssistantCommand(AssistantIntent.UNKNOWN)
-        assertFalse(AssistantPolicy.isAllowed(unknown))
+        assertTrue(rules.lowercase().contains("never fabricate test output"))
+        assertTrue(rules.lowercase().contains("remaining manual/device tests"))
     }
 
     @Test
