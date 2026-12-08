@@ -13,10 +13,20 @@ class JarvisDownloadPolicyTest {
     }
 
     @Test
-    fun blocksExecutableAndNonHttpDownloads() {
-        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/app.apk", "app.apk", "application/vnd.android.package-archive"))
-        assertFalse(JarvisDownloadPolicy.isAllowedDownload("file:///sdcard/private.jpg", "private.jpg", "image/jpeg"))
+    fun allowsCommonMediaAndDocumentsWithMatchingTypes() {
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/photo.jpg", "photo.jpg", "image/jpeg"))
+        assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/clip.mp4", "clip.mp4", "video/mp4"))
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/guide.pdf", "guide.pdf", "application/pdf"))
+        assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/notes.txt", "notes.txt", "text/plain"))
+    }
+
+    @Test
+    fun blocksExecutableSpoofedUnknownAndUnsafeDownloads() {
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/app.apk", "app.apk", "application/vnd.android.package-archive"))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/photo.jpg", "photo.jpg", "application/vnd.android.package-archive"))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/file.bin", "file.bin", "application/octet-stream"))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://user:pass@example.com/photo.jpg", "photo.jpg", "image/jpeg"))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("file:///sdcard/private.jpg", "private.jpg", "image/jpeg"))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/page.svg", "page.svg", "image/svg+xml"))
     }
 }
