@@ -1439,7 +1439,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 stopListening()
             }
             s == "help" || s == "मदत" || s.contains("काय करू शकतो") || s.contains("क्या कर सकते हो") -> {
-                val help = "मी कॉलसाठी डायलर उघडू शकतो, Contacts मध्ये नंबर सेव्ह करण्यासाठी फॉर्म उघडू शकतो, SMS/WhatsApp मसुदा तयार करू शकतो, अॅप्स/कॅमेरा/सेटिंग्ज उघडू शकतो, फोटो समजावू शकतो आणि Gemini ला प्रश्न विचारू शकतो. संवेदनशील कृती तुम्ही स्वतः तपासून मंजूर करा."
+                val help = "मी कॉलसाठी डायलर उघडू शकतो, Contacts मध्ये नंबर सेव्ह करण्यासाठी फॉर्म उघडू शकतो, SMS/WhatsApp मसुदा तयार करू शकतो, अॅप्स/कॅमेरा/सेटिंग्ज उघडू शकतो, फोटो समजावू शकतो, वेब/फोटो/व्हिडिओ शोधू शकतो, निवडलेले फोटो Gallery मध्ये आणि समर्थित फाइल्स Downloads मध्ये तुमच्या संमतीने सेव्ह करू शकतो, तसेच Gemini ला प्रश्न विचारू शकतो. संवेदनशील कृती तुम्ही स्वतः तपासून मंजूर करा."
                 status.text = "HELP • COMMAND GUIDE"
                 aiResponse.text = "J.A.R.V.I.S • HELP\n\n$help"
                 speak(help)
@@ -1592,7 +1592,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 s.contains("download") || s.contains("डाउनलोड") || s.contains("gallery मध्ये save") ||
                 s.contains("गॅलरीत सेव्ह") || s.contains("गॅलरी मध्ये सेव्ह") -> {
                 val query = q.replace(
-                    Regex("(?i)\\b(?:jarvis|google|search|search for|find|download|save|to gallery|in gallery|gallery|kar|kara|karun|karo|madhe)\\b|शोधा?|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|गॅलरीत|गॅलरी मध्ये|gallery मध्ये"),
+                    Regex("(?i)\\b(?:jarvis|google|search|search for|find|download|save|to gallery|in gallery|gallery|kar|kara|karun|karo|madhe)\\b|शोधा?|गुगल वर|डाउनलोड|सेव्ह करा|सेव्ह कर|जतन करा|करून|करा|कर|आणि|गॅलरीत|गॅलरी मध्ये|गॅलरीमध्ये|gallery मध्ये"),
                     " "
                 ).replace(Regex("\\s+"), " ").trim()
                 if (query.isNotBlank()) {
