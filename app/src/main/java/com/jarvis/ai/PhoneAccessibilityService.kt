@@ -304,6 +304,10 @@ class PhoneAccessibilityService : AccessibilityService() {
                     }
                 }
             },
+            // Listen during cloud synthesis as well as playback. If the user
+            // starts a follow-up while the server is generating audio, the partial
+            // result can cancel that network request immediately.
+            onSynthesisStarted = { startBargeInRecognizer(lang, utteranceId) },
             onPlaybackStarted = { startBargeInRecognizer(lang, utteranceId) })
     }
 
