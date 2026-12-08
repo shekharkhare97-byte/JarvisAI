@@ -452,7 +452,7 @@ object AssistantPlanner {
         val text = message.trim()
         if (text.isBlank()) return null
         val lower = text.lowercase()
-        if (Regex("""(?i)\b(what is|define|explain|samjhao|samjha|kaise samjhe)\b.*\bsearch engine\b|\bsearch engine\b.*\b(kaise kaam karta|kaise kaam karata)\b""").containsMatchIn(text)) return null
+        if (Regex("""(?i)\b(what is|define|explain|samjhao|samjha|kaise samjhe)\b.*\bsearch engine\b|\bsearch engine\b.*\b(kaise kaam karta|kaise kaam karata)\b|\bexplain\b.*\bgoogle\s+search\b""").containsMatchIn(text)) return null
         val explicitSearchIntent = listOf(
             "search for", "search ", "find ", "look up", "google search", "search on google", "google var shodh", "google var shodhun", "internet var shodh", "internet var shodhun", "internet par search", "web var shodh", "download",
             "shodh", "shodha", "shodhun", "shodhून", "shodh kar", "shodhun de",
