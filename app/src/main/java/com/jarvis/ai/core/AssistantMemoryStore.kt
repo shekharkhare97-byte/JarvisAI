@@ -184,23 +184,9 @@ class AssistantMemoryStore(context: Context) :
 
     /** Accept a progress update only when the user explicitly names a step and its state. */
     fun updateLatestPlanStepFromUser(message: String): Boolean {
-        val text = message.lowercase().trim()
-        val number = Regex("""(?:step|टप्पा)\s*(\d+)""")
-            .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        val ordinalMap = mapOf(
-            "first" to 1, "pahila" to 1, "pahili" to 1, "पहिला" to 1, "पहिली" to 1,
-            "second" to 2, "dusra" to 2, "dusri" to 2, "दुसरा" to 2, "दुसरी" to 2,
-            "third" to 3, "tisra" to 3, "tisri" to 3, "तिसरा" to 3, "तिसरी" to 3
-        )
-        val ordinal = ordinalMap.entries.firstOrNull { text.contains(it.key) }?.value
-        val order = number ?: ordinal ?: return false
-        val newStatus = when {
-            Regex("""(done|complete|completed|finished|zala|zali|purna|झाला|झाली|पूर्ण)""")
-                .containsMatchIn(text) -> "completed"
-            Regex("""(blocked|stuck|adak|अडकल|अडचण)""").containsMatchIn(text) -> "blocked"
-            Regex("""(start|started|in progress|chalu|सुरू|चालू)""").containsMatchIn(text) -> "in_progress"
-            else -> return false
-        }
+        val progress = AssistantPlanner.parsePlanProgress(message) ?: return false
+        val order = progress.order
+        val newStatus = progress.status
         val parent = unfinishedTasks(30).firstOrNull {
             it.kind == "assistant_task" && planStepsForTask(it.id).any { step -> step.order == order }
         } ?: return false
