@@ -45,6 +45,10 @@ class AssistantPlannerTest {
         assertTrue(AssistantPlanner.knowledgeDomainHints("Teach ethical hacking and cybersecurity").contains("CYBERSECURITY"))
         assertTrue(AssistantPlanner.knowledgeDomainHints("Tell me a comedy joke about mood").contains("EMOTIONS_AND_ENTERTAINMENT"))
         assertTrue(AssistantPlanner.knowledgeDomainHints("history and geography facts").contains("GENERAL_KNOWLEDGE"))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("phisics, chemestry and bayology").containsAll(
+            listOf("PHYSICS_AND_ENGINEERING", "CHEMISTRY", "BIOLOGY_AND_HEALTH_SCIENCE")
+        ))
+        assertTrue(AssistantPlanner.knowledgeDomainHints("electric components and reyakshan").contains("PHYSICS_AND_ENGINEERING"))
     }
 
     @Test
