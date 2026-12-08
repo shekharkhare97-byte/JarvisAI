@@ -59,7 +59,7 @@ object AssistantPlanner {
         val p = prompt.lowercase().trim()
         if (p.isBlank()) return false
         val explicit = listOf(
-            "search", "look up", "find sources", "research", "latest", "current", "today",
+            "search", "look up", "find sources", "research", "latest", "today",
             "right now", "news", "price today", "recent update", "compare sources",
             "web var shodh", "shodhun sang", "taji mahiti", "aajchi batmi", "sadhyachi mahiti",
             "atta chi mahiti", "latest update sang", "aajche news", "abhi ki khabar",
@@ -67,7 +67,8 @@ object AssistantPlanner {
             "आजची बातमी", "सध्याची माहिती", "आत्ताची माहिती", "नवीन अपडेट"
         )
         val current = listOf(
-            "weather", "forecast", "stock price", "exchange rate", "election result",
+            "weather", "forecast", "current weather", "current price", "current rate",
+            "current news", "current status", "current version", "stock price", "exchange rate", "election result",
             "match score", "schedule", "opening hours", "today's", "today", "aajcha",
             "aajchi", "aajche", "aaj ka", "atta", "sadhya", "navin dar",
             "taji ghadamod", "abhi", "naya niyam",

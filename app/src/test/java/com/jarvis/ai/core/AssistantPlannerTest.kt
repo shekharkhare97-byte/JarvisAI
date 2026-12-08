@@ -148,6 +148,8 @@ class AssistantPlannerTest {
         assertFalse(AssistantPlanner.requiresGroundedSearch("I am happy with my current habit"))
         assertTrue(AssistantPlanner.requiresGroundedSearch("Aajchi news sang"))
         assertTrue(AssistantPlanner.requiresGroundedSearch("What is today's weather?"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("What is the current weather?"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("I am happy with my current habit"))
     }
 
     @Test
