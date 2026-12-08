@@ -322,7 +322,21 @@ class PhoneAccessibilityService : AccessibilityService() {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                    // Finalize an interruption quickly after a natural pause.
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1000)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 650)
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
+                            "मला एक प्रश्न विचारायचा आहे", "मला अजून एक गोष्ट सांगायची आहे",
+                            "थांब", "थांबा", "माझं ऐक", "माझं ऐका", "पुन्हा सांग",
+                            "काय म्हणालीस", "हे कर", "ते उघड", "आजची कामे दाखव",
+                            "कॉल लाव", "मेसेज पाठव", "व्हॉट्सॲप उघड",
+                            "I have a question", "listen to me", "wait a moment",
+                            "stop speaking", "tell me again", "open WhatsApp",
+                            "show today's tasks", "make a call"
+                        ))
+                    }
                 }
                 listener.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {}
@@ -339,21 +353,22 @@ class PhoneAccessibilityService : AccessibilityService() {
                         }
                     }
                     override fun onResults(results: Bundle?) {
-                        val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                        val heard = bestBargeInHypothesis(results)
                         interruptForBargeIn(heard, speechId)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
-                        val heard = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-                        val heardLower = heard.lowercase()
-                        val replyLower = currentSpokenReply
-                        val isReplyEcho = replyLower.startsWith(heardLower) ||
-                            heardLower.startsWith(replyLower.take(minOf(replyLower.length, 18)))
-                        if (heard.isNotBlank() && !isReplyEcho) {
+                        val heard = bestBargeInHypothesis(partialResults)
+                        val normalizedHeard = normalizeBargeInText(heard)
+                        val normalizedReply = normalizeBargeInText(currentSpokenReply)
+                        // Ignore speech-provider echo of JARVIS's own opening words.
+                        val isReplyEcho = normalizedReply.isNotBlank() &&
+                            (normalizedReply.startsWith(normalizedHeard) ||
+                                normalizedHeard.startsWith(normalizedReply.take(minOf(normalizedReply.length, 22))))
+                        if (normalizedHeard.isNotBlank() && !isReplyEcho) {
                             pendingBargeInText = heard
-                            val words = heard.lowercase()
-                                .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-                                .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-                            // Ignore isolated noise/echo, but honor explicit stop words immediately.
+                            val words = normalizedHeard.split(Regex("\\s+")).filter { it.isNotBlank() }
+                            // Stop playback as soon as a real multi-word follow-up or
+                            // an explicit interruption word is recognized.
                             val immediateInterruptWords = setOf(
                                 "थांब", "थांबा", "ऐक", "ऐका", "बस", "जार्विस",
                                 "रुक", "रुको", "सुनो", "stop", "wait", "jarvis"
@@ -372,6 +387,22 @@ class PhoneAccessibilityService : AccessibilityService() {
                 stopBargeInRecognizer()
             }
         }
+    }
+
+    private fun normalizeBargeInText(value: String): String = value.lowercase()
+        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+    private fun bestBargeInHypothesis(results: Bundle?): String {
+        val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+        if (phrases.isEmpty()) return ""
+        val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+        val best = if (scores != null && scores.size == phrases.size) {
+            scores.indices.filter { scores[it].isFinite() && scores[it] >= 0f }
+                .maxByOrNull { scores[it] }
+        } else null
+        return phrases.getOrNull(best ?: 0).orEmpty().trim()
     }
 
     private fun interruptForBargeIn(heard: String, speechId: String) {
