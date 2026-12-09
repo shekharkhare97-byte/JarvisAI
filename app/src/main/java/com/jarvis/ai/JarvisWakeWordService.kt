@@ -31,6 +31,7 @@ class JarvisWakeWordService : Service() {
         const val ACTION_START = "com.jarvis.ai.action.WAKE_START"
         const val ACTION_STOP = "com.jarvis.ai.action.WAKE_STOP"
         const val ACTION_CONVERSATION_START = "com.jarvis.ai.action.CONVERSATION_START"
+        const val ACTION_MANUAL_CONVERSATION_START = "com.jarvis.ai.action.MANUAL_CONVERSATION_START"
         const val ACTION_RESTART = "com.jarvis.ai.action.RESTART"
         const val ACTION_PAUSE_FOR_IDENTITY = "com.jarvis.ai.action.PAUSE_FOR_IDENTITY"
         const val ACTION_RESUME_AFTER_IDENTITY = "com.jarvis.ai.action.RESUME_AFTER_IDENTITY"
@@ -47,6 +48,7 @@ class JarvisWakeWordService : Service() {
         private const val PREFS = "jarvis_settings"
         private const val KEY_ENABLED = "wake_word_enabled"
         private const val KEY_CONVERSATION = "conversation_mode_enabled"
+        private const val KEY_MANUAL_CONVERSATION = "manual_conversation_authorized"
         @Volatile private var runningInstance: JarvisWakeWordService? = null
 
         fun isRunning(): Boolean = runningInstance != null
@@ -101,6 +103,7 @@ class JarvisWakeWordService : Service() {
     private var consecutiveStartFailures = 0
     private var segmentedResultSeen = false
     private var commandInProgress = false
+    @Volatile private var manualConversationAuthorized = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
     private var phoneReceiverRegistered = false
     private var callInProgress = false
@@ -295,6 +298,7 @@ class JarvisWakeWordService : Service() {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, false)
                 .putBoolean(KEY_CONVERSATION, false)
+                .putBoolean(KEY_MANUAL_CONVERSATION, false)
                 .apply()
             stopRecognition()
             releaseCpuWakeLock()
@@ -316,7 +320,7 @@ class JarvisWakeWordService : Service() {
         }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val conversationMode = when (intent?.action) {
-            ACTION_CONVERSATION_START -> true
+            ACTION_MANUAL_CONVERSATION_START, ACTION_CONVERSATION_START -> true
             ACTION_START -> false
             // START_STICKY may restart this service with a null intent.
             // Restore the user's saved mode instead of silently switching modes.
@@ -329,9 +333,16 @@ class JarvisWakeWordService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        manualConversationAuthorized = when (intent?.action) {
+            ACTION_MANUAL_CONVERSATION_START -> true
+            ACTION_CONVERSATION_START, ACTION_START -> false
+            null, ACTION_RESTART -> prefs.getBoolean(KEY_MANUAL_CONVERSATION, false)
+            else -> prefs.getBoolean(KEY_MANUAL_CONVERSATION, false)
+        }
         prefs.edit()
             .putBoolean(KEY_CONVERSATION, conversationMode)
             .putBoolean(KEY_ENABLED, !conversationMode)
+            .putBoolean(KEY_MANUAL_CONVERSATION, manualConversationAuthorized)
             .apply()
         registerPhoneStateReceiver()
         // A sticky service can be recreated while a call is already active;
@@ -677,8 +688,19 @@ class JarvisWakeWordService : Service() {
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         listening = false
+        broadcastVoiceState(STATE_PROCESSING, spoken)
+        if (manualConversationAuthorized) {
+            updateNotification("तुमची Mic कमांड मिळाली • काम सुरू")
+            val started = PhoneAccessibilityService.startAgent(spoken)
+            if (!started) {
+                speakCloudNotice("फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा. Settings मध्ये Accessibility Allow करा.", "jarvis-accessibility-required") {
+                    commandInProgress = false
+                    scheduleRestart(700L)
+                }
+            }
+            return
+        }
         updateNotification("मालकाचा आवाज तपासत आहे • संभाषण सुरक्षित")
-        broadcastVoiceState(STATE_PROCESSING)
         verifyConversationOwnerAndStart(spoken)
     }
 
