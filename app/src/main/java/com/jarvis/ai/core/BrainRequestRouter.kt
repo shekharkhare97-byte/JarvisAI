@@ -24,7 +24,9 @@ object BrainRequestRouter {
             "करून दे", "करायचे आहे", "काम सुरू", "काम चालू", "पुढचे काम",
             "पुढचं काम", "लगेच काम", "योजना", "प्लॅन", "स्टेप्स",
             "karun de", "kam suru", "kam chalu", "pudhche kam",
-            "pudhc kam", "plan banav", "ekatra"
+            "pudhc kam", "plan banav", "ekatra", "kame chalu", "kaam chalu",
+            "kame suru", "kaam suru", "kam chalu thev", "kaam chalu thev",
+            "kar na mg", "lagech kam chalu", "lagech kaam chalu"
         )
         val memoryHints = listOf(
             "remember", "last time", "previous", "what did i say", "my preference",
