@@ -35,13 +35,30 @@ object AssistantPolicy {
 
     /** Require a clear positive send command before tapping a messaging Send control. */
     fun explicitlyRequestsSend(userGoal: String): Boolean {
-        val value = userGoal.lowercase().trim()
-        val negative = listOf("don't send", "do not send", "never send", "पाठवू नको", "पाठवू नका", "मत भेजो", "मत भेजना")
+        // Treat a send instruction as explicit only when the user positively
+        // asks to send. Draft/compose/type requests must never count as consent.
+        val value = userGoal.lowercase().replace(Regex("\\s+"), " ").trim()
+        val negative = listOf(
+            "don't send", "do not send", "never send", "don't send it",
+            "पाठवू नको", "पाठवू नका", "पाठवू नकोस", "पाठवू नये",
+            "पाठवायचा नाही", "पाठवायचे नाही", "आत्ता पाठवू नको",
+            "मत भेजो", "मत भेजना", "मत भेजिए", "नहीं भेजना", "मत भेजना अभी"
+        )
         if (negative.any { value.contains(it) }) return false
-        return Regex("(?<![a-z])send(?![a-z])").containsMatchIn(value) ||
-            Regex("(?<![a-z])bhej(?![a-z])").containsMatchIn(value) ||
-            Regex("(?<![a-z])pathav(?![a-z])").containsMatchIn(value) ||
-            listOf("पाठव", "पाठवा", "भेजो", "भेजें", "संदेश भेज").any { value.contains(it) }
+
+        val positiveEnglishOrRoman = listOf(
+            Regex("(?<![a-z])send(?![a-z])"),
+            Regex("(?<![a-z])bhej(?:o|o na| do| de)?(?![a-z])"),
+            Regex("(?<![a-z])pathav(?: na|un taak|un tak|un de)?(?![a-z])"),
+            Regex("(?<![a-z])send kar(?: na)?(?![a-z])")
+        )
+        if (positiveEnglishOrRoman.any { it.containsMatchIn(value) }) return true
+
+        val positiveIndic = listOf(
+            "पाठव", "पाठवा", "पाठवून टाक", "पाठवून दे", "पाठवून द्या",
+            "भेजो", "भेजें", "भेज दो", "भेज देना", "भेज दीजिए", "संदेश भेज"
+        )
+        return positiveIndic.any { value.contains(it) }
     }
 
     fun requiresConfirmation(intent: AssistantIntent, target: String, text: String): Boolean {
