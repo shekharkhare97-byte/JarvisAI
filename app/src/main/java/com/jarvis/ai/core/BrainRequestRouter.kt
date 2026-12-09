@@ -47,12 +47,17 @@ object BrainRequestRouter {
         val marathiRoman = Regex("""(?i)\b(mala|majha|majhi|majhe|sang|aahe|ahe|kasa|kashi|kuthe|pahije|tumhi|tumhala|kaay|lagech|pudhche|pudhcha|pudhil)\b""")
         val hindiRomanMatch = hindiRoman.containsMatchIn(text)
         val marathiRomanMatch = marathiRoman.containsMatchIn(text)
+        // Common conversational Roman-Marathi phrases may omit pronouns.
+        val marathiRomanPhrase = Regex(
+            """(?i)\b(thik ahe|thik aahe|barobar ahe|kar na|karun taak|pudhe kam|pudhche kam|pudhcha kam|pudhil kam|lagech kar|lagech chalu|kam chalu|kaam chalu|kam suru|kaam suru|atta kar|ata kar|atta sang|ata sang)\b"""
+        ).containsMatchIn(text)
         val language = when {
             devanagari && hindiScriptHints.any(text::contains) -> "Hindi"
             devanagari && marathiScriptHints.any(text::contains) -> "Marathi"
             devanagari -> "Marathi"
             hindiRomanMatch && !marathiRomanMatch -> "Hindi"
-            marathiRomanMatch && !hindiRomanMatch -> "Marathi"
+            (marathiRomanMatch || marathiRomanPhrase) && !hindiRomanMatch -> "Marathi"
+            marathiRomanPhrase && hindiRomanMatch -> "Marathi"
             hindiRomanMatch && marathiRomanMatch -> {
                 val hindiCount = hindiRoman.findAll(text).count()
                 val marathiCount = marathiRoman.findAll(text).count()
