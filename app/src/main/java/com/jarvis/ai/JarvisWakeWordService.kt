@@ -677,13 +677,64 @@ class JarvisWakeWordService : Service() {
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         listening = false
-        updateNotification("कमांडवर काम सुरू • संभाषण सुरूच")
+        updateNotification("मालकाचा आवाज तपासत आहे • संभाषण सुरक्षित")
         broadcastVoiceState(STATE_PROCESSING)
-        val started = PhoneAccessibilityService.startAgent(spoken)
-        if (!started) {
-            speakCloudNotice("फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+        verifyConversationOwnerAndStart(spoken)
+    }
+
+    /**
+     * Conversation mode receives arbitrary speech segments, so it must not
+     * bypass the same owner-speaker gate used by the explicit wake-word flow.
+     * Verification records a fresh short sample after the recognizer is released.
+     */
+    private fun verifyConversationOwnerAndStart(spoken: String) {
+        if (!JarvisSpeakerIdentity.hasProfile(this)) {
+            speakCloudNotice(
+                "सर, आधी Settings मधून तुमचा आवाज नोंदवा. तोपर्यंत मी संभाषणातील कमांड चालवणार नाही.",
+                "jarvis-conversation-no-owner-profile"
+            ) {
                 commandInProgress = false
-                scheduleRestart(600L)
+                scheduleRestart(1200L)
+            }
+            return
+        }
+
+        JarvisSpeakerIdentity.verify(this) { accepted, message ->
+            handler.post {
+                val conversationStillEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getBoolean(KEY_CONVERSATION, false)
+                if (runningInstance !== this@JarvisWakeWordService ||
+                    !conversationStillEnabled || callInProgress || isPhoneCallActiveNow()) {
+                    commandInProgress = false
+                    if (runningInstance === this@JarvisWakeWordService &&
+                        conversationStillEnabled && !isPhoneCallActiveNow()) {
+                        scheduleRestart(1000L)
+                    }
+                    return@post
+                }
+
+                if (!accepted) {
+                    updateNotification("आवाज जुळला नाही • कमांड नाकारली")
+                    val notice = if (message.contains("जुळला नाही")) {
+                        "माफ करा सर, आवाज जुळला नाही. ही कमांड चालवली नाही."
+                    } else {
+                        "माफ करा सर, आवाज पडताळता आला नाही. कमांड चालवली नाही; कृपया पुन्हा बोला."
+                    }
+                    speakCloudNotice(notice, "jarvis-conversation-owner-rejected") {
+                        commandInProgress = false
+                        scheduleRestart(900L)
+                    }
+                    return@post
+                }
+
+                updateNotification("मालकाचा आवाज जुळला • कमांड सुरू")
+                val started = PhoneAccessibilityService.startAgent(spoken)
+                if (!started) {
+                    speakCloudNotice("फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+                        commandInProgress = false
+                        scheduleRestart(600L)
+                    }
+                }
             }
         }
     }
