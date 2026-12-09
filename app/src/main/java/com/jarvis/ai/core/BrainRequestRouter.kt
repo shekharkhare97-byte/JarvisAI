@@ -29,11 +29,17 @@ object BrainRequestRouter {
             "आधी सांगितले", "मागच्या वेळी", "लक्षात ठेव", "आठवते", "आपण ठरवले",
             "adhich", "magchya veli", "lakshat thev", "aapan tharavle"
         )
+        val devanagari = Regex("[\u0900-\u097F]").containsMatchIn(text)
+        val hindiScriptHints = listOf("है", "करो", "बताओ", "मुझे", "मेरा", "मेरी", "कहाँ", "कैसे", "नहीं", "चाहिए", "आप")
+        val marathiScriptHints = listOf("आहे", "कर", "सांग", "मला", "माझा", "माझी", "कुठे", "कसे", "नाही", "पाहिजे", "तुम्ही")
+        val hindiRoman = Regex("(?i)\b(mujhe|mera|meri|batao|karo|hai|nahi|kya|kaise|kahan|chahiye|aap|tumhara)\b")
+        val marathiRoman = Regex("(?i)\b(mala|majha|majhi|sang|kar|aahe|nahi|kay|kasa|kashi|thik|kuthe|pahije|tumhi)\b")
         val language = when {
-            Regex("[\\u0900-\\u097F]").containsMatchIn(text) &&
-                listOf("है", "करो", "बताओ", "मुझे").any(text::contains) -> "Hindi"
-            Regex("[\\u0900-\\u097F]").containsMatchIn(text) -> "Marathi"
-            Regex("(?i)\\b(mala|majha|majhi|sang|kar|aahe|nahi|kay|kasa|kashi|thik)\\b").containsMatchIn(text) -> "Marathi"
+            devanagari && hindiScriptHints.any(text::contains) -> "Hindi"
+            devanagari && marathiScriptHints.any(text::contains) -> "Marathi"
+            devanagari -> "Marathi"
+            hindiRoman.containsMatchIn(text) && !marathiRoman.containsMatchIn(text) -> "Hindi"
+            marathiRoman.containsMatchIn(text) -> "Marathi"
             else -> "English-or-mixed"
         }
         return BrainRequestRoute(

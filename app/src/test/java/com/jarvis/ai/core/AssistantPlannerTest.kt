@@ -691,6 +691,14 @@ class AssistantPlannerTest {
     }
 
     @Test
+    @Test
+    fun deterministicBrainRouterDetectsHindiAndMarathiAcrossScripts() {
+        assertEquals("Hindi", BrainRequestRouter.route("मुझे बताओ यह कैसे काम करता है").language)
+        assertEquals("Hindi", BrainRequestRouter.route("Mujhe batao yeh kaise kaam karta hai").language)
+        assertEquals("Marathi", BrainRequestRouter.route("मला हे कसे काम करते ते सांग").language)
+        assertEquals("Marathi", BrainRequestRouter.route("Mala he kasa kaam karte te sang").language)
+    }
+
     fun deterministicBrainRouterDoesNotForceSearchForStableQuestions() {
         val route = BrainRequestRouter.route("Explain photosynthesis")
         assertFalse(route.needsLiveSearch)
