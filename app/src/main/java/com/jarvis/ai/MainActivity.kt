@@ -504,6 +504,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             })
         }
         top.addView(brandBlock, LinearLayout.LayoutParams(0, dp(58), 1f))
+        // Keep personal Gemini API key entry visible directly on the dashboard.
+        // Users should not have to hunt through the long Settings list.
+        val apiKeyButton = TextView(this).apply {
+            text = "🔑"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            contentDescription = "Gemini API Key settings"
+            setTextColor(ink)
+            background = cardBackground(60)
+            elevation = dp(7).toFloat()
+            setOnClickListener { configureGeminiApiKey() }
+        }
+        top.addView(apiKeyButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            marginEnd = dp(8)
+        })
         val bell = TextView(this).apply {
             text = "🔔"
             textSize = 26f
