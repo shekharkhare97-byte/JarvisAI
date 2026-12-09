@@ -21,8 +21,10 @@ object BrainRequestRouter {
         val financialRisk = AssistantPolicy.isFinancialOrCredentialAction("", text)
         val planningHints = listOf(
             "plan", "steps", "schedule", "organize", "complete this", "do this",
-            "करून दे", "करायचे आहे", "काम सुरू", "योजना", "प्लॅन", "स्टेप्स",
-            "karun de", "kam suru", "plan banav", "ekatra"
+            "करून दे", "करायचे आहे", "काम सुरू", "काम चालू", "पुढचे काम",
+            "पुढचं काम", "लगेच काम", "योजना", "प्लॅन", "स्टेप्स",
+            "karun de", "kam suru", "kam chalu", "pudhche kam",
+            "pudhc kam", "plan banav", "ekatra"
         )
         val memoryHints = listOf(
             "remember", "last time", "previous", "what did i say", "my preference",
@@ -34,7 +36,7 @@ object BrainRequestRouter {
             "apan kay tharavla", "apan tharavle hote", "mi tula sangitle hote",
             "kal apan kay tharavla", "adhi kay sangitle"
         )
-        val devanagari = Regex("[\u0900-\u097F]").containsMatchIn(text)
+        val devanagari = Regex("[\\u0900-\\u097F]").containsMatchIn(text)
         val hindiScriptHints = listOf("है", "करो", "बताओ", "मुझे", "मेरा", "मेरी", "कहाँ", "कैसे", "नहीं", "चाहिए", "आप")
         val marathiScriptHints = listOf("आहे", "कर", "सांग", "मला", "माझा", "माझी", "कुठे", "कसे", "नाही", "पाहिजे", "तुम्ही")
         // Shared Roman words such as "nahi", "kya/kay" and "kar" are
