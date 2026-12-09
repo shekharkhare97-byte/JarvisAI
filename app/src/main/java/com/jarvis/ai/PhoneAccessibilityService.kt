@@ -883,6 +883,25 @@ class PhoneAccessibilityService : AccessibilityService() {
             speakAndResume("मागील स्क्रीन उघडली.")
             return
         }
+        val asksCameraScan = listOf(
+            "take a photo", "take photo", "open camera", "camera open", "scan photo",
+            "फोटो काढ", "फोटो काढा", "कॅमेरा उघड", "कॅमेरा सुरू कर", "फोटो स्कॅन",
+            "तस्वीर खींच", "फोटो खींच", "कैमरा खोल", "कैमरा खोलो", "फोटो स्कैन",
+            "camera chalu kar", "photo kadh", "photo kadha", "camera ughad"
+        ).any { low.contains(it) }
+        if (asksCameraScan) {
+            try {
+                startActivity(Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra("com.jarvis.ai.action.OPEN_CAMERA_SCAN", true)
+                })
+                recordActionOutcome(goal, "requested", "Opened JARVIS camera/photo scan chooser; user chooses camera or gallery")
+            } catch (_: Exception) {
+                speakAndResume("JARVIS फोटो स्कॅन स्क्रीन उघडता आली नाही.")
+            }
+            return
+        }
+
         // Explicit web/image/video requests use JARVIS's built-in Search screen.
         // Actual file saving remains behind the SearchActivity's per-download confirmation.
         val searchRequest = AssistantPlanner.parseSearchAction(goal)
