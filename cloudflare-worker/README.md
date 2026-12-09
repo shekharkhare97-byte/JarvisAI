@@ -10,6 +10,16 @@ grounding options in the request body are passed through.
 The Worker name is `jarvis-ai`, matching
 `https://jarvis-ai.shekharkhare97.workers.dev`.
 
+There is also a manual GitHub Actions deployment workflow. Add these two
+repository Actions secrets under **Settings → Secrets and variables → Actions**:
+`CLOUDFLARE_API_TOKEN` (scoped to deploy Workers) and
+`CLOUDFLARE_ACCOUNT_ID`. Do not paste either value into chat or source files.
+Then open **Actions → Deploy JARVIS Cloudflare Worker → Run workflow**.
+The existing `GEMINI_API_KEY` must remain configured as a Cloudflare Worker
+secret; the GitHub workflow does not read or replace it.
+
+For command-line deployment instead:
+
 1. Install Node.js 20+ and Wrangler, then open this directory:
    `cd cloudflare-worker`
 2. Confirm rate-limit namespace `2026120909` is unused in your Cloudflare account. If it is already used, change `namespace_id` in `wrangler.toml` to another unique positive integer. Use Wrangler 4.36.0 or later.\n3. Store the Google key as a Cloudflare secret (never in Git or the APK):
