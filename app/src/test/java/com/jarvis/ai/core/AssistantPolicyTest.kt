@@ -56,6 +56,16 @@ class AssistantPolicyTest {
     }
 
     @Test
+    fun whatsappSendRequiresExplicitPositiveUserIntent() {
+        assertTrue(AssistantPolicy.explicitlyRequestsSend("WhatsApp वर संदेश पाठव"))
+        assertTrue(AssistantPolicy.explicitlyRequestsSend("send this message"))
+        assertTrue(AssistantPolicy.explicitlyRequestsSend("Aai la message bhej"))
+        assertFalse(AssistantPolicy.explicitlyRequestsSend("WhatsApp वर संदेशाचा मसुदा तयार कर"))
+        assertFalse(AssistantPolicy.explicitlyRequestsSend("don't send this message"))
+        assertFalse(AssistantPolicy.explicitlyRequestsSend("पाठवू नको"))
+    }
+
+    @Test
     fun ordinaryChatDoesNotRequireConfirmation() {
         assertFalse(AssistantPolicy.requiresConfirmation(AssistantIntent.CHAT, "", "नमस्कार"))
         assertTrue(AssistantPolicy.isAllowed(AssistantCommand(AssistantIntent.CHAT, text = "नमस्कार")))
