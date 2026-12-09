@@ -1,6 +1,6 @@
 package com.jarvis.ai.core
 
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals\nimport org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,6 +20,8 @@ class IntegratedBrainAcceptanceTest {
         assertTrue(route.needsMemoryRecall)
         assertTrue(route.needsMultiStepPlan)
         assertTrue(route.needsLiveSearch)
+        assertEquals("Marathi", route.language)
+        assertTrue(route.relevantDomains.isNotEmpty())
         assertFalse(route.financialOrCredentialRisk)
     }
 
