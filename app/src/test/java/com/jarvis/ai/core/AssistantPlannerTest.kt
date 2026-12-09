@@ -163,6 +163,14 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun ordinaryPlanningSchedulesDoNotTriggerLiveSearch() {
+        assertFalse(AssistantPlanner.requiresGroundedSearch("Make me a daily study schedule"))
+        assertFalse(AssistantPlanner.requiresGroundedSearch("माझे उद्याचे अभ्यासाचे वेळापत्रक बनव"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("What is the train schedule today?"))
+        assertTrue(AssistantPlanner.requiresGroundedSearch("Find the latest bus schedule"))
+    }
+
+    @Test
     fun groundedSearchIsEnabledForExplicitResearchAndCurrentFactsOnly() {
         assertTrue(AssistantPlanner.requiresGroundedSearch("Find sources about organic farming"))
         assertTrue(AssistantPlanner.requiresGroundedSearch("What is the latest Android security update?"))
