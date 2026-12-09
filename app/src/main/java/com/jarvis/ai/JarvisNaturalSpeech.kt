@@ -69,6 +69,9 @@ object JarvisNaturalSpeech {
         val clean = input.replace(Regex("\\s+"), " ").trim()
             .replace("साहेब", "Sir", ignoreCase = true)
             .replace(Regex("(?i)\\bsaheb\\b"), "Sir")
+            // Treat the standalone Devanagari honorific as the requested English form.
+            // Do not alter ordinary words such as "सरळ".
+            .replace(Regex("सर(?=\\s|[,!.?।]|$)"), "Sir")
         if (clean.isEmpty() || language == "en-IN") return clean
         exact.firstOrNull { it.first.matches(clean) }?.let { return it.second }
         if (Regex("[\\u0900-\\u097F]").containsMatchIn(clean)) return clean
