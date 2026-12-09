@@ -166,9 +166,9 @@ class JarvisWakeWordService : Service() {
     private fun callAnnouncement(): String {
         val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN")
         return when (lang) {
-            "hi-IN" -> "सर, आपको फोन आया है।"
+            "hi-IN" -> "Sir, आपको फोन आया है।"
             "en-IN" -> "Sir, you have an incoming call."
-            else -> "सर, तुम्हाला फोन आला आहे."
+            else -> "Sir, तुम्हाला फोन आला आहे."
         }
     }
 
