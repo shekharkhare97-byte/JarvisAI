@@ -41,6 +41,13 @@ class BrainRequestRouterTest {
     }
 
     @Test
+    fun recognizesMarathiContinueWorkCommandsAsPlanningRequests() {
+        assertTrue(BrainRequestRouter.route("ठीक आहे मग लगेच पुढचे काम चालू कर").needsMultiStepPlan)
+        assertTrue(BrainRequestRouter.route("pudhche kam chalu thev").needsMultiStepPlan)
+        assertTrue(BrainRequestRouter.route("पुढचं काम सुरू कर").needsMultiStepPlan)
+    }
+
+    @Test
     fun flagsFinancialAndCredentialRequestsWithoutExecutingThem() {
         assertTrue(BrainRequestRouter.route("माझा UPI payment करा").financialOrCredentialRisk)
         assertTrue(BrainRequestRouter.route("Tell me today's weather").financialOrCredentialRisk.not())
