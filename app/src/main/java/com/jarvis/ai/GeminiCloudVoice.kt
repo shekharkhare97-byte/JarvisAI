@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
-/** Gemini-generated speech. API keys stay on the HTTPS backend; no Android TTS fallback is used. */
+/** Gemini-generated speech with cancellable requests; the activity supplies Android TTS fallback. */
 object GeminiCloudVoice {
     const val DEFAULT_ENDPOINT = "https://jarvis-gemini-tts-oyza.onrender.com/api/tts"
     private val worker = Executors.newSingleThreadExecutor()

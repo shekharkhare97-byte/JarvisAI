@@ -9,8 +9,9 @@ Node.js 20+ HTTPS service. It keeps `GEMINI_API_KEY` on the server and exposes
    commit it or place it in the APK.
 3. Set the start command to `npm start`.
 4. Check `https://YOUR-HOST/health` returns an `ok: true` response.
-5. In JARVIS Settings → Gemini Natural Voice, save
-   `https://YOUR-HOST/api/tts` and choose Kore or Zephyr.
+5. The Android app uses its built-in HTTPS endpoint by default. No URL, token,
+   or voice-name entry is required for normal use. Advanced endpoint settings
+   are optional; the backend accepts the voice name `Leda` only.
 
 The service tries `gemini-3.8-flash-tts`, then
 `gemini-3.8-flash-lite-tts`. Google controls model availability, quotas and
@@ -20,6 +21,8 @@ protection.
 
 Android sends `{text, lang, voice}` and receives
 `{mimeType: "audio/wav", audioBase64}`. If cloud TTS is not configured or
-fails, the app falls back to the installed Android TTS voice. Locked-screen
-notification and incoming-call announcements remain on local TTS so urgent
-announcements are not delayed by network latency.
+fails, the dashboard falls back to the installed Android TTS voice. The
+installed voice and language-pack availability vary by device. Locked-screen
+notification and incoming-call announcements currently use the cloud voice
+path; verify their fallback behavior on the target phone before relying on
+spoken alerts.
