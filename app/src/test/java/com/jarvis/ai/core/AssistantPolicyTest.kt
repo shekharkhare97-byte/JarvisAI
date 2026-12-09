@@ -62,6 +62,14 @@ class AssistantPolicyTest {
     }
 
     @Test
+    fun safetyKeywordsDoNotMatchInsideHarmlessEnglishWords() {
+        assertFalse(AssistantPolicy.isFinancialOrCredentialAction("", "The spinning wheel is fun"))
+        assertFalse(AssistantPolicy.isFinancialOrCredentialAction("", "Use a pinpoint camera focus"))
+        assertTrue(AssistantPolicy.isFinancialOrCredentialAction("", "Enter the PIN"))
+        assertTrue(AssistantPolicy.isFinancialOrCredentialAction("", "Make a payment"))
+    }
+
+    @Test
     fun unknownIntentIsNotAllowed() {
         assertFalse(AssistantPolicy.isAllowed(AssistantCommand(AssistantIntent.UNKNOWN)))
     }
