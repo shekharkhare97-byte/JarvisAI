@@ -1149,7 +1149,21 @@ class PhoneAccessibilityService : AccessibilityService() {
                     } else speakAndResume("App $target not found or name is ambiguous. Please say the exact app name.")
                 }
                 "click" -> {
-                    if (idx in capturedNodes.indices && clickNodeOrParent(capturedNodes[idx])) {
+                    if (idx !in capturedNodes.indices) {
+                        releaseCapturedNodes()
+                        speakAndResume("Button not found")
+                        return
+                    }
+                    // A model cannot press WhatsApp's Send control unless the original
+                    // user request explicitly asked to send; draft/type requests stay unsent.
+                    if (isWhatsAppSendControl(capturedNodes[idx]) &&
+                        !AssistantPolicy.explicitlyRequestsSend(goal)) {
+                        releaseCapturedNodes()
+                        recordActionOutcome(goal, "awaiting_user", "WhatsApp draft left unsent; explicit send command required")
+                        speakAndResume("संदेशाचा मसुदा तयार आहे. पाठवायचा असल्यास स्पष्टपणे 'पाठव' असे सांगा.")
+                        return
+                    }
+                    if (clickNodeOrParent(capturedNodes[idx])) {
                         releaseCapturedNodes()
                         Thread.sleep(1600)
                         runAgentLoop(goal, step + 1, history)
@@ -1371,6 +1385,36 @@ class PhoneAccessibilityService : AccessibilityService() {
             root.recycle()
         }
         return sb.toString()
+    }
+
+    private fun isWhatsAppSendControl(node: AccessibilityNodeInfo): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val packageName = try { root.packageName?.toString().orEmpty() } finally { root.recycle() }
+        if (packageName !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+
+        var current: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(node)
+        var depth = 0
+        try {
+            while (current != null && depth < 4) {
+                val evidence = listOf(
+                    current.text?.toString().orEmpty(),
+                    current.contentDescription?.toString().orEmpty(),
+                    current.viewIdResourceName.orEmpty()
+                ).joinToString(" ").lowercase(Locale.ROOT)
+                val label = evidence.trim()
+                if (label == "send" || label == "send message" ||
+                    label.contains("send_button") || label.contains("send_message") ||
+                    label.contains(":id/send") || label.contains("पाठवा") ||
+                    label.contains("भेजें") || label.contains("भेजो")) return true
+                val parent = current.parent
+                current.recycle()
+                current = parent
+                depth++
+            }
+            return false
+        } finally {
+            try { current?.recycle() } catch (_: Exception) {}
+        }
     }
 
     private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {
