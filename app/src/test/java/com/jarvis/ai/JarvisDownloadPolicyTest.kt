@@ -29,6 +29,22 @@ class JarvisDownloadPolicyTest {
     }
 
     @Test
+    fun acceptsMimeParametersButRejectsMismatchedOrUnknownTypes() {
+        assertTrue(JarvisDownloadPolicy.isAllowedDownload(
+            "https://example.com/photo.jpg", "photo.jpg", "image/jpeg; charset=binary"
+        ))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload(
+            "https://example.com/photo.jpg", "photo.jpg", ""
+        ))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload(
+            "https://example.com/photo.jpg", "photo.jpg", "application/octet-stream"
+        ))
+        assertFalse(JarvisDownloadPolicy.isAllowedDownload(
+            "https://example.com/guide.pdf", "guide.pdf", "text/html"
+        ))
+    }
+
+    @Test
     fun blocksExecutableSpoofedUnknownAndUnsafeDownloads() {
         assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/app.apk", "app.apk", "application/vnd.android.package-archive"))
         assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/photo.jpg", "photo.jpg", "application/vnd.android.package-archive"))
