@@ -1678,11 +1678,19 @@ class PhoneAccessibilityService : AccessibilityService() {
             return
         }
         val matches = linkedMapOf<String, String>()
+        val suffix = name.filter { it.isDigit() }
+        val isFourDigitDisambiguator = suffix.length == 4 && suffix.length.toString() == name.trim().length.toString()
+        val selection = if (isFourDigitDisambiguator) {
+            "${ContactsContract.CommonDataKinds.Phone.NUMBER} LIKE ?"
+        } else {
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+        }
+        val selectionArg = if (isFourDigitDisambiguator) "%$suffix" else "%$name%"
         contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
-            arrayOf("%$name%"), null
+            selection,
+            arrayOf(selectionArg), null
         )?.use { cursor ->
             while (cursor.moveToNext()) {
                 val displayName = cursor.getString(0).orEmpty()
@@ -1692,9 +1700,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         when {
             matches.isEmpty() -> speakAndResume(
-                "हो सर, $name नावाचा संपर्क आपल्या Contacts यादीत सापडला नाही. कृपया त्यांचा फोन नंबर सांगा; मी नंबर तपासून तुम्हाला पुढचे पाऊल विचारेन."
+                "हो सर, $name यासाठी जुळणारा संपर्क सापडला नाही. कृपया पूर्ण नाव किंवा नंबरचे शेवटचे चार अंक पुन्हा सांगा."
             )
-            matches.size > 1 -> speak("या नावाचे अनेक नंबर सापडले. कृपया संपर्काचे पूर्ण नाव किंवा नंबरचे शेवटचे चार अंक सांगा.")
+            matches.size > 1 -> speakAndResume("या तपशीलाशी अनेक नंबर जुळतात. कृपया पूर्ण नाव किंवा अधिक अचूक माहिती सांगा.")
             else -> {
                 val entry = matches.entries.first()
                 requestCallConfirmation(entry.key, entry.value)
