@@ -3600,12 +3600,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     restoreOrbAfterSpeech()
                 }
             },
+            onPlaybackStarted = {
+                if (activeSpeechId == utteranceId) {
+                    if (::status.isInitialized) status.text = "JARVIS • SPEAKING"
+                    setOrbSpeaking()
+                }
+            },
             onUnavailable = {
                 if (activeSpeechId == utteranceId) {
-                    activeSpeechId = null
-                    log("Gemini natural voice unavailable; legacy Android voice fallback is disabled")
-                    if (::status.isInitialized) status.text = "NATURAL VOICE UNAVAILABLE • CHECK HTTPS TTS SERVER"
-                    restoreOrbAfterSpeech()
+                    // Keep the utterance ID active so Android TTS progress callbacks
+                    // can finish this same response and restore hands-free listening.
+                    log("Gemini natural voice unavailable; using the installed Android voice as fallback")
+                    if (::status.isInitialized) status.text = "JARVIS • BACKUP VOICE"
+                    speakWithAndroidTts(spoken, utteranceId)
                 }
             })
     }
