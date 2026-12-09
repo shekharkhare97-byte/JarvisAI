@@ -10,9 +10,22 @@ object AssistantPolicy {
         "पिन", "सीव्हीव्ही"
     )
 
+    /**
+     * Match English safety keywords as complete words/phrases. Substring matching
+     * made harmless words such as "spinning" look like the credential term "pin".
+     * Devanagari phrases are matched literally because word-boundary rules differ.
+     */
+    private fun containsSensitiveTerm(value: String, term: String): Boolean {
+        if (term.any { it in '\u0900'..'\u097F' }) return value.contains(term)
+        val phrase = term.trim()
+        if (phrase.isBlank()) return false
+        return Regex("(?<![a-z0-9])" + Regex.escape(phrase) + "(?![a-z0-9])")
+            .containsMatchIn(value)
+    }
+
     fun isFinancialOrCredentialAction(target: String, text: String): Boolean {
         val value = "$target $text".lowercase()
-        return financialTerms.any(value::contains)
+        return financialTerms.any { containsSensitiveTerm(value, it) }
     }
 
     fun isAllowed(command: AssistantCommand): Boolean {
