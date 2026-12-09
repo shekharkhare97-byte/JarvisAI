@@ -36,7 +36,11 @@ object BrainRequestRouter {
             "आपण काय ठरवले", "मागच्या संभाषणात", "मी आधी सांगितले",
             "adhich", "magchya veli", "lakshat thev", "aapan tharavle",
             "apan kay tharavla", "apan tharavle hote", "mi tula sangitle hote",
-            "kal apan kay tharavla", "adhi kay sangitle"
+            "kal apan kay tharavla", "adhi kay sangitle",
+            "apan adhi kay bollo", "aapan adhi kay bollo", "apan kay bollo hota",
+            "aapan kay bollo hota", "magchya veli kay tharavla", "magchya veli kay bollo",
+            "kal apan kay bollo", "adhi apan kay tharavla", "adhi apan kay bollo",
+            "mag apan kay tharavla", "mag apan kay bollo"
         )
         val devanagari = Regex("[\\u0900-\\u097F]").containsMatchIn(text)
         val hindiScriptHints = listOf("है", "करो", "बताओ", "मुझे", "मेरा", "मेरी", "कहाँ", "कैसे", "नहीं", "चाहिए", "आप")
