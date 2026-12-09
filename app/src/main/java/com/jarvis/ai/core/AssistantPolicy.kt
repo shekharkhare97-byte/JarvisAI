@@ -42,6 +42,7 @@ object AssistantPolicy {
             "don't send", "do not send", "never send", "don't send it",
             "पाठवू नको", "पाठवू नका", "पाठवू नकोस", "पाठवू नये",
             "पाठवायचा नाही", "पाठवायचे नाही", "आत्ता पाठवू नको",
+            "करू नको", "करू नका", "नको पाठव", "नको पाठवा",
             "मत भेजो", "मत भेजना", "मत भेजिए", "नहीं भेजना", "मत भेजना अभी"
         )
         if (negative.any { value.contains(it) }) return false
