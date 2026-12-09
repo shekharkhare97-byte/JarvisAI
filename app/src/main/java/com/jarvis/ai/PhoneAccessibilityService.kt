@@ -1446,7 +1446,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 val answer = buildString {
                     if (parts != null) for (i in 0 until parts.length()) {
                         val piece = parts.optJSONObject(i)?.optString("text").orEmpty()
-                        if (piece.isNotBlank()) { if (isNotEmpty()) append("\\n"); append(piece) }
+                        if (piece.isNotBlank()) { if (isNotEmpty()) append("\n"); append(piece) }
                     }
                 }.trim()
                 if (answer.isBlank()) {
