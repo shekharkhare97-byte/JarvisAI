@@ -33,6 +33,7 @@ import com.jarvis.ai.core.BargeInPolicy
 import com.jarvis.ai.core.AssistantPolicy
 
 class PhoneAccessibilityService : AccessibilityService() {
+    private val geminiProxyEndpoint = "https://jarvis-ai.shekharkhare97.workers.dev/api/chat"
     private val voiceCommandMemory by lazy { AssistantMemoryStore(this) }
     private var commandRecognizer: SpeechRecognizer? = null
     private var bargeInRecognizer: SpeechRecognizer? = null
@@ -916,11 +917,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             // Hands-free conversation must answer ordinary questions directly;
             // only explicit device/app actions should enter the accessibility agent.
             Thread {
-                val apiKey = ApiKeyVault.read(this).orEmpty()
-                if (apiKey.isBlank()) {
-                    speakAndResume("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा.")
-                    return@Thread
-                }
+                // Gemini credentials are held by the Cloudflare Worker, not the APK.
                 val prompt = """
                     You are J.A.R.V.I.S, the user's dependable personal voice assistant.
                     Understand the exact meaning of the user's spoken words before answering.
@@ -938,7 +935,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     ${buildAgentMemoryContext()}
                     User says: $goal
                 """.trimIndent()
-                val answer = callGeminiWithFallback(apiKey, "gemini-3.5-flash-lite", prompt)
+                val answer = callGeminiWithFallback("gemini-3.5-flash-lite", prompt)
                 if (answer.isNullOrBlank()) {
                     speakAndResume("Gemini कडून उत्तर मिळाले नाही. $lastApiError")
                 } else {
@@ -981,9 +978,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             recordActionOutcome(goal, "blocked", "Financial or credential safety gate")
             return
         }
-        val apiKey = ApiKeyVault.read(this).orEmpty()
         val modelId = "gemini-3.8-flash"
-        if (apiKey.isBlank()) { speakAndResume("कृपया आधी JARVIS Settings मध्ये Gemini API Key सेव्ह करा."); return }
 
         val capturedNodes = mutableListOf<AccessibilityNodeInfo>()
         fun releaseCapturedNodes() {
@@ -1038,7 +1033,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             - Once goal is finished, return "done".
         """.trimIndent()
 
-        val jsonReply = callGeminiWithFallback(apiKey, modelId, prompt) ?: run {
+        val jsonReply = callGeminiWithFallback(modelId, prompt) ?: run {
             releaseCapturedNodes()
             speakAndResume("Gemini API error. $lastApiError")
             return
@@ -1182,15 +1177,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun callGeminiWithFallback(apiKey: String, primary: String, prompt: String): String? {
+    private fun callGeminiWithFallback(primary: String, prompt: String): String? {
         lastApiError = "No response from Gemini."
         // Keep the configured model first; use the current GA Flash model if it is
         // unavailable, rate-limited, overloaded, or times out.
-        val models = listOf(primary, "gemini-3.5-flash").distinct()
+        val models = listOf(primary, "gemini-3.5-flash-lite").distinct()
         for (model in models) {
             var attempt = 0
             while (attempt < 2) {
-                val result = callGemini(apiKey, model, prompt)
+                val result = callGemini(model, prompt)
                 if (result != null) return result
 
                 val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
@@ -1225,14 +1220,13 @@ class PhoneAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun callGemini(apiKey: String, model: String, prompt: String): String? {
+    private fun callGemini(model: String, prompt: String): String? {
         var conn: HttpURLConnection? = null
         return try {
-            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            val url = URL("$geminiProxyEndpoint?model=$model")
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("x-goog-api-key", apiKey)
                 doOutput = true
                 // Fail over quickly on slow mobile networks; try the low-latency model first.
                 connectTimeout = 7000
@@ -1252,8 +1246,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 val status = error?.optString("status", "") ?: ""
                 val message = error?.optString("message", "") ?: ""
                 lastApiError = when {
-                    code == 401 || message.contains("API key", true) -> "Invalid API key. Check it in Google AI Studio and save it again."
-                    code == 403 -> "Access denied. Check API enablement and API-key restrictions."
+                    code == 401 || message.contains("API key", true) -> "Cloud AI Proxy secret is not configured correctly."
+                    code == 403 -> "Gemini access denied. Check the server-side API key permissions."
                     code == 429 -> {
                         val detail = when {
                             status.equals("RESOURCE_EXHAUSTED", true) -> "Google Gemini quota संपली आहे किंवा request limit पूर्ण झाली आहे."
