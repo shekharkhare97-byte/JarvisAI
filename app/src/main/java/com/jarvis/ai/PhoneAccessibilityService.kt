@@ -1090,7 +1090,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                 approvedAt > 0L && approvalAge in 0..60_000L
             // Approval is single-use and short-lived; never leave stale authorization behind.
             actionPrefs.edit().remove("approved_agent_action").remove("approved_agent_action_at").apply()
-            if (!previouslyApproved && AssistantPolicy.requiresConfirmation(actionIntent, target, text)) {
+            // The call handler performs its own contact lookup and explicit dial confirmation;
+            // avoid asking twice while retaining CALL_CONTACT policy classification.
+            if (action != "call" && !previouslyApproved && AssistantPolicy.requiresConfirmation(actionIntent, target, text)) {
                 val prefs = actionPrefs
                 val historyJson = JSONArray().apply { history.forEach { put(it) } }
                 prefs.edit()
