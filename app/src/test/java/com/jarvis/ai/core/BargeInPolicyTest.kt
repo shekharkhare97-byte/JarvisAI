@@ -29,4 +29,20 @@ class BargeInPolicyTest {
         assertTrue(BargeInPolicy.isReplyEcho("नमस्कार सर! कसे आहात?", "नमस्कार सर"))
         assertFalse(BargeInPolicy.isReplyEcho("नमस्कार सर", "मला मदत हवी"))
     }
+
+    @Test
+    fun detectsExactEchoCapturedFromMiddleOfAssistantSentence() {
+        assertTrue(
+            BargeInPolicy.isReplyEcho(
+                "हो सर, मी तुमची आजची कामे सांगते. आधी महत्त्वाची कामे पाहूया.",
+                "तुमची आजची कामे सांगते"
+            )
+        )
+        assertFalse(
+            BargeInPolicy.isReplyEcho(
+                "हो सर, मी तुमची आजची कामे सांगते.",
+                "मला आजची कामे दाखव"
+            )
+        )
+    }
 }
