@@ -11,7 +11,7 @@ class JarvisNaturalSpeechTest {
 
     @Test
     fun replacesRomanMarathiSahebWithSir() {
-        assertEquals("Namaskar Sir, mi madat karte.", JarvisNaturalSpeech.prepare("Namaskar saheb, mi madat karte."))
+        assertEquals("नमस्कार Sir, मी मदत करते.", JarvisNaturalSpeech.prepare("Namaskar saheb, mi madat karte."))
     }
 
     @Test
