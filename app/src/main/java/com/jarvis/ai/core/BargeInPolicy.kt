@@ -8,7 +8,7 @@ object BargeInPolicy {
     )
 
     fun normalize(value: String): String = value.lowercase()
-        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+        .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s]"), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
 
