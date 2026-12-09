@@ -73,6 +73,6 @@ object JarvisDownloadPolicy {
             "odp" -> setOf("application/vnd.oasis.opendocument.presentation")
             else -> emptySet()
         }
-        return mime in expectedMimeTypes
+        // WebView long-press image hits provide the generic image/* type. Accept it\n        // only when the already-validated filename has a supported raster image extension.\n        val isSupportedImage = extension in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "avif")\n        return mime in expectedMimeTypes || (mime == "image/*" && isSupportedImage)
     }
 }
