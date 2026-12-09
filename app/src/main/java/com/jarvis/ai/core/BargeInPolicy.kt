@@ -16,7 +16,14 @@ object BargeInPolicy {
         val normalizedReply = normalize(reply)
         val normalizedHeard = normalize(heard)
         if (normalizedReply.isBlank() || normalizedHeard.isBlank()) return false
-        return normalizedReply.startsWith(normalizedHeard) ||
+        // SpeechRecognizer may capture the assistant's audio from the middle of a
+        // sentence, not only from its first words. Suppress a sufficiently long,
+        // exact in-reply fragment to avoid stopping JARVIS on its own TTS echo.
+        val heardWords = normalizedHeard.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val isExactReplyFragment = normalizedHeard.length >= 8 &&
+            heardWords.size >= 2 && normalizedReply.contains(normalizedHeard)
+        return isExactReplyFragment ||
+            normalizedReply.startsWith(normalizedHeard) ||
             normalizedHeard.startsWith(normalizedReply.take(minOf(normalizedReply.length, 22)))
     }
 
