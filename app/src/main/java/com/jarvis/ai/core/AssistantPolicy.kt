@@ -56,6 +56,17 @@ object AssistantPolicy {
         }
     }
 
+    /** Require a clear positive send command before tapping a messaging Send control. */
+    fun explicitlyRequestsSend(userGoal: String): Boolean {
+        val value = userGoal.lowercase().trim()
+        val negative = listOf("don't send", "do not send", "never send", "पाठवू नको", "पाठवू नका", "मत भेजो", "मत भेजना")
+        if (negative.any { value.contains(it) }) return false
+        return Regex("(?<![a-z])send(?![a-z])").containsMatchIn(value) ||
+            Regex("(?<![a-z])bhej(?![a-z])").containsMatchIn(value) ||
+            Regex("(?<![a-z])pathav(?![a-z])").containsMatchIn(value) ||
+            listOf("पाठव", "पाठवा", "भेजो", "भेजें", "संदेश भेज").any { value.contains(it) }
+    }
+
     fun requiresConfirmation(intent: AssistantIntent, target: String, text: String): Boolean {
         if (isFinancialOrCredentialAction(target, text)) return true
         return intent in setOf(
