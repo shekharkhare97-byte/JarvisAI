@@ -216,8 +216,13 @@ class JarvisSearchActivity : Activity() {
         }
         val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
         val fileName = guessedName.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "jarvis_download" }
-        val actualMime = mimeType?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
-        if (!JarvisDownloadPolicy.isAllowedDownload(url, fileName, actualMime)) {
+        // Some image hosts omit Content-Type on the first response. Infer only from
+        // a known filename extension; never promote an unknown file to a safe type.
+        val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val actualMime = mimeType?.substringBefore(';')?.trim()?.takeIf { it.isNotBlank() }
+            ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+            ?: ""
+        if (actualMime.isBlank() || !JarvisDownloadPolicy.isAllowedDownload(url, fileName, actualMime)) {
             Toast.makeText(this, "ही executable किंवा असुरक्षित फाइल JARVIS डाउनलोड करणार नाही.", Toast.LENGTH_LONG).show()
             return
         }
