@@ -744,6 +744,21 @@ For multi-step tasks, state what is done, what remains, and the next concrete st
      * Source presence is not proof that permissions are granted or a feature
      * works on a particular handset.
      */
+    /** Avoid sending the full capability inventory on ordinary chat turns. */
+    fun shouldIncludeCapabilityReview(prompt: String): Boolean {
+        val p = prompt.lowercase().trim()
+        if (p.isBlank()) return false
+        val hints = listOf(
+            "what can you do", "what are your capabilities", "your capabilities",
+            "what features", "which features", "what is working", "what works",
+            "what is completed", "what is pending", "what is left", "how much is done",
+            "capability", "feature list", "phone permissions", "तू काय करू शकतेस",
+            "तुझ्यात काय काय", "काय सुविधा", "किती काम झाले", "किती काम बाकी",
+            "काय सुरू आहे", "क्या कर सकते हो", "तुम्हारी क्षमताएं", "कौन से फीचर"
+        )
+        return hints.any { p.contains(it) }
+    }
+
     fun capabilityReview(): String = """
 JARVIS CAPABILITY INVENTORY — SOURCE PRESENCE, NOT LIVE DEVICE STATUS:
 CODE PRESENT:

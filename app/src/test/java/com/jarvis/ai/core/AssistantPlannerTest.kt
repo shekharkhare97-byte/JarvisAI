@@ -199,6 +199,16 @@ class AssistantPlannerTest {
     }
 
     @Test
+    fun capabilityInventoryIsOnlyAddedWhenTheUserAsksAboutCapabilities() {
+        assertTrue(AssistantPlanner.shouldIncludeCapabilityReview("What can you do?"))
+        assertTrue(AssistantPlanner.shouldIncludeCapabilityReview("किती काम बाकी आहे?"))
+        assertTrue(AssistantPlanner.shouldIncludeCapabilityReview("Which features are working?"))
+        assertFalse(AssistantPlanner.shouldIncludeCapabilityReview("Explain photosynthesis"))
+        assertFalse(AssistantPlanner.shouldIncludeCapabilityReview("Mala udya cha plan sang"))
+        assertFalse(AssistantPlanner.shouldIncludeCapabilityReview(""))
+    }
+
+    @Test
     fun voiceBrainContextRoutesInterdisciplinaryQuestionsAndAddsHealthSafety() {
         val context = AssistantPlanner.voiceBrainContext("Ayurveda ani fitness workout plan sang")
         assertTrue(context.contains("AYURVEDA_AND_PANCHAKARMA"))
