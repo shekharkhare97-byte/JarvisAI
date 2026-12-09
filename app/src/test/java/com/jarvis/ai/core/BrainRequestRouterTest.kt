@@ -34,6 +34,14 @@ class BrainRequestRouterTest {
     }
 
     @Test
+    fun distinguishesPersonalSchedulesFromLiveTransitSchedules() {
+        assertFalse(BrainRequestRouter.route("Make me a daily study schedule").needsLiveSearch)
+        assertFalse(BrainRequestRouter.route("माझे उद्याचे अभ्यासाचे वेळापत्रक बनव").needsLiveSearch)
+        assertTrue(BrainRequestRouter.route("What is the train schedule today?").needsLiveSearch)
+        assertTrue(BrainRequestRouter.route("Find the latest bus schedule").needsLiveSearch)
+    }
+
+    @Test
     fun routesMemoryAndPlanningRequests() {
         assertTrue(BrainRequestRouter.route("Kal apan kay tharavla").needsMemoryRecall)
         assertTrue(BrainRequestRouter.route("मागच्या संभाषणात आपण काय ठरवले").needsMemoryRecall)
