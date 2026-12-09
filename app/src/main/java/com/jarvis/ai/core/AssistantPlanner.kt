@@ -69,8 +69,8 @@ object AssistantPlanner {
         val current = listOf(
             "weather", "forecast", "current weather", "current price", "current rate",
             "current news", "current status", "current version", "stock price", "exchange rate", "election result",
-            "match score", "schedule", "opening hours", "today's", "today weather",
-            "today price", "today rate", "today news", "today forecast", "today schedule",
+            "match score", "opening hours", "train schedule", "bus schedule", "flight schedule",
+            "today weather", "today price", "today rate", "today news", "today forecast", "today schedule",
             "today score", "today update", "aajcha", "aajchi", "aajche", "aaj ka",
             "atta", "sadhya", "navin dar", "taji ghadamod", "abhi", "naya niyam",
             "मौसम", "आजचा", "आजची", "आजचे", "आज काय", "आत्ता", "सध्याचा", "सध्याची",
