@@ -51,6 +51,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var aiConnectionState: TextView
     private var tts: TextToSpeech? = null
     @Volatile private var activeSpeechId: String? = null
+    @Volatile private var ttsReady: Boolean = false
+    @Volatile private var pendingAndroidSpeech: Pair<String, String>? = null
     private var recognizer: SpeechRecognizer? = null
     private val voiceHandler = Handler(Looper.getMainLooper())
     private val deviceStatusHandler = Handler(Looper.getMainLooper())
@@ -3779,6 +3781,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun speakWithAndroidTts(spoken: String, utteranceId: String) {
+        // TextToSpeech initialization is asynchronous. Queue the exact reply rather
+        // than dropping the first setup prompt when cloud audio is unavailable.
+        if (!ttsReady) {
+            pendingAndroidSpeech = spoken to utteranceId
+            return
+        }
         val engine = tts ?: run {
             if (activeSpeechId == utteranceId) activeSpeechId = null
             restoreOrbAfterSpeech()
@@ -3809,6 +3817,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onInit(result: Int) {
         if (result == TextToSpeech.SUCCESS) {
+            ttsReady = true
             configureJarvisVoice()
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
@@ -3852,7 +3861,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (::status.isInitialized) status.text = "VOICE PACK MISSING • INSTALL IN TTS SETTINGS"
                 }
             }
+            // Flush any reply that arrived before Android TTS finished initializing.
+            val queued = pendingAndroidSpeech
+            pendingAndroidSpeech = null
+            if (queued != null && activeSpeechId == queued.second) {
+                speakWithAndroidTts(queued.first, queued.second)
+            }
         } else {
+            ttsReady = false
             runOnUiThread {
                 if (::status.isInitialized) status.text = "TTS ENGINE NOT READY • CHECK ANDROID SETTINGS"
             }
