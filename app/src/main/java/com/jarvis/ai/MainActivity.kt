@@ -3089,7 +3089,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         voiceHandler.removeCallbacksAndMessages(null)
         try {
             val serviceIntent = Intent(this, JarvisWakeWordService::class.java).apply {
-                action = JarvisWakeWordService.ACTION_CONVERSATION_START
+                action = JarvisWakeWordService.ACTION_MANUAL_CONVERSATION_START
             }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 startForegroundService(serviceIntent)
