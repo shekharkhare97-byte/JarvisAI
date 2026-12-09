@@ -410,8 +410,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setTitle(if (ApiKeyVault.read(this).isNullOrBlank()) "J.A.R.V.I.S • First-time setup" else "J.A.R.V.I.S • Update API Key")
             .setMessage(if (ApiKeyVault.read(this).isNullOrBlank()) "पहिल्यांदा Gemini API Key टाका. ती या फोनमध्ये encrypted स्वरूपात सेव्ह होईल. App uninstall केल्यावर ती पुन्हा टाकावी लागेल." else "नवीन Gemini API Key टाका. ती या फोनमध्ये encrypted स्वरूपात सेव्ह होईल; जुनी key बदलली जाईल.")
             .setView(input)
-            .setCancelable(false)
+            // Let users enter the dashboard and use local phone features without a cloud key.
+            // Cloud AI will still request a key when the user first asks for an online answer.
+            .setCancelable(true)
             .setPositiveButton(if (ApiKeyVault.read(this).isNullOrBlank()) "SAVE KEY" else "UPDATE KEY", null)
+            .setNegativeButton("नंतर", null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
