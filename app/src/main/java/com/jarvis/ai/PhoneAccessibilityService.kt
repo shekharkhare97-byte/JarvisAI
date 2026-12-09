@@ -1679,7 +1679,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         val matches = linkedMapOf<String, String>()
         val suffix = name.filter { it.isDigit() }
-        val isFourDigitDisambiguator = suffix.length == 4 && suffix.length.toString() == name.trim().length.toString()
+        val isFourDigitDisambiguator = suffix.length == 4 && name.trim().all { it.isDigit() }
         val selection = if (isFourDigitDisambiguator) {
             "${ContactsContract.CommonDataKinds.Phone.NUMBER} LIKE ?"
         } else {
