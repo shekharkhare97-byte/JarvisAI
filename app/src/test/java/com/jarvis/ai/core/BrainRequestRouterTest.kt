@@ -44,6 +44,9 @@ class BrainRequestRouterTest {
     @Test
     fun routesMemoryAndPlanningRequests() {
         assertTrue(BrainRequestRouter.route("Kal apan kay tharavla").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("Apan adhi kay bollo hota?").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("Magchya veli kay tharavla hota?").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("Kal apan kay bollo").needsMemoryRecall)
         assertTrue(BrainRequestRouter.route("मागच्या संभाषणात आपण काय ठरवले").needsMemoryRecall)
         assertTrue(BrainRequestRouter.route("Please make a plan").needsMultiStepPlan)
     }
