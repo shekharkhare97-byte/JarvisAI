@@ -950,7 +950,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     ${buildAgentMemoryContext()}
                     User says: $goal
                 """.trimIndent()
-                val answer = callGeminiWithFallback("gemini-3.5-flash-lite", prompt)
+                val answer = callGeminiWithFallback("gemini-3.8-flash", prompt, useGroundedSearch = brainRoute.needsLiveSearch)
                 if (answer.isNullOrBlank()) {
                     speakAndResume("Gemini कडून उत्तर मिळाले नाही. $lastApiError")
                 } else {
@@ -1192,7 +1192,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun callGeminiWithFallback(primary: String, prompt: String): String? {
+    private fun callGeminiWithFallback(primary: String, prompt: String, useGroundedSearch: Boolean = false): String? {
         lastApiError = "No response from Gemini."
         // Keep the configured model first; use the current GA Flash model if it is
         // unavailable, rate-limited, overloaded, or times out.
@@ -1200,7 +1200,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         for (model in models) {
             var attempt = 0
             while (attempt < 2) {
-                val result = callGemini(model, prompt)
+                val result = callGemini(model, prompt, useGroundedSearch)
                 if (result != null) return result
 
                 val modelMissing = lastApiError.startsWith("MODEL_NOT_FOUND:")
@@ -1235,7 +1235,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun callGemini(model: String, prompt: String): String? {
+    private fun callGemini(model: String, prompt: String, useGroundedSearch: Boolean = false): String? {
         var conn: HttpURLConnection? = null
         return try {
             val url = URL("$geminiProxyEndpoint?model=$model")
@@ -1249,6 +1249,15 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
             val body = JSONObject().apply {
                 put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                // Voice requests use the same Gemini Google Search grounding
+                // capability as typed chat when the shared router requires fresh facts.
+                if (useGroundedSearch) {
+                    put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+                }
+                put("generationConfig", JSONObject()
+                    .put("temperature", 0.25)
+                    .put("topP", 0.85)
+                    .put("maxOutputTokens", 512))
             }
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
             val code = conn.responseCode
