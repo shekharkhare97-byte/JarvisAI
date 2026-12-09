@@ -400,46 +400,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun showApiKeySetup() {
-        val input = EditText(this).apply {
-            hint = "Gemini API Key"
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine(true)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(if (ApiKeyVault.read(this).isNullOrBlank()) "J.A.R.V.I.S • First-time setup" else "J.A.R.V.I.S • Update API Key")
-            .setMessage(if (ApiKeyVault.read(this).isNullOrBlank()) "पहिल्यांदा Gemini API Key टाका. ती या फोनमध्ये encrypted स्वरूपात सेव्ह होईल. App uninstall केल्यावर ती पुन्हा टाकावी लागेल." else "नवीन Gemini API Key टाका. ती या फोनमध्ये encrypted स्वरूपात सेव्ह होईल; जुनी key बदलली जाईल.")
-            .setView(input)
-            // Let users enter the dashboard and use local phone features without a cloud key.
-            // Cloud AI will still request a key when the user first asks for an online answer.
-            .setCancelable(true)
-            .setPositiveButton(if (ApiKeyVault.read(this).isNullOrBlank()) "SAVE KEY" else "UPDATE KEY", null)
-            .setNegativeButton("नंतर", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val value = input.text.toString().trim()
-                if (value.isBlank()) {
-                    input.error = "API Key आवश्यक आहे"
-                } else {
-                    try {
-                        ApiKeyVault.save(this, value)
-                        dialog.dismiss()
-                        status.text = "API KEY SAVED SECURELY"
-                        if (::aiConnectionState.isInitialized) { aiConnectionState.text = "●  Not tested yet"; aiConnectionState.setTextColor(muted) }
-                        log("API key saved in encrypted local storage")
-                        Toast.makeText(this, "API Key सुरक्षितपणे सेव्ह झाली.", Toast.LENGTH_SHORT).show()
-                    } catch (_: Exception) {
-                        input.error = "Key सुरक्षितपणे सेव्ह झाली नाही. पुन्हा प्रयत्न करा."
-                    }
-                }
-            }
-        }
-        dialog.show()
-    }
-
     private fun buildDashboard() {
         val isHindi = voiceLanguage == "hi-IN"
         val isEnglish = voiceLanguage == "en-IN"
