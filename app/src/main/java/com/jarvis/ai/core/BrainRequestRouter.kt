@@ -26,8 +26,13 @@ object BrainRequestRouter {
         )
         val memoryHints = listOf(
             "remember", "last time", "previous", "what did i say", "my preference",
+            "what did we decide", "what we decided", "we discussed", "last conversation",
+            "you told me", "i told you", "do you remember", "earlier we",
             "आधी सांगितले", "मागच्या वेळी", "लक्षात ठेव", "आठवते", "आपण ठरवले",
-            "adhich", "magchya veli", "lakshat thev", "aapan tharavle"
+            "आपण काय ठरवले", "मागच्या संभाषणात", "मी आधी सांगितले",
+            "adhich", "magchya veli", "lakshat thev", "aapan tharavle",
+            "apan kay tharavla", "apan tharavle hote", "mi tula sangitle hote",
+            "kal apan kay tharavla", "adhi kay sangitle"
         )
         val devanagari = Regex("[\u0900-\u097F]").containsMatchIn(text)
         val hindiScriptHints = listOf("है", "करो", "बताओ", "मुझे", "मेरा", "मेरी", "कहाँ", "कैसे", "नहीं", "चाहिए", "आप")

@@ -191,6 +191,16 @@ class AssistantPlannerTest {
 
 
     @Test
+    fun memoryRecallRecognizesNaturalMarathiAndEnglishFollowUps() {
+        assertTrue(BrainRequestRouter.route("What did we decide last time?").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("We discussed this earlier").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("Aapan kay tharavla hota?").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("Kal apan kay tharavla?").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("मागच्या संभाषणात आपण काय ठरवले?").needsMemoryRecall)
+        assertFalse(BrainRequestRouter.route("Explain how memory works").needsMemoryRecall)
+    }
+
+    @Test
     fun romanHindiAndMarathiSharedWordsDoNotOverrideDistinctiveLanguageMarkers() {
         assertEquals("Hindi", BrainRequestRouter.route("Mujhe nahi pata, batao").language)
         assertEquals("Hindi", BrainRequestRouter.route("Aap mujhe kaise bataoge?").language)
