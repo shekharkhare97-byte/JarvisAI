@@ -20,7 +20,11 @@ import android.os.PowerManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 class JarvisWakeWordService : Service() {
     companion object {
@@ -91,6 +95,8 @@ class JarvisWakeWordService : Service() {
         }
     }
     private var recognizer: SpeechRecognizer? = null
+    @Volatile private var fallbackTts: TextToSpeech? = null
+    @Volatile private var fallbackTtsReady = false
     private var listening = false
     private var consecutiveStartFailures = 0
     private var segmentedResultSeen = false
@@ -178,10 +184,38 @@ class JarvisWakeWordService : Service() {
             onComplete = { onFinished?.invoke() },
             onUnavailable = {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString("last_voice_error", "Natural Gemini voice unavailable").apply()
-                onFinished?.invoke()
+                    .putString("last_voice_error", "Natural Gemini voice unavailable; using Android voice fallback").apply()
+                speakLocalNotice(spoken, lang, onFinished)
             }
         )
+    }
+
+    /** Keep essential wake/owner prompts audible when cloud TTS is offline. */
+    private fun speakLocalNotice(message: String, language: String, onFinished: (() -> Unit)?) {
+        val completed = AtomicBoolean(false)
+        fun finish() { if (completed.compareAndSet(false, true)) handler.post { onFinished?.invoke() } }
+        fun speakNow() {
+            val engine = fallbackTts
+            if (engine == null || !fallbackTtsReady) { finish(); return }
+            val locale = when (language) { "hi-IN" -> Locale("hi", "IN"); "en-IN" -> Locale("en", "IN"); else -> Locale("mr", "IN") }
+            val languageStatus = try { engine.setLanguage(locale) } catch (_: Exception) { TextToSpeech.LANG_NOT_SUPPORTED }
+            if (languageStatus == TextToSpeech.LANG_MISSING_DATA || languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) { finish(); return }
+            val utteranceId = "jarvis_notice_${System.nanoTime()}"
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { if (id == utteranceId) finish() }
+                override fun onError(id: String?) { if (id == utteranceId) finish() }
+            })
+            val result = try { engine.speak(message, TextToSpeech.QUEUE_FLUSH, null, utteranceId) } catch (_: Exception) { TextToSpeech.ERROR }
+            if (result == TextToSpeech.ERROR) finish()
+        }
+        if (fallbackTtsReady) speakNow()
+        else if (fallbackTts == null) {
+            fallbackTts = TextToSpeech(applicationContext) { status ->
+                fallbackTtsReady = status == TextToSpeech.SUCCESS
+                if (fallbackTtsReady) speakNow() else finish()
+            }
+        } else { handler.postDelayed({ if (!fallbackTtsReady) finish() else speakNow() }, 2500L) }
     }
 
     private fun registerPhoneStateReceiver() {
@@ -821,6 +855,9 @@ class JarvisWakeWordService : Service() {
         pendingGenericCallNotice?.let { handler.removeCallbacks(it) }
         pendingGenericCallNotice = null
         releaseCpuWakeLock()
+        try { fallbackTts?.stop(); fallbackTts?.shutdown() } catch (_: Exception) {}
+        fallbackTts = null
+        fallbackTtsReady = false
         if (phoneReceiverRegistered) {
             try { unregisterReceiver(phoneStateReceiver) } catch (_: Exception) {}
             phoneReceiverRegistered = false
