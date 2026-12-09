@@ -40,6 +40,7 @@ import org.json.JSONObject
 import org.json.JSONArray
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
+    private val geminiProxyEndpoint = "https://jarvis-ai.shekharkhare97.workers.dev/api/chat"
     private lateinit var status: TextView
     private lateinit var command: EditText
     private lateinit var battery: TextView
@@ -1925,12 +1926,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 return
             }
         }
-        val apiKey = ApiKeyVault.read(this)
-        if (apiKey.isNullOrBlank()) {
-            status.text = "GEMINI KEY REQUIRED"
-            showApiKeySetup()
-            return
-        }
+        // Gemini credentials stay on the Cloudflare Worker; never require or send an API key from the APK.
         if (geminiRequestInFlight) {
             Toast.makeText(this, "JARVIS आधीच्या प्रश्नाचे उत्तर तयार करत आहे. कृपया थोडा थांबा.", Toast.LENGTH_SHORT).show()
             return
@@ -2072,7 +2068,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 for ((index, model) in models.withIndex()) {
                     var conn: HttpURLConnection? = null
                     try {
-                        val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                        val endpoint = URL("$geminiProxyEndpoint?model=$model")
                         conn = (endpoint.openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"
                             connectTimeout = 12000
@@ -2080,7 +2076,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             doOutput = true
                             useCaches = false
                             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                            setRequestProperty("x-goog-api-key", apiKey)
                         }
                         conn.outputStream.use { it.write(requestBody) }
                         val code = conn.responseCode
@@ -2359,13 +2354,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "अपनी आवाज़ रजिस्टर करें", "आवाज़ की पहचान जाँचें", "आवाज़ प्रोफ़ाइल हटाएँ", "एकमेव नैसर्गिक Gemini आवाज़ (Leda)"
             )
             "en-IN" -> arrayOf(
-                "Voice language", "Change Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
+                "Voice language", "Cloud AI Proxy status", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
                 "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
                 "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
                 "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Enroll my voice", "Test speaker identity", "Delete voice profile", "Single natural Gemini voice (Leda)"
             )
             else -> arrayOf(
-                "आवाजेची भाषा", "Gemini API Key बदला", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
+                "आवाजेची भाषा", "Cloud AI Proxy स्थिती", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
                 "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
                 "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
                 "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज नोंदवा", "आवाज ओळख तपासा", "आवाज प्रोफाइल हटवा", "एकच नैसर्गिक Gemini आवाज (Leda)"
@@ -2564,6 +2559,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .show()
     }
 
+    private fun showCloudProxyInfo() {
+        AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Cloud AI Proxy")
+            .setMessage("Gemini API Key APK मध्ये ठेवलेली नाही. AI विनंत्या Cloudflare Worker कडे HTTPS द्वारे जातात आणि Gemini Key सर्व्हरवरच राहते. Worker deploy व GEMINI_API_KEY secret सेट नसेल तर online AI उपलब्ध होणार नाही.")
+            .setPositiveButton("ठीक आहे", null)
+            .show()
+    }
+
     private fun showSystemReadiness() {
         val hi = voiceLanguage == "hi-IN"
         val en = voiceLanguage == "en-IN"
@@ -2575,7 +2578,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val speechAvailable = try { SpeechRecognizer.isRecognitionAvailable(this) } catch (_: Exception) { false }
         val voiceRunning = JarvisWakeWordService.isRunning()
         val speakerProfileReady = JarvisSpeakerIdentity.hasProfile(this)
-        val apiKeyReady = !ApiKeyVault.read(this).isNullOrBlank()
+        val proxyConfigured = geminiProxyEndpoint.startsWith("https://")
         val notificationComponent = android.content.ComponentName(this, JarvisNotificationListener::class.java)
         val notificationAccess = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
             .orEmpty().split(':').any { it.equals(notificationComponent.flattenToString(), true) }
@@ -2595,7 +2598,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             android.os.Build.VERSION.SDK_INT < 23 || getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         } catch (_: Exception) { false }
         val rows = arrayOf(
-            row(apiKeyReady, tr("Gemini API Key: ", "Gemini API Key: ", "Gemini API key: "), if (apiKeyReady) tr("सेव्ह आहे","सेव है","Saved") else tr("बाकी","बाकी","Missing")),
+            row(proxyConfigured, tr("Cloud AI Proxy: ", "Cloud AI Proxy: ", "Cloud AI Proxy: "), if (proxyConfigured) tr("URL सेट • कनेक्शन विनंतीवेळी तपासले जाईल","URL सेट • कनेक्शन अनुरोध पर जाँचा जाएगा","URL set • connection checked on request") else tr("सेटअप बाकी","सेटअप बाकी","Not configured")),
             row(microphone, tr("Microphone परवानगी: ", "माइक्रोफ़ोन अनुमति: ", "Microphone permission: "), if (microphone) tr("मिळाली","मिली","Granted") else tr("बाकी","बाकी","Missing")),
             row(speechAvailable, tr("Speech Recognition: ", "Speech Recognition: ", "Speech recognition: "), if (speechAvailable) tr("उपलब्ध","उपलब्ध","Available") else tr("उपलब्ध नाही","उपलब्ध नहीं","Unavailable")),
             row(voiceRunning, tr("Hey JARVIS सेवा: ", "Hey JARVIS सेवा: ", "Hey JARVIS service: "), if (voiceRunning) tr("चालू","चालू","Running") else tr("बंद","बंद","Stopped")),
@@ -2620,7 +2623,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setMessage(message)
             .setItems(rows) { _, which ->
                 when (which) {
-                    0 -> showApiKeySetup()
+                    0 -> showCloudProxyInfo()
                     1 -> requestWakeWordPermissionIfNeeded()
                     2 -> try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
                     3 -> if (!microphone) requestWakeWordPermissionIfNeeded() else startVoiceServiceWithCallSafetyPrompt()
