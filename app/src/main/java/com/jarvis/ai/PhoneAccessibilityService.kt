@@ -1369,12 +1369,111 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
             // Do not repeat quota/time-out failures on the same model; try the fallback.
         }
+        // Voice requests must use the same device-encrypted API key as typed chat.
+        // Try the user's key directly if the Cloudflare Worker path failed.
+        val localKey = runCatching { GeminiApiKeyVault.get(this) }.getOrNull()
+        if (!localKey.isNullOrBlank()) {
+            for (model in models) {
+                val directAnswer = callGeminiDirect(model, prompt, localKey, useGroundedSearch)
+                if (!directAnswer.isNullOrBlank()) return directAnswer
+                if (lastApiError.startsWith("Gemini API key") ||
+                    lastApiError.startsWith("Gemini access denied")) break
+            }
+        }
+
+        getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+            .putString("last_gemini_error", lastApiError.take(500))
+            .putLong("last_gemini_error_at", System.currentTimeMillis())
+            .apply()
         if (lastApiError.startsWith("MODEL_NOT_FOUND:")) {
             lastApiError = "No supported Gemini model responded. Check model availability in Google AI Studio."
         } else {
             lastApiError = "Gemini models are temporarily unavailable. Please try again later. Last error: $lastApiError"
         }
         return null
+    }
+
+    /** Direct Gemini fallback for hands-free voice, using only the encrypted on-device key. */
+    private fun callGeminiDirect(
+        model: String,
+        prompt: String,
+        apiKey: String,
+        useGroundedSearch: Boolean
+    ): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 9000
+                readTimeout = 18000
+                doOutput = true
+                useCaches = false
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                setRequestProperty("x-goog-api-key", apiKey)
+            }
+            val body = JSONObject().apply {
+                put("contents", JSONArray().put(JSONObject().put(
+                    "parts", JSONArray().put(JSONObject().put("text", prompt))
+                )))
+                if (useGroundedSearch) {
+                    put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+                }
+                put("generationConfig", JSONObject()
+                    .put("temperature", 0.25)
+                    .put("topP", 0.85)
+                    .put("maxOutputTokens", 512))
+            }
+            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
+            if (code !in 200..299) {
+                val detail = json.optJSONObject("error")?.optString("message", "").orEmpty()
+                lastApiError = when (code) {
+                    400 -> "Gemini request rejected (400): ${detail.take(220)}"
+                    401 -> "Gemini API key is invalid (401). Check the key in JARVIS Settings."
+                    403 -> "Gemini access denied (403). Check API access and billing/quota restrictions."
+                    404 -> "MODEL_NOT_FOUND: $model"
+                    429 -> "Gemini quota/rate limit reached (429): ${detail.take(220)}"
+                    else -> "Gemini direct API HTTP $code: ${detail.take(220)}"
+                }
+                null
+            } else {
+                val candidates = json.optJSONArray("candidates")
+                val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                val answer = buildString {
+                    if (parts != null) for (i in 0 until parts.length()) {
+                        val piece = parts.optJSONObject(i)?.optString("text").orEmpty()
+                        if (piece.isNotBlank()) { if (isNotEmpty()) append("\\n"); append(piece) }
+                    }
+                }.trim()
+                if (answer.isBlank()) {
+                    lastApiError = "Gemini returned an empty voice answer."
+                    null
+                } else {
+                    getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                        .putString("last_gemini_route", "direct_device_key")
+                        .putString("last_gemini_model", model)
+                        .putString("last_gemini_error", "")
+                        .apply()
+                    lastApiError = ""
+                    answer
+                }
+            }
+        } catch (e: java.net.UnknownHostException) {
+            lastApiError = "No internet connection for direct Gemini fallback."
+            null
+        } catch (e: java.net.SocketTimeoutException) {
+            lastApiError = "Direct Gemini connection timed out."
+            null
+        } catch (e: Exception) {
+            lastApiError = "Direct Gemini failed: ${e.javaClass.simpleName}"
+            null
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     private fun callGemini(model: String, prompt: String, useGroundedSearch: Boolean = false): String? {
