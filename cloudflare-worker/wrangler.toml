@@ -1,0 +1,10 @@
+name = "jarvis-ai"
+main = "src/index.js"
+compatibility_date = "2026-12-09"
+workers_dev = true
+
+# Edge-enforced per-IP chat limit. Cloudflare keeps the API key as a Worker secret.
+[[ratelimits]]
+name = "CHAT_LIMITER"
+namespace_id = "1001"
+simple = { limit = 12, period = 60 }
