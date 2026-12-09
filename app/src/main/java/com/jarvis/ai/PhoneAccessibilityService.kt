@@ -1068,7 +1068,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "click" -> com.jarvis.ai.core.AssistantIntent.TAP
                 "type" -> com.jarvis.ai.core.AssistantIntent.TYPE_TEXT
                 "sms" -> com.jarvis.ai.core.AssistantIntent.SEND_SMS
-                "call" -> com.jarvis.ai.core.AssistantIntent.CHAT
+                "call" -> com.jarvis.ai.core.AssistantIntent.CALL_CONTACT
                 "uninstall" -> com.jarvis.ai.core.AssistantIntent.UNINSTALL_APP
                 "scroll", "scroll_back", "back", "home", "done" -> com.jarvis.ai.core.AssistantIntent.CHAT
                 else -> com.jarvis.ai.core.AssistantIntent.UNKNOWN
