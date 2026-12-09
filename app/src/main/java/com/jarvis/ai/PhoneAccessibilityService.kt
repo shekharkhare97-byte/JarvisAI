@@ -1102,7 +1102,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                 return
             }
             val actionPrefs = getSharedPreferences("jarvis_pending_actions", MODE_PRIVATE)
-            val actionKey = "$action:$target"
+            // Bind approval to the exact proposed payload, not only the action and recipient.
+            // This prevents a changed SMS body or typed text from reusing an older approval.
+            val actionKey = "$action:$target:$text"
             val approvedAt = actionPrefs.getLong("approved_agent_action_at", 0L)
             val approvalAge = System.currentTimeMillis() - approvedAt
             val previouslyApproved = actionPrefs.getString("approved_agent_action", null) == actionKey &&
@@ -1118,11 +1120,18 @@ class PhoneAccessibilityService : AccessibilityService() {
                     .putString("pending_agent_goal", goal)
                     .putInt("pending_agent_step", step)
                     .putString("pending_agent_history", historyJson.toString())
-                    .putString("pending_agent_action", "$action:$target")
+                    .putString("pending_agent_action", actionKey)
                     .putLong("pending_agent_requested_at", System.currentTimeMillis())
                     .apply()
                 releaseCapturedNodes()
-                speakAndResume("सर, पुढची कृती $action आहे: ${target.take(80)}. पुढे जाऊ का? हो किंवा नाही सांगा. ६० सेकंदांत उत्तर द्या.")
+                val confirmationDetails = if (action == "sms") {
+                    "प्राप्तकर्ता ${target.take(60)}. संदेश: ${text.take(180)}"
+                } else if (action == "type") {
+                    "मजकूर: ${text.take(180)}"
+                } else {
+                    target.take(80)
+                }
+                speakAndResume("सर, पुढची कृती $action आहे. $confirmationDetails. हीच कृती करायची का? हो किंवा नाही सांगा. ६० सेकंदांत उत्तर द्या.")
                 return
             }
 
