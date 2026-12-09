@@ -71,6 +71,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var ringAnimator: ObjectAnimator? = null
     private var innerRingAnimator: ObjectAnimator? = null
     private var pulseAnimator: ObjectAnimator? = null
+    private var speakingHaloAnimator: ObjectAnimator? = null
     @Volatile private var geminiRequestInFlight = false
     private val taskMemory by lazy {
         val store = com.jarvis.ai.core.AssistantMemoryStore(this)
@@ -756,32 +757,74 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun setOrbSpeaking() {
         pulseAnimator?.cancel()
+        speakingHaloAnimator?.cancel()
         orbCaption?.text = when (voiceLanguage) {
-            "hi-IN" -> "JARVIS बोल रहा है"
+            "hi-IN" -> "JARVIS बोल रही है • SPEAKING"
             "en-IN" -> "JARVIS IS SPEAKING"
-            else -> "JARVIS बोलत आहे"
+            else -> "JARVIS बोलत आहे • SPEAKING"
         }
         orbCaption?.setTextColor(Color.rgb(49, 244, 94))
+        // A clearly visible speaking state: green energy ring, animated core,
+        // and a breathing outer halo. This is driven by actual audio playback.
+        orbRing?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.rgb(22, 34, 32))
+            setStroke(dp(3), Color.rgb(49, 244, 94))
+        }
+        orbCore?.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(0, 18, 8), Color.rgb(5, 28, 17), Color.rgb(10, 42, 24))).apply {
+            shape = GradientDrawable.OVAL
+            setStroke(dp(5), Color.rgb(49, 244, 94))
+        }
         orbCore?.text = "◖\nJ"
-        orbCore?.setTextColor(Color.rgb(49, 244, 94))
+        orbCore?.setTextColor(Color.rgb(125, 255, 160))
         orbCore?.let { core ->
             pulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
                 core,
-                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.94f, 1.08f),
-                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.94f, 1.08f)
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.90f, 1.12f),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.90f, 1.12f)
             ).apply {
-                duration = 520L
+                duration = 420L
                 repeatCount = ValueAnimator.INFINITE
                 repeatMode = ValueAnimator.REVERSE
                 start()
             }
-
         }
+        orbRing?.let { halo ->
+            speakingHaloAnimator = ObjectAnimator.ofPropertyValuesHolder(
+                halo,
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.97f, 1.07f),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.97f, 1.07f),
+                android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.72f, 1f)
+            ).apply {
+                duration = 680L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                start()
+            }
+        }
+        ringAnimator?.let { if (it.duration != 1100L) { it.cancel(); it.duration = 1100L; it.start() } }
+        innerRingAnimator?.let { if (it.duration != 760L) { it.cancel(); it.duration = 760L; it.start() } }
     }
 
     private fun setOrbListening(active: Boolean) {
         pulseAnimator?.cancel()
         pulseAnimator = null
+        speakingHaloAnimator?.cancel()
+        speakingHaloAnimator = null
+        orbRing?.scaleX = 1f
+        orbRing?.scaleY = 1f
+        orbRing?.alpha = if (active) 1f else 0.82f
+        orbRing?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.rgb(22, 27, 39))
+            setStroke(dp(2), Color.rgb(54, 126, 220))
+        }
+        orbCore?.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(0, 0, 0), Color.rgb(5, 8, 15), Color.rgb(13, 20, 34))).apply {
+            shape = GradientDrawable.OVAL
+            setStroke(dp(5), Color.rgb(65, 155, 255))
+        }
         orbCore?.scaleX = 1f
         orbCore?.scaleY = 1f
         orbCore?.text = if (active) "◉\nJ" else "✧\nJ"
