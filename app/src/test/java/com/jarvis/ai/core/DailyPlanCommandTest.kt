@@ -51,6 +51,19 @@ class DailyPlanCommandTest {
         assertEquals("low", priorityOnly.priority)
     }
 
+    @Test fun parsesRomanMarathiDailyTasksAndConjunction() {
+        val result = DailyPlanCommand.parse("aajchi kame: bhaji aanane ani bill bharane")
+            as DailyPlanCommand.Request.Add
+        assertEquals(listOf("bhaji aanane", "bill bharane"), result.tasks.map { it.title })
+        assertTrue(DailyPlanCommand.parse("aajchi kaame dakhav") is DailyPlanCommand.Request.ListToday)
+    }
+
+    @Test fun parsesRomanMarathiPersonalDailyPlanPrefix() {
+        val result = DailyPlanCommand.parse("majhi aajchi kaame: doctor la phone, stock tapasane")
+            as DailyPlanCommand.Request.Add
+        assertEquals(listOf("doctor la phone", "stock tapasane"), result.tasks.map { it.title })
+    }
+
     @Test fun ignoresOrdinaryConversation() {
         assertEquals(null, DailyPlanCommand.parse("आज हवामान कसे आहे?"))
     }
