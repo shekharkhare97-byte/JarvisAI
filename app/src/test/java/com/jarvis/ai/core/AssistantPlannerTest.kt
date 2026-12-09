@@ -691,7 +691,6 @@ class AssistantPlannerTest {
     }
 
     @Test
-    @Test
     fun deterministicBrainRouterDetectsHindiAndMarathiAcrossScripts() {
         assertEquals("Hindi", BrainRequestRouter.route("मुझे बताओ यह कैसे काम करता है").language)
         assertEquals("Hindi", BrainRequestRouter.route("Mujhe batao yeh kaise kaam karta hai").language)
