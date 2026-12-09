@@ -174,8 +174,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         requestNotificationPermissionIfNeeded()
         handleWakeWordIntent(intent)
         updateDeviceStatus()
-        // Do not interrupt every app launch with an API-key dialog.
-        // Local phone features and the dashboard remain available; online AI asks only when needed.
+        // Restore the missing first-run setup guidance. Keep prompting only for
+        // setup items that are still incomplete; never silently hide API/phone setup.
+        window.decorView.post { showInitialSetupGuideIfNeeded() }
+    }
+
+    private fun showInitialSetupGuideIfNeeded() {
+        val apiKeyMissing = runCatching { GeminiApiKeyVault.get(this).isNullOrBlank() }.getOrDefault(true)
+        val accessibilityComponent = android.content.ComponentName(this, PhoneAccessibilityService::class.java)
+        val enabledServices = android.provider.Settings.Secure.getString(
+            contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val accessibilityMissing = enabledServices.split(':').none {
+            it.equals(accessibilityComponent.flattenToString(), ignoreCase = true)
+        }
+        if (!apiKeyMissing && !accessibilityMissing) return
+
+        val message = buildString {
+            append("नमस्कार Sir. JARVIS पूर्णपणे सुरू करण्यासाठी खालील सेटअप पूर्ण करा. ")
+            if (apiKeyMissing) append("Gemini चे योग्य AI उत्तर मिळण्यासाठी तुमची Gemini API Key सुरक्षितपणे टाका. ")
+            if (accessibilityMissing) append("फोनवरील Apps, टॅप आणि टायपिंग नियंत्रित करण्यासाठी JARVIS Accessibility परवानगी सुरू करा. ")
+            append("ही परवानगी Android Settings मध्ये तुम्हालाच स्पष्टपणे सुरू करावी लागेल.")
+        }
+        speak(message)
+        AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Setup आवश्यक")
+            .setMessage(message)
+            .setPositiveButton(if (apiKeyMissing) "GEMINI API KEY टाका" else "ठीक आहे")
+            { _, _ -> if (apiKeyMissing) configureGeminiApiKey() else showAccessibilityDisclosure() }
+            .setNeutralButton(if (accessibilityMissing) "PHONE CONTROL सुरू करा" else "CLOSE")
+            { _, _ -> if (accessibilityMissing) showAccessibilityDisclosure() }
+            .setNegativeButton("नंतर", null)
+            .show()
     }
 
 
