@@ -164,6 +164,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.navigationBarColor = bg
         tts = TextToSpeech(this, this)
         buildDashboard()
+        handleAssistantActionIntent(intent)
         // Respect the user's explicit Stop choice across app relaunches.
         val backgroundPrefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
         if (!backgroundPrefs.getBoolean("background_disabled_by_user", false)) {
@@ -176,6 +177,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // Local phone features and the dashboard remain available; online AI asks only when needed.
     }
 
+
+    private fun handleAssistantActionIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("com.jarvis.ai.action.OPEN_CAMERA_SCAN", false) != true) return
+        intent.removeExtra("com.jarvis.ai.action.OPEN_CAMERA_SCAN")
+        // Wait until the dashboard views are attached before presenting the camera/gallery chooser.
+        window.decorView.post { openPhotoForScan() }
+    }
 
     private fun handleWakeWordIntent(intent: Intent?) {
         if (intent?.getBooleanExtra("wake_word_opened", false) == true) {
@@ -244,6 +252,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWakeWordIntent(intent)
+        handleAssistantActionIntent(intent)
     }
 
     private fun resumeWakeWordIfConfigured() {
