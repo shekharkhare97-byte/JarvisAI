@@ -58,6 +58,9 @@ class BrainRequestRouterTest {
         assertTrue(BrainRequestRouter.route("kar na mg pudhche kam").needsMultiStepPlan)
         assertEquals("Marathi", BrainRequestRouter.route("Kar na mg lagech kam chalu").language)
         assertEquals("Marathi", BrainRequestRouter.route("Thik ahe mg pudhche kam chalu thev").language)
+        assertEquals("Marathi", BrainRequestRouter.route("Thik ahe, kar na").language)
+        assertEquals("Marathi", BrainRequestRouter.route("Lagech pudhche kam chalu").language)
+        assertEquals("Marathi", BrainRequestRouter.route("Barobar ahe, atta sang").language)
     }
 
     @Test
