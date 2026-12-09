@@ -1,0 +1,22 @@
+package com.jarvis.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class JarvisNaturalSpeechTest {
+    @Test
+    fun replacesSahebInDevanagariRepliesWithSir() {
+        assertEquals("नमस्कार Sir! कसे आहात?", JarvisNaturalSpeech.prepare("नमस्कार साहेब! कसे आहात?"))
+    }
+
+    @Test
+    fun replacesRomanMarathiSahebWithSir() {
+        assertEquals("Namaskar Sir, mi madat karte.", JarvisNaturalSpeech.prepare("Namaskar saheb, mi madat karte."))
+    }
+
+    @Test
+    fun greetingUsesSir() {
+        val reply = "Namaskar, mi Jarvis boltey. Sanga, aaj tumchya phone madhe kay madat karu?"
+        assertEquals("नमस्कार Sir! मी जार्विस बोलतेय. सांगा, आज तुमच्या फोनमध्ये काय मदत करू?", JarvisNaturalSpeech.prepare(reply))
+    }
+}
