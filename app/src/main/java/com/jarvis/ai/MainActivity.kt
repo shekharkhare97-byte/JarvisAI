@@ -2365,7 +2365,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun openSettingsDialog() {
         val options = when (voiceLanguage) {
             "hi-IN" -> arrayOf(
-                "आवाज़ की भाषा चुनें", "Cloud AI Proxy स्थिति", "फ़ोन नियंत्रण / Accessibility", "Hey JARVIS चालू करें (बैकग्राउंड माइक)",
+                "आवाज़ की भाषा चुनें", "Cloud AI Proxy स्थिति", "Gemini API Key सेट करा", "फ़ोन नियंत्रण / Accessibility", "Hey JARVIS चालू करें (बैकग्राउंड माइक)",
                 "Hey JARVIS बंद करें", "बैकग्राउंड / बैटरी सेटिंग्स", "बैकग्राउंड सेवा बंद करें",
                 "Gemini कनेक्शन जाँचें", "बोलना बंद करें", "सुनना बंद करें", "SMS / WhatsApp संदेश पढ़ें",
                 "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "अपनी आवाज़ रजिस्टर करें", "आवाज़ की पहचान जाँचें", "आवाज़ प्रोफ़ाइल हटाएँ", "एकमेव नैसर्गिक Gemini आवाज़ (Leda)"
