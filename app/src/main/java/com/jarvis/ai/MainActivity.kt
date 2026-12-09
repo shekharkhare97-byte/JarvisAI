@@ -2124,7 +2124,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     for (model in models) {
                         var conn: HttpURLConnection? = null
                         try {
-                            val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                            val endpoint = URL("$geminiProxyEndpoint?model=$model")
                             conn = (endpoint.openConnection() as HttpURLConnection).apply {
                                 requestMethod = "POST"
                                 connectTimeout = 12000
@@ -2132,7 +2132,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                                 doOutput = true
                                 useCaches = false
                                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                                setRequestProperty("x-goog-api-key", apiKey)
                             }
                             conn.outputStream.use { it.write(fallbackBody) }
                             val code = conn.responseCode
