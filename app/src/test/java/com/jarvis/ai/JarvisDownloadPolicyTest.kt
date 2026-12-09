@@ -14,7 +14,7 @@ class JarvisDownloadPolicyTest {
 
     @Test
     fun allowsCommonMediaAndDocumentsWithMatchingTypes() {
-        assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/photo.jpg", "photo.jpg", "image/jpeg"))
+        assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/photo.jpg", "photo.jpg", "image/jpeg"))\n        assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/photo.jpg", "photo.jpg", "image/*"))\n        assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/photo.webp", "photo.webp", "image/*"))\n        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/guide.pdf", "guide.pdf", "image/*"))\n        assertFalse(JarvisDownloadPolicy.isAllowedDownload("https://example.com/page.svg", "page.svg", "image/*"))
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/clip.mp4", "clip.mp4", "video/mp4"))
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/guide.pdf", "guide.pdf", "application/pdf"))
         assertTrue(JarvisDownloadPolicy.isAllowedDownload("https://example.com/notes.txt", "notes.txt", "text/plain"))
