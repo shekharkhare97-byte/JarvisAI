@@ -1,0 +1,54 @@
+package com.jarvis.ai.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BrainRequestRouterTest {
+
+    @Test
+    fun distinguishesRomanMarathiFromHindiUsingDistinctiveWords() {
+        assertEquals("Marathi", BrainRequestRouter.route("Mala he mahit nahi, sang").language)
+        assertEquals("Marathi", BrainRequestRouter.route("Tumhi mala kay sangal?").language)
+        assertEquals("Hindi", BrainRequestRouter.route("Mujhe nahi pata, batao").language)
+        assertEquals("Hindi", BrainRequestRouter.route("Aap mujhe kaise bataoge?").language)
+    }
+
+    @Test
+    fun recognizesDevanagariMarathiAndHindi() {
+        assertEquals("Marathi", BrainRequestRouter.route("मला हे समजावून सांग").language)
+        assertEquals("Hindi", BrainRequestRouter.route("मुझे यह समझाओ").language)
+    }
+
+    @Test
+    fun doesNotForceLanguageForPlainEnglish() {
+        assertEquals("English-or-mixed", BrainRequestRouter.route("Please explain this clearly").language)
+    }
+
+    @Test
+    fun routesCurrentInformationToLiveSearch() {
+        assertTrue(BrainRequestRouter.route("आजचे हवामान सांग").needsLiveSearch)
+        assertTrue(BrainRequestRouter.route("Search the latest Android version").needsLiveSearch)
+        assertFalse(BrainRequestRouter.route("Explain how rain forms").needsLiveSearch)
+    }
+
+    @Test
+    fun routesMemoryAndPlanningRequests() {
+        assertTrue(BrainRequestRouter.route("Kal apan kay tharavla").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("मागच्या संभाषणात आपण काय ठरवले").needsMemoryRecall)
+        assertTrue(BrainRequestRouter.route("Please make a plan").needsMultiStepPlan)
+    }
+
+    @Test
+    fun flagsFinancialAndCredentialRequestsWithoutExecutingThem() {
+        assertTrue(BrainRequestRouter.route("माझा UPI payment करा").financialOrCredentialRisk)
+        assertTrue(BrainRequestRouter.route("Tell me today's weather").financialOrCredentialRisk.not())
+    }
+
+    @Test
+    fun preservesImageContext() {
+        assertTrue(BrainRequestRouter.route("What is in this picture?", hasImage = true).hasImageContext)
+        assertFalse(BrainRequestRouter.route("What is in this picture?").hasImageContext)
+    }
+}
