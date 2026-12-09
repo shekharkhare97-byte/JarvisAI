@@ -45,6 +45,9 @@ class BrainRequestRouterTest {
         assertTrue(BrainRequestRouter.route("ठीक आहे मग लगेच पुढचे काम चालू कर").needsMultiStepPlan)
         assertTrue(BrainRequestRouter.route("pudhche kam chalu thev").needsMultiStepPlan)
         assertTrue(BrainRequestRouter.route("पुढचं काम सुरू कर").needsMultiStepPlan)
+        assertTrue(BrainRequestRouter.route("Thik ahe mg kar lagech kame chalu").needsMultiStepPlan)
+        assertTrue(BrainRequestRouter.route("kame chalu thev").needsMultiStepPlan)
+        assertTrue(BrainRequestRouter.route("kar na mg pudhche kam").needsMultiStepPlan)
     }
 
     @Test
