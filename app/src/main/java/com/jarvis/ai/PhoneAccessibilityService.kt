@@ -45,10 +45,45 @@ class PhoneAccessibilityService : AccessibilityService() {
     @Volatile private var lastApiError: String = ""
     @Volatile private var phoneCallActive: Boolean = false
     @Volatile private var activeAgentSpeechId: String? = null
+    @Volatile private var fallbackTts: TextToSpeech? = null
+    @Volatile private var fallbackTtsReady = false
+    @Volatile private var pendingFallbackSpeech: Pair<String, () -> Unit>? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
+        // Always prepare Android's installed speech engine as a reliable backup.
+        // Cloud TTS can be unavailable on a cold/free-tier server or a network failure.
+        try {
+            fallbackTts = TextToSpeech(this) { status ->
+                mainHandler.post {
+                    fallbackTtsReady = status == TextToSpeech.SUCCESS
+                    if (fallbackTtsReady) {
+                        val locale = Locale.forLanguageTag(
+                            getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+                                .getString("voice_language", "mr-IN") ?: "mr-IN"
+                        )
+                        try {
+                            fallbackTts?.language = locale
+                            fallbackTts?.setSpeechRate(0.96f)
+                            fallbackTts?.setPitch(1.0f)
+                            fallbackTts?.setAudioAttributes(AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                        } catch (_: Exception) { }
+                        pendingFallbackSpeech?.let { pending ->
+                            pendingFallbackSpeech = null
+                            speakWithAndroidFallback(pending.first, pending.second)
+                        }
+                    } else {
+                        getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                            .putString("last_voice_error", "Android backup speech engine initialization failed").apply()
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            fallbackTtsReady = false
+        }
         // Wake the free-tier speech server in the background before the first reply.
         GeminiCloudVoice.warmUp(this)
         // Ask Android for richer screen data and interactive windows. The XML
@@ -113,6 +148,11 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
     override fun onDestroy() {
         if (active === this) active = null
+        try { fallbackTts?.stop() } catch (_: Exception) {}
+        try { fallbackTts?.shutdown() } catch (_: Exception) {}
+        fallbackTts = null
+        fallbackTtsReady = false
+        pendingFallbackSpeech = null
         activeAgentSpeechId = null
         stopBargeInRecognizer()
         commandRecognizer?.destroy()
@@ -363,11 +403,69 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (activeAgentSpeechId == utteranceId) activeAgentSpeechId = null
         }, onUnavailable = {
             mainHandler.post {
-                if (activeAgentSpeechId == utteranceId) activeAgentSpeechId = null
-                getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
-                    .putString("last_voice_error", "Natural Gemini voice unavailable").apply()
+                if (activeAgentSpeechId == utteranceId) {
+                    getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                        .putString("last_voice_error", "Natural Gemini voice unavailable; Android backup voice used").apply()
+                    speakWithAndroidFallback(spoken) {
+                        if (activeAgentSpeechId == utteranceId) activeAgentSpeechId = null
+                    }
+                }
             }
         })
+    }
+
+
+    /** Speak the exact same reply with Android TTS whenever cloud audio cannot be played. */
+    private fun speakWithAndroidFallback(spoken: String, onFinished: () -> Unit) {
+        if (spoken.isBlank()) { onFinished(); return }
+        if (!fallbackTtsReady || fallbackTts == null) {
+            pendingFallbackSpeech = spoken to onFinished
+            return
+        }
+        val engine = fallbackTts ?: run { onFinished(); return }
+        val utteranceId = "jarvis-android-backup-${System.nanoTime()}"
+        try {
+            val lang = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+                .getString("voice_language", "mr-IN") ?: "mr-IN"
+            val locale = Locale.forLanguageTag(lang)
+            if (engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
+                engine.language = locale
+            } else {
+                engine.language = Locale.forLanguageTag("en-IN")
+            }
+            engine.setSpeechRate(0.96f)
+            engine.setPitch(1.0f)
+            engine.setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                private val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+                private fun finish() {
+                    if (completed.compareAndSet(false, true)) mainHandler.post { onFinished() }
+                }
+                override fun onStart(id: String?) {
+                    if (id == utteranceId) {
+                        getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                            .putString("last_voice_output", "android_backup_playing").apply()
+                    }
+                }
+                override fun onDone(id: String?) { if (id == utteranceId) finish() }
+                @Deprecated("Deprecated in Android")
+                override fun onError(id: String?) { if (id == utteranceId) finish() }
+                override fun onError(id: String?, errorCode: Int) { if (id == utteranceId) finish() }
+                override fun onStop(id: String?, interrupted: Boolean) { if (id == utteranceId) finish() }
+            })
+            val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            if (result == TextToSpeech.ERROR) {
+                getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                    .putString("last_voice_error", "Android backup speech failed; check installed Marathi voice pack").apply()
+                onFinished()
+            }
+        } catch (_: Exception) {
+            getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                .putString("last_voice_error", "Android backup speech exception").apply()
+            onFinished()
+        }
     }
 
     private fun speakThen(message: String, onFinished: () -> Unit) {
@@ -398,8 +496,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                     if (activeAgentSpeechId == utteranceId) {
                         stopBargeInRecognizer()
                         getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
-                            .putString("last_voice_error", "Natural Gemini voice unavailable").apply()
-                        finishOnce()
+                            .putString("last_voice_error", "Natural Gemini voice unavailable; Android backup voice used").apply()
+                        speakWithAndroidFallback(spoken) { finishOnce() }
                     }
                 }
             },
