@@ -23,7 +23,7 @@ object DailyPlanCommand {
             "आजची कामे दाखव", "आजची कामं दाखव", "आजचा प्लॅन दाखव",
             "आजचे प्लॅन दाखव", "आजची यादी दाखव", "show today's plan",
             "show today plan", "show today's tasks", "list today's tasks",
-            "aajchi kame dakhav", "aajcha plan dakhav"
+            "aajchi kame dakhav", "aajchi kaame dakhav", "aajchi yadi dakhav", "aajcha plan dakhav"
         )
         if (listPhrases.any { lower.contains(it) }) return Request.ListToday
 
@@ -68,12 +68,12 @@ object DailyPlanCommand {
             "आजची कामे:", "आजची कामं:", "आजचा प्लॅन:", "आजची यादी:",
             "माझी आजची कामे:", "माझी आजची कामं:",
             "plan my day:", "today's plan:", "today plan:",
-            "add today's tasks:", "aajchi kame:", "aajcha plan:"
+            "add today's tasks:", "aajchi kame:", "aajchi kaame:", "majhi aajchi kame:", "majhi aajchi kaame:", "aajcha plan:"
         )
         val prefix = addPrefixes.firstOrNull { lower.startsWith(it) } ?: return null
         val body = raw.substring(prefix.length).trim()
         if (body.isBlank()) return null
-        val tasks = body.split(Regex("""[,;\n]+|\s+आणि\s+|\s+and\s+""", RegexOption.IGNORE_CASE))
+        val tasks = body.split(Regex("""[,;\n]+|\s+आणि\s+|\s+ani\s+|\s+and\s+""", RegexOption.IGNORE_CASE))
             .mapNotNull(::parseTask)
             .distinctBy { it.title.lowercase() }
             .take(10)
