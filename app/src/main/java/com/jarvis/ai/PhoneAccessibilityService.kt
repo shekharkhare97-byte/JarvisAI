@@ -914,12 +914,27 @@ class PhoneAccessibilityService : AccessibilityService() {
                 runAgentLoop(goal, 0, mutableListOf())
             }.start()
         } else {
-            // Hands-free conversation must answer ordinary questions directly;
-            // only explicit device/app actions should enter the accessibility agent.
+            // Chat and hands-free voice now share one deterministic brain route.
+            // The router classifies the turn only; it never executes device actions.
+            val brainRoute = com.jarvis.ai.core.BrainRequestRouter.route(goal, hasImage = false)
             Thread {
                 // Gemini credentials are held by the Cloudflare Worker, not the APK.
                 val prompt = """
                     You are J.A.R.V.I.S, the user's dependable personal voice assistant.
+                    SHARED BRAIN ROUTE:
+                    language=${brainRoute.language}
+                    memoryRecall=${brainRoute.needsMemoryRecall}
+                    multiStepPlan=${brainRoute.needsMultiStepPlan}
+                    liveSearchRequested=${brainRoute.needsLiveSearch}
+                    imageContext=${brainRoute.hasImageContext}
+                    financialOrCredentialRisk=${brainRoute.financialOrCredentialRisk}
+                    relevantKnowledgeDomains=${brainRoute.relevantDomains.joinToString(", ")}
+                    Apply all relevant capabilities in this same turn. Use saved memory and open
+                    work only when relevant. For multi-step work, give an ordered practical plan
+                    and track only actions actually completed. For fresh facts, clearly say when
+                    live search is unavailable rather than pretending to have searched. If an
+                    image is not attached, do not claim to have inspected one. Never perform
+                    payments, banking, UPI, OTP, PIN, or password actions.
                     Understand the exact meaning of the user's spoken words before answering.
                     Reply to the actual question, not a loosely related topic. Use the same language
                     and script as the user: Marathi in Devanagari, Hindi in Devanagari, English in English.
