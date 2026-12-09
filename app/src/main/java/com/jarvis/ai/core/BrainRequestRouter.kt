@@ -44,7 +44,7 @@ object BrainRequestRouter {
         // Shared Roman words such as "nahi", "kya/kay" and "kar" are
         // excluded from language voting; distinctive words decide.
         val hindiRoman = Regex("""(?i)\b(mujhe|mera|meri|batao|bataiye|karo|hai|kahan|kaise|chahiye|aap|tumhara|tumhari|kyun)\b""")
-        val marathiRoman = Regex("""(?i)\b(mala|majha|majhi|majhe|sang|aahe|ahe|kasa|kashi|kuthe|pahije|tumhi|tumhala|kaay)\b""")
+        val marathiRoman = Regex("""(?i)\b(mala|majha|majhi|majhe|sang|aahe|ahe|kasa|kashi|kuthe|pahije|tumhi|tumhala|kaay|lagech|pudhche|pudhcha|pudhil)\b""")
         val hindiRomanMatch = hindiRoman.containsMatchIn(text)
         val marathiRomanMatch = marathiRoman.containsMatchIn(text)
         val language = when {
