@@ -9,9 +9,9 @@ import java.util.Locale
  */
 object JarvisNaturalSpeech {
     private val exact = listOf(
-        Regex("^Namaskar!\\s*Mi Jarvis boltey\\.\\s*Tumcha sampurn phone control karayla mi tayar ahe\\..*$", RegexOption.IGNORE_CASE) to "नमस्कार! मी जार्विस बोलतेय. तुमचा संपूर्ण फोन कंट्रोल करायला मी तयार आहे. कॉल, एसएमएस, व्हॉट्सॲप, नंबर सेव्ह, लॉक किंवा टायपिंगसाठी मला सांगा.",
+        Regex("^Namaskar!\\s*Mi Jarvis boltey\\.\\s*Tumcha sampurn phone control karayla mi tayar ahe\\..*$", RegexOption.IGNORE_CASE) to "नमस्कार Sir! मी जार्विस बोलतेय. तुमचा संपूर्ण फोन कंट्रोल करायला मी तयार आहे. कॉल, एसएमएस, व्हॉट्सॲप, नंबर सेव्ह, लॉक किंवा टायपिंगसाठी मला सांगा.",
         Regex("^Namaskar,\\s*mi Jarvis boltey\\.\\s*Majha avaj aata ekdam normal bai mansa sarkha natural ahe\\.?$", RegexOption.IGNORE_CASE) to "नमस्कार, मी जार्विस बोलतेय. आता माझा आवाज अगदी साध्या बाईमाणसासारखा नैसर्गिक वाटतोय का?",
-        Regex("^Namaskar,\\s*mi Jarvis boltey\\.\\s*Sanga,\\s*aaj tumchya phone madhe kay madat karu\\??$", RegexOption.IGNORE_CASE) to "नमस्कार, मी जार्विस बोलतेय. सांगा, आज तुमच्या फोनमध्ये काय मदत करू?",
+        Regex("^Namaskar,\\s*mi Jarvis boltey\\.\\s*Sanga,\\s*aaj tumchya phone madhe kay madat karu\\??$", RegexOption.IGNORE_CASE) to "नमस्कार Sir! मी जार्विस बोलतेय. सांगा, आज तुमच्या फोनमध्ये काय मदत करू?",
         Regex("^Majha avaj aata ekdam normal bai mansa sarkha natural set kela ahe\\.?$", RegexOption.IGNORE_CASE) to "माझा आवाज आता अगदी साध्या बाईमाणसासारखा नैसर्गिक सेट केला आहे.",
         Regex("^Phone lock kela ahe\\.?$", RegexOption.IGNORE_CASE) to "फोन लॉक केला आहे.",
         Regex("^Phone cha lock open kela ahe\\.?$", RegexOption.IGNORE_CASE) to "फोनचा लॉक उघडला आहे.",
@@ -30,7 +30,7 @@ object JarvisNaturalSpeech {
         Regex("^Command poorna keli ahe\\.?$", RegexOption.IGNORE_CASE) to "तुमची आज्ञा पूर्ण केली आहे."
     )
     private val words = mapOf(
-        "namaskar" to "नमस्कार", "ho" to "हो", "haan" to "हो", "nahi" to "नाही",
+        "namaskar" to "नमस्कार", "saheb" to "Sir", "sir" to "Sir", "ho" to "हो", "haan" to "हो", "nahi" to "नाही",
         "nahiye" to "नाहीये", "mi" to "मी", "me" to "मी", "maza" to "माझा",
         "majha" to "माझा", "majhi" to "माझी", "maze" to "माझे", "tu" to "तू",
         "tujha" to "तुझा", "tumcha" to "तुमचा", "tumchi" to "तुमची",
@@ -67,6 +67,8 @@ object JarvisNaturalSpeech {
     )
     fun prepare(input: String, language: String = "mr-IN"): String {
         val clean = input.replace(Regex("\\s+"), " ").trim()
+            .replace("साहेब", "Sir", ignoreCase = true)
+            .replace(Regex("(?i)\\bsaheb\\b"), "Sir")
         if (clean.isEmpty() || language == "en-IN") return clean
         exact.firstOrNull { it.first.matches(clean) }?.let { return it.second }
         if (Regex("[\\u0900-\\u097F]").containsMatchIn(clean)) return clean
