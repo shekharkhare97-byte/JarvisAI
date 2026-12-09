@@ -2074,16 +2074,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             continue
                         }
                         lastFailure = failure
-                        if (useGroundedSearch) break
+                        if (useGroundedSearch || !GeminiApiKeyVault.get(this@MainActivity).isNullOrBlank()) break
                         throw failure
                     } catch (e: java.net.SocketTimeoutException) {
-                        // Do not wait through a second model after a slow response; allow non-grounded fallback.
+                        // Do not wait through a second model after a slow response; allow local-key fallback.
                         lastFailure = e
-                        if (useGroundedSearch) break
+                        if (useGroundedSearch || !GeminiApiKeyVault.get(this@MainActivity).isNullOrBlank()) break
                         throw e
                     } catch (e: Exception) {
                         lastFailure = e
-                        if (useGroundedSearch) break
+                        if (useGroundedSearch || !GeminiApiKeyVault.get(this@MainActivity).isNullOrBlank()) break
                         throw e
                     } finally {
                         conn?.disconnect()
