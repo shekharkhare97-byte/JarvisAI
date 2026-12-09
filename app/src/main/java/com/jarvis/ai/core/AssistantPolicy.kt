@@ -33,6 +33,29 @@ object AssistantPolicy {
         return command.intent != AssistantIntent.UNKNOWN
     }
 
+    /** Explicit send intent is required before a WhatsApp Send control may be tapped. */
+    fun explicitlyRequestsSend(userGoal: String): Boolean {
+        val value = userGoal.lowercase().trim()
+        val refusal = listOf(
+            "don't send", "do not send", "not send", "never send",
+            "पाठवू नको", "पाठवू नका", "पाठवायचा नाही", "मत भेजो", "मत भेजना",
+            "भेजना मत", "भेजना नहीं"
+        )
+        if (refusal.any { value.contains(it) }) return false
+        return listOf(
+            Regex("(?<![a-z])send(?![a-z])"),
+            Regex("(?<![a-z])bhej(?![a-z])"),
+            Regex("(?<![a-z])pathav(?![a-z])"),
+            "पाठव", "पाठवा", "भेजो", "भेजें", "भेज देना", "संदेश भेज"
+        ).any { token ->
+            when (token) {
+                is Regex -> token.containsMatchIn(value)
+                is String -> value.contains(token)
+                else -> false
+            }
+        }
+    }
+
     fun requiresConfirmation(intent: AssistantIntent, target: String, text: String): Boolean {
         if (isFinancialOrCredentialAction(target, text)) return true
         return intent in setOf(
