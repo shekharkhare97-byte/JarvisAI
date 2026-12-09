@@ -162,11 +162,10 @@ class JarvisSearchActivity : Activity() {
 
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return true
-                    if (uri.scheme == "https" || uri.scheme == "http") return false
-                    return try {
-                        startActivity(Intent(Intent.ACTION_VIEW, uri))
-                        true
-                    } catch (_: Exception) { true }
+                    // Search results may navigate only over TLS. Do not hand off
+                    // intent:, file:, content:, javascript:, or cleartext HTTP links.
+                    // This keeps the search WebView isolated from external app actions.
+                    return uri.scheme != "https" || uri.host.isNullOrBlank() || !uri.userInfo.isNullOrBlank()
                 }
 
                 override fun onReceivedSslError(
