@@ -2089,6 +2089,44 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         conn?.disconnect()
                     }
                 }
+                // If the Cloudflare Worker is unavailable or returns a routing/model 404,
+                // use the user's explicitly saved, locally encrypted Gemini key as a fallback.
+                if (responseBody == null) {
+                    val localKey = GeminiApiKeyVault.get(this@MainActivity)
+                    if (!localKey.isNullOrBlank()) {
+                        for (model in models) {
+                            var direct: HttpURLConnection? = null
+                            try {
+                                val directUrl = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                                direct = (directUrl.openConnection() as HttpURLConnection).apply {
+                                    requestMethod = "POST"
+                                    connectTimeout = 10000
+                                    readTimeout = 25000
+                                    doOutput = true
+                                    useCaches = false
+                                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                                    setRequestProperty("x-goog-api-key", localKey)
+                                }
+                                direct.outputStream.use { it.write(requestBody) }
+                                val code = direct.responseCode
+                                val stream = if (code in 200..299) direct.inputStream else direct.errorStream
+                                val directBody = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                                if (code in 200..299) {
+                                    responseBody = directBody
+                                    usedModel = "$model (direct API key fallback)"
+                                    break
+                                }
+                                lastFailure = Exception("Gemini direct API error ($code): " +
+                                    (try { JSONObject(directBody).optJSONObject("error")?.optString("message") } catch (_: Exception) { null } ?: "Request failed"))
+                                if (code == 401 || code == 403) break
+                            } catch (e: Exception) {
+                                lastFailure = e
+                            } finally {
+                                direct?.disconnect()
+                            }
+                        }
+                    }
+                }
                 var searchFallbackUsed = false
                 if (responseBody == null && useGroundedSearch) {
                     // Some Gemini projects (including free-tier projects) may not have Search grounding access.
@@ -2333,13 +2371,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "अपनी आवाज़ रजिस्टर करें", "आवाज़ की पहचान जाँचें", "आवाज़ प्रोफ़ाइल हटाएँ", "एकमेव नैसर्गिक Gemini आवाज़ (Leda)"
             )
             "en-IN" -> arrayOf(
-                "Voice language", "Cloud AI Proxy status", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
+                "Voice language", "Cloud AI Proxy status", "Set Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
                 "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
                 "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
                 "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Enroll my voice", "Test speaker identity", "Delete voice profile", "Single natural Gemini voice (Leda)"
             )
             else -> arrayOf(
-                "आवाजेची भाषा", "Cloud AI Proxy स्थिती", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
+                "आवाजेची भाषा", "Cloud AI Proxy स्थिती", "Gemini API Key सेट करा", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
                 "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
                 "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
                 "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज नोंदवा", "आवाज ओळख तपासा", "आवाज प्रोफाइल हटवा", "एकच नैसर्गिक Gemini आवाज (Leda)"
@@ -2361,29 +2399,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 when (which) {
                     0 -> chooseVoiceLanguage()
                     1 -> showCloudProxyInfo()
-                    2 -> showAccessibilityDisclosure()
-                    3 -> requestWakeWordPermissionIfNeeded()
-                    4 -> stopWakeWordService()
-                    5 -> openBackgroundBatterySettings()
-                    6 -> stopJarvisBackground()
-                    7 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
-                    8 -> {
+                    2 -> configureGeminiApiKey()
+                    3 -> showAccessibilityDisclosure()
+                    4 -> requestWakeWordPermissionIfNeeded()
+                    5 -> stopWakeWordService()
+                    6 -> openBackgroundBatterySettings()
+                    7 -> stopJarvisBackground()
+                    8 -> askGemini("Reply with exactly: J.A.R.V.I.S connection successful.")
+                    9 -> {
                         GeminiCloudVoice.stop()
                         tts?.stop()
                         status.text = "VOICE OUTPUT STOPPED"
                         log("Voice output stopped from Settings")
                     }
-                    9 -> stopListening()
-                    10 -> configureMessageAnnouncements()
-                    11 -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 7104)
-                    12 -> requestCallPhonePermission()
-                    13 -> requestPhoneCallSafetyPermission()
-                    14 -> showVoiceDiagnostics()
-                    15 -> showSystemReadiness()
-                    16 -> showSpeakerEnrollment()
-                    17 -> testSpeakerIdentity()
-                    18 -> confirmDeleteSpeakerProfile()
-                    19 -> configureGeminiNaturalVoice()
+                    10 -> stopListening()
+                    11 -> configureMessageAnnouncements()
+                    12 -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 7104)
+                    13 -> requestCallPhonePermission()
+                    14 -> requestPhoneCallSafetyPermission()
+                    15 -> showVoiceDiagnostics()
+                    16 -> showSystemReadiness()
+                    17 -> showSpeakerEnrollment()
+                    18 -> testSpeakerIdentity()
+                    19 -> confirmDeleteSpeakerProfile()
+                    20 -> configureGeminiNaturalVoice()
                 }
                 dialog.dismiss()
             }
@@ -2391,6 +2430,54 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .show()
     }
 
+
+    private fun configureGeminiApiKey() {
+        val current = GeminiApiKeyVault.get(this)
+        val field = EditText(this).apply {
+            hint = "AIza..."
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            setText(current)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(text("Gemini API Key", 13, Color.WHITE, true, Gravity.START))
+            addView(field, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • Gemini API")
+            .setMessage("Key या फोनमध्ये Android Keystore AES-GCM ने encrypted स्वरूपात साठवली जाईल. ती GitHub किंवा APK मध्ये hard-code केली जाणार नाही. शक्यतो वैयक्तिक, मर्यादित quota असलेली API key वापरा.")
+            .setView(content)
+            .setPositiveButton("SAVE", null)
+            .setNeutralButton("REMOVE KEY", null)
+            .setNegativeButton("CANCEL", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = field.text.toString().trim()
+                if (!value.startsWith("AIza") || value.length < 20) {
+                    field.error = "वैध Gemini API Key टाका"
+                    return@setOnClickListener
+                }
+                try {
+                    GeminiApiKeyVault.save(this, value)
+                    dialog.dismiss()
+                    Toast.makeText(this, "Gemini API Key सुरक्षितपणे सेव्ह झाली. पुढील प्रश्नात Worker अयशस्वी झाल्यास थेट Gemini fallback वापरला जाईल.", Toast.LENGTH_LONG).show()
+                    log("Encrypted Gemini API key saved on device")
+                } catch (e: Exception) {
+                    field.error = "Key सुरक्षितपणे सेव्ह करता आली नाही"
+                    log("Gemini API key encryption failed")
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                GeminiApiKeyVault.clear(this)
+                dialog.dismiss()
+                Toast.makeText(this, "या फोनवरील Gemini API Key काढली.", Toast.LENGTH_LONG).show()
+            }
+        }
+        dialog.show()
+    }
 
     private fun configureGeminiNaturalVoice() {
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
