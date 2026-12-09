@@ -189,6 +189,15 @@ class AssistantPlannerTest {
         assertFalse(AssistantPlanner.requiresGroundedSearch("I am happy with my current habit"))
     }
 
+
+    @Test
+    fun romanHindiAndMarathiSharedWordsDoNotOverrideDistinctiveLanguageMarkers() {
+        assertEquals("Hindi", BrainRequestRouter.route("Mujhe nahi pata, batao").language)
+        assertEquals("Hindi", BrainRequestRouter.route("Aap mujhe kaise bataoge?").language)
+        assertEquals("Marathi", BrainRequestRouter.route("Mala he mahit nahi, sang").language)
+        assertEquals("Marathi", BrainRequestRouter.route("Tumhi mala kay sangal?").language)
+    }
+
     @Test
     fun voiceBrainContextRoutesInterdisciplinaryQuestionsAndAddsHealthSafety() {
         val context = AssistantPlanner.voiceBrainContext("Ayurveda ani fitness workout plan sang")
