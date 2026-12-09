@@ -1674,7 +1674,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     @SuppressLint("MissingPermission")
     private fun callContactByName(name: String) {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            speak("Contacts permission द्या; मी नंबर शोधू शकत नाही.")
+            speakAndResume("Contacts permission द्या; मी नंबर शोधू शकत नाही.")
             return
         }
         val matches = linkedMapOf<String, String>()
@@ -1686,17 +1686,25 @@ class PhoneAccessibilityService : AccessibilityService() {
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
         }
         val selectionArg = if (isFourDigitDisambiguator) "%$suffix" else "%$name%"
-        contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            selection,
-            arrayOf(selectionArg), null
-        )?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val displayName = cursor.getString(0).orEmpty()
-                val number = cursor.getString(1).orEmpty()
-                if (number.isNotBlank()) matches.putIfAbsent(number, displayName)
+        try {
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                selection,
+                arrayOf(selectionArg), null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val displayName = cursor.getString(0).orEmpty()
+                    val number = cursor.getString(1).orEmpty()
+                    if (number.isNotBlank()) matches.putIfAbsent(number, displayName)
+                }
             }
+        } catch (_: SecurityException) {
+            speakAndResume("Android ने Contacts access नाकारला. Settings मध्ये Contacts permission तपासा.")
+            return
+        } catch (_: Exception) {
+            speakAndResume("संपर्क शोधताना अडचण आली. कृपया पुन्हा प्रयत्न करा.")
+            return
         }
         when {
             matches.isEmpty() -> speakAndResume(
