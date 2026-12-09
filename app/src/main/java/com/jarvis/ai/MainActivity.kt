@@ -171,7 +171,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         requestNotificationPermissionIfNeeded()
         handleWakeWordIntent(intent)
         updateDeviceStatus()
-        if (ApiKeyVault.read(this).isNullOrBlank()) showApiKeySetup()
+        // Do not interrupt every app launch with an API-key dialog.
+        // Local phone features and the dashboard remain available; online AI asks only when needed.
     }
 
 
