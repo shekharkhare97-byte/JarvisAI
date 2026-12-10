@@ -104,6 +104,9 @@ class JarvisWakeWordService : Service() {
     private var consecutiveStartFailures = 0
     private var segmentedResultSeen = false
     private var commandInProgress = false
+    // A manually initiated, owner-verified conversation stays authenticated briefly.
+    // This avoids recording a second, silent 3-second sample after every question.
+    @Volatile private var ownerSessionVerifiedUntilMs = 0L
     @Volatile private var manualConversationAuthorized = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
     private var phoneReceiverRegistered = false
@@ -385,6 +388,8 @@ class JarvisWakeWordService : Service() {
             }
             if (callInProgress) {
                 updateNotification("फोन कॉल सुरू • JARVIS ऐकणे थांबवले")
+            } else if (conversationMode && manualConversationAuthorized) {
+                beginManualConversationOwnerVerification()
             } else {
                 beginRecognition()
                 updateNotification(if (conversationMode) "संभाषण सुरू • बोला" else "ऐकत आहे • Hey JARVIS")
@@ -690,11 +695,25 @@ class JarvisWakeWordService : Service() {
         recognizer = null
         listening = false
         broadcastVoiceState(STATE_PROCESSING, spoken)
-        // Manual start only authorizes the user to start the microphone session.
-        // It must never bypass speaker verification: every spoken command is checked
-        // against the enrolled owner profile before it can trigger an action.
-        updateNotification("मालकाचा आवाज तपासत आहे • संभाषण सुरक्षित")
-        verifyConversationOwnerAndStart(spoken)
+        // General chat uses the short owner-verified session established when the
+        // user manually starts hands-free mode. Phone actions still require a fresh
+        // speaker check and remain behind the Accessibility/security gates.
+        if (!PhoneAccessibilityService.isAgentCommand(spoken) &&
+            System.currentTimeMillis() < ownerSessionVerifiedUntilMs) {
+            updateNotification("मालकाची ओळख तपासली • उत्तर तयार करत आहे")
+            JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                handler.post {
+                    commandInProgress = false
+                    if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
+                        updateNotification("संभाषण सुरू • बोला")
+                        scheduleRestart(900L)
+                    }
+                }
+            }
+        } else {
+            updateNotification("मालकाचा आवाज तपासत आहे • संभाषण सुरक्षित")
+            verifyConversationOwnerAndStart(spoken)
+        }
     }
 
     /**
@@ -717,10 +736,15 @@ class JarvisWakeWordService : Service() {
             return
         }
 
-        JarvisSpeakerIdentity.verify(this) { accepted, message ->
-            handler.post {
-                val conversationStillEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
-                    .getBoolean(KEY_CONVERSATION, false)
+        speakCloudNotice(
+            "Sir, तुमची आवाजाची ओळख पुन्हा तपासत आहे. कृपया पुढील काही सेकंद स्पष्ट बोला.",
+            "jarvis-conversation-owner-recheck"
+        ) {
+            handler.postDelayed({
+                JarvisSpeakerIdentity.verify(this) { accepted, message ->
+                    handler.post {
+                        val conversationStillEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+                            .getBoolean(KEY_CONVERSATION, false)
                 if (runningInstance !== this@JarvisWakeWordService ||
                     !conversationStillEnabled || callInProgress || isPhoneCallActiveNow()) {
                     commandInProgress = false
@@ -746,6 +770,7 @@ class JarvisWakeWordService : Service() {
                     return@post
                 }
 
+                ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
                 updateNotification("मालकाचा आवाज जुळला • कमांड सुरू")
                 if (PhoneAccessibilityService.isAgentCommand(spoken)) {
                     val started = PhoneAccessibilityService.startAgent(spoken)
@@ -768,7 +793,60 @@ class JarvisWakeWordService : Service() {
                         }
                     }
                 }
-            }
+                    }
+                }
+            }, 350L)
+        }
+    }
+
+    /**
+     * Verify once before opening a manually started conversation. The previous
+     * flow listened to a full question, then silently recorded a second 3-second
+     * sample; when the user had stopped speaking that sample contained silence.
+     */
+    private fun beginManualConversationOwnerVerification() {
+        if (!JarvisSpeakerIdentity.hasProfile(this)) {
+            val notice = "Sir, आधी Settings मधून तुमचा आवाज नोंदवा. त्यानंतरच संभाषण सुरू करता येईल."
+            broadcastVoiceState(STATE_ANSWERED, notice)
+            updateNotification("आवाज नोंदणी आवश्यक • Settings उघडा")
+            speakCloudNotice(notice, "jarvis-manual-owner-profile-missing")
+            return
+        }
+        commandInProgress = true
+        broadcastVoiceState(STATE_PROCESSING, "तुमची आवाजाची ओळख तपासत आहे. कृपया काही सेकंद स्पष्ट बोला.")
+        updateNotification("मालकाची ओळख तपासत आहे • काही सेकंद स्पष्ट बोला")
+        speakCloudNotice(
+            "नमस्कार Sir. संभाषण सुरू करण्यासाठी तुमची आवाजाची ओळख तपासत आहे. कृपया आता काही सेकंद स्पष्ट बोला.",
+            "jarvis-manual-owner-verification"
+        ) {
+            handler.postDelayed({
+                JarvisSpeakerIdentity.verify(this) { accepted, message ->
+                    handler.post {
+                        if (runningInstance !== this@JarvisWakeWordService ||
+                            !isConversationMode() || callInProgress || isPhoneCallActiveNow()) {
+                            commandInProgress = false
+                            return@post
+                        }
+                        if (accepted) {
+                            ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
+                            commandInProgress = false
+                            updateNotification("आवाज जुळला • संभाषण सुरू")
+                            broadcastVoiceState(STATE_LISTENING, "आवाजाची ओळख पटली. आता तुमचा प्रश्न विचारा.")
+                            beginRecognition()
+                        } else {
+                            commandInProgress = false
+                            val notice = if (message.contains("जुळला नाही")) {
+                                "माफ करा Sir, आवाज जुळला नाही. कृपया शांत जागी पुन्हा संभाषण सुरू करा."
+                            } else {
+                                "Sir, आवाज पडताळता आला नाही. कारण: ${message.take(150)}"
+                            }
+                            broadcastVoiceState(STATE_ANSWERED, notice)
+                            updateNotification("आवाज पडताळणी अयशस्वी • पुन्हा प्रयत्न करा")
+                            speakCloudNotice(notice, "jarvis-manual-owner-verification-failed")
+                        }
+                    }
+                }
+            }, 350L)
         }
     }
 
