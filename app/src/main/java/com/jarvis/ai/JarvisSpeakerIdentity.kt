@@ -379,8 +379,16 @@ object JarvisSpeakerIdentity {
             repeat(count) {
                 require(bytes.remaining() >= 4) { "Voice profile vector header अपूर्ण आहे." }
                 val size = bytes.int
-                require(size == expectedDimension && bytes.remaining() >= size * 4) {
-                    "Voice profile या speaker model शी जुळत नाही."
+                if (size != expectedDimension) {
+                    check(prefs.edit().clear().commit()) {
+                        "जुना voice profile model mismatch मुळे हटवता आला नाही."
+                    }
+                    throw IllegalStateException(
+                        "जुना voice profile सध्याच्या speaker model शी जुळत नाही. सुरक्षिततेसाठी जुना profile हटवला आहे. कृपया 'माझा आवाज नोंदवा' निवडून तीन नवीन आवाज नोंदी करा."
+                    )
+                }
+                require(bytes.remaining() >= size * 4) {
+                    "Voice profile vector अपूर्ण आहे."
                 }
                 val vector = FloatArray(size) { bytes.float }
                 require(vector.all { it.isFinite() }) { "Voice profile मध्ये invalid values आहेत." }
