@@ -30,6 +30,9 @@ import javax.crypto.spec.GCMParameterSpec
 object JarvisSpeakerIdentity {
     private const val SAMPLE_RATE = 16000
     private const val RECORD_MILLIS = 4200L
+    // Verification uses a shorter sample than enrollment to reduce per-turn latency.
+    // This is a speed/accuracy trade-off and must be validated on real devices.
+    private const val VERIFY_RECORD_MILLIS = 3000L
     private const val MODEL_FILE = "jarvis-speaker-eres2net.onnx"
     private const val MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
     private const val MODEL_SHA256 = "c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
@@ -91,7 +94,7 @@ object JarvisSpeakerIdentity {
                 val engine = ensureEngine(model)
                 val speakerManager = ensureManagerLoaded(app, engine)
                 if (!hasProfile(app)) throw IllegalStateException("मालकाचा आवाज नोंदवलेला नाही.")
-                val embedding = recordEmbedding(engine)
+                val embedding = recordEmbedding(engine, VERIFY_RECORD_MILLIS)
                 val accepted = speakerManager.verify(OWNER, embedding, VERIFY_THRESHOLD)
                 completion(
                     accepted,
@@ -213,7 +216,7 @@ object JarvisSpeakerIdentity {
         return current
     }
 
-    private fun recordEmbedding(engine: SpeakerEmbeddingExtractor): FloatArray {
+    private fun recordEmbedding(engine: SpeakerEmbeddingExtractor, durationMillis: Long = RECORD_MILLIS): FloatArray {
         val minBytes = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
@@ -247,7 +250,7 @@ object JarvisSpeakerIdentity {
             var clippedSamples = 0L
             var totalFrames = 0
             val started = SystemClock.elapsedRealtime()
-            while (SystemClock.elapsedRealtime() - started < RECORD_MILLIS) {
+            while (SystemClock.elapsedRealtime() - started < durationMillis) {
                 val count = recorder.read(buffer, 0, buffer.size)
                 check(count > 0) { "Microphone audio वाचता आले नाही (code $count)." }
                 var frameEnergy = 0.0
@@ -266,7 +269,7 @@ object JarvisSpeakerIdentity {
                 captured += count
                 chunks += chunk
             }
-            check(captured >= SAMPLE_RATE * 3L) { "आवाज खूप कमी वेळ रेकॉर्ड झाला." }
+            check(captured >= SAMPLE_RATE * (durationMillis * 8L / 10_000L)) { "आवाज खूप कमी वेळ रेकॉर्ड झाला." }
             val rms = kotlin.math.sqrt(energy / captured.coerceAtLeast(1L))
             check(rms >= 0.003 && peak >= 0.012f) {
                 "आवाज खूप हळू किंवा ऐकू येत नाही. फोनजवळ स्पष्ट बोला."
