@@ -2787,7 +2787,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             recorder = null
             recording = false
         }
-        val recordButton = actionButton("● रेकॉर्ड सुरू करा", true) {
+        lateinit var recordButton: Button
+        lateinit var stopButton: Button
+        lateinit var playButton: Button
+        lateinit var saveButton: Button
+        recordButton = actionButton("● रेकॉर्ड सुरू करा", true) {
             if (recording) return@actionButton
             stopPlayback()
             try {
@@ -2812,7 +2816,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 info.text = "रेकॉर्डिंग सुरू करता आले नाही: ${e.message ?: "मायक्रोफोन तपासा"}"
             }
         }
-        val stopButton = actionButton("■ थांबवा", false) {
+        stopButton = actionButton("■ थांबवा", false) {
             if (!recording) return@actionButton
             stopRecording()
             readyToSave = tempFile.isFile && tempFile.length() > 2048L
@@ -2821,7 +2825,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             saveButton.isEnabled = readyToSave
             playButton.isEnabled = readyToSave
         }.apply { isEnabled = false }
-        val playButton = actionButton("▶ ऐकून पाहा", false) {
+        playButton = actionButton("▶ ऐकून पाहा", false) {
             if (!readyToSave) return@actionButton
             try {
                 stopPlayback()
@@ -2836,7 +2840,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 info.text = "रेकॉर्डिंग ऐकता आले नाही: ${e.message ?: "Playback error"}"
             }
         }.apply { isEnabled = false }
-        val saveButton = actionButton("✓ आवाज जतन करा", true) {
+        saveButton = actionButton("✓ आवाज जतन करा", true) {
             if (!readyToSave) return@actionButton
             stopPlayback()
             try {
