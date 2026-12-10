@@ -45,6 +45,7 @@ app.post("/api/tts", rateLimit, async (req, res) => {
         ? "A naturally sweet, warm Indian woman speaking in everyday Hindi to someone she cares about, like a wise and affectionate family member chatting comfortably at home. Gentle smiling tone, soft clear feminine resonance, smooth connected phrasing, subtle pitch movement, relaxed unhurried rhythm and natural pauses. Sound sincere and soothing, never like a narrator, announcement, cartoon, singer or robot."
         : "A naturally sweet, warm Indian woman speaking in everyday Indian English to someone she cares about, like a wise and affectionate family member chatting comfortably at home. Gentle smiling tone, soft clear feminine resonance, smooth connected phrasing, subtle pitch movement, relaxed unhurried rhythm and natural pauses. Sound sincere and soothing, never like a narrator, announcement, cartoon, singer or robot.";
     let audioBase64;
+    let quotaExceeded = false;
     for (const model of ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]) {
       try {
         const response = await ttsAi.models.generateContent({
@@ -63,10 +64,15 @@ app.post("/api/tts", rateLimit, async (req, res) => {
           break;
         }
       } catch (error) {
-        console.error("Gemini TTS model failed:", error?.message || error);
+        const message = String(error?.message || error);
+        if (/RESOURCE_EXHAUSTED|quota|429/i.test(message)) quotaExceeded = true;
+        console.error("Gemini TTS model failed:", message);
       }
     }
-    if (!audioBase64) return res.status(502).json({ error: "Audio generate zhala nahi" });
+    if (!audioBase64) {
+      if (quotaExceeded) return res.status(429).json({ error: "Gemini free-tier TTS quota exhausted. Android fallback voice should be used." });
+      return res.status(502).json({ error: "Gemini TTS audio generation failed. Android fallback voice should be used." });
+    }
     if (ttsCache.size >= 60) ttsCache.delete(ttsCache.keys().next().value);
     ttsCache.set(key, audioBase64);
     return res.json({ mimeType: "audio/wav", audioBase64 });
