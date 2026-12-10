@@ -2672,7 +2672,87 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         dialog.show()
     }
 
+    private fun requestVoiceEnrollmentPin(onAuthorized: () -> Unit) {
+        val pinPrefs = getSharedPreferences("jarvis_voice_enrollment_security", MODE_PRIVATE)
+        val savedSalt = pinPrefs.getString("pin_salt", null)
+        val savedHash = pinPrefs.getString("pin_hash", null)
+
+        fun hashPin(pin: String, salt: ByteArray): ByteArray {
+            val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, 120000, 256)
+            return try {
+                javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                    .generateSecret(spec).encoded
+            } finally {
+                spec.clearPassword()
+            }
+        }
+        fun promptPin(title: String, message: String, onPin: (String) -> Unit) {
+            val field = EditText(this).apply {
+                hint = "४ अंकी PIN"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                filters = arrayOf(android.text.InputFilter.LengthFilter(4))
+                setSingleLine(true)
+            }
+            AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setView(field)
+                .setPositiveButton("पुढे", null)
+                .setNegativeButton("रद्द करा", null)
+                .create().also { dialog ->
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val pin = field.text.toString()
+                            if (!pin.matches(Regex("\\d{4}"))) {
+                                field.error = "नेमका ४ अंकी PIN टाका"
+                                return@setOnClickListener
+                            }
+                            dialog.dismiss()
+                            onPin(pin)
+                        }
+                    }
+                    dialog.show()
+                }
+        }
+
+        if (savedSalt.isNullOrBlank() || savedHash.isNullOrBlank()) {
+            promptPin("Voice Enrollment PIN तयार करा", "तुमचा आवाज नोंदवण्यासाठी आधी ४ अंकी गुप्त PIN तयार करा. हा PIN कोणालाही सांगू नका.") { first ->
+                promptPin("PIN पुन्हा टाका", "खात्रीसाठी तोच ४ अंकी PIN पुन्हा टाका.") { second ->
+                    if (first != second) {
+                        Toast.makeText(this, "PIN जुळला नाही. पुन्हा प्रयत्न करा.", Toast.LENGTH_LONG).show()
+                        return@promptPin
+                    }
+                    val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+                    val hash = hashPin(first, salt)
+                    pinPrefs.edit()
+                        .putString("pin_salt", android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP))
+                        .putString("pin_hash", android.util.Base64.encodeToString(hash, android.util.Base64.NO_WRAP))
+                        .apply()
+                    onAuthorized()
+                }
+            }
+        } else {
+            promptPin("मालकाचा PIN आवश्यक", "आवाज नोंदणी सुरू करण्यासाठी तुमचा ४ अंकी PIN टाका.") { entered ->
+                try {
+                    val salt = android.util.Base64.decode(savedSalt, android.util.Base64.NO_WRAP)
+                    val expected = android.util.Base64.decode(savedHash, android.util.Base64.NO_WRAP)
+                    val actual = hashPin(entered, salt)
+                    if (java.security.MessageDigest.isEqual(expected, actual)) onAuthorized()
+                    else Toast.makeText(this, "PIN चुकीचा आहे. आवाज नोंदणी बंद ठेवली आहे.", Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    Toast.makeText(this, "PIN तपासता आला नाही. सुरक्षिततेसाठी आवाज नोंदणी बंद आहे.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     private fun showSpeakerEnrollment() {
+        requestVoiceEnrollmentPin {
+            startSpeakerEnrollmentAfterPin()
+        }
+    }
+
+    private fun startSpeakerEnrollmentAfterPin() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7108)
             return
