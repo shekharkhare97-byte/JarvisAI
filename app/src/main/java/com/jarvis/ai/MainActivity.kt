@@ -268,6 +268,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         updateDeviceStatus()
         DailyPlanReminder.rescheduleToday(this)
         deviceStatusHandler.postDelayed(deviceStatusRefresh, 15_000L)
+        val accessibilityComponent = ComponentName(this, PhoneAccessibilityService::class.java)
+        val enabledServices = android.provider.Settings.Secure.getString(
+            contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val accessibilityEnabled = enabledServices.split(':').any {
+            it.equals(accessibilityComponent.flattenToString(), ignoreCase = true)
+        }
+        val setupPrefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        if (setupPrefs.contains("last_accessibility_enabled")) {
+            val wasEnabled = setupPrefs.getBoolean("last_accessibility_enabled", false)
+            if (wasEnabled != accessibilityEnabled) {
+                val message = if (accessibilityEnabled) {
+                    "Sir, JARVIS Accessibility परवानगी सुरू झाली आहे. फोन नियंत्रण उपलब्ध आहे."
+                } else {
+                    "Sir, JARVIS Accessibility परवानगी बंद आहे. फोन नियंत्रणासाठी Android Settings मध्ये ती सुरू करा."
+                }
+                aiResponse.text = message
+                speak(message)
+            }
+        }
+        setupPrefs.edit().putBoolean("last_accessibility_enabled", accessibilityEnabled).apply()
         val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
         val voiceModeEnabled = prefs.getBoolean("wake_word_enabled", false) ||
             prefs.getBoolean("conversation_mode_enabled", false)
@@ -1119,6 +1140,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         if (requestCode == 7102) {
+            val granted = android.os.Build.VERSION.SDK_INT < 33 ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            val message = if (granted) {
+                "Sir, Notification परवानगी मिळाली."
+            } else {
+                "Sir, Notification परवानगी मिळाली नाही. Android Settings मध्ये JARVIS Notifications Allow करा."
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            aiResponse.text = message
+            speak(message)
             resumeWakeWordIfConfigured()
         }
         if (requestCode == 7105) {
@@ -1131,7 +1162,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val granted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
             val message = if (granted) "Phone call safety permission मिळाली. कॉलदरम्यान JARVIS microphone pause करू शकेल." else "Phone state permission दिलेली नाही. कॉल सुरक्षिततेसाठी ही परवानगी आवश्यक आहे."
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-            if (granted) speak("फोन कॉल सुरक्षितता परवानगी मिळाली.")
+            speak(if (granted) "Sir, फोन कॉल सुरक्षितता परवानगी मिळाली." else "Sir, फोन कॉल सुरक्षितता परवानगी मिळाली नाही. Background listening सुरक्षितपणे सुरू करता येणार नाही.")
             // Start a voice mode that was waiting for this optional permission.
             // Starting after the result also lets the service register its call receiver.
             val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
