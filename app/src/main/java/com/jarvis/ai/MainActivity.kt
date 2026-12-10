@@ -268,7 +268,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         updateDeviceStatus()
         DailyPlanReminder.rescheduleToday(this)
         deviceStatusHandler.postDelayed(deviceStatusRefresh, 15_000L)
-        val accessibilityComponent = ComponentName(this, PhoneAccessibilityService::class.java)
+        val accessibilityComponent = android.content.ComponentName(this, PhoneAccessibilityService::class.java)
         val enabledServices = android.provider.Settings.Secure.getString(
             contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ).orEmpty()
