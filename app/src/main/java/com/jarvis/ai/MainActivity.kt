@@ -3843,13 +3843,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     setOrbSpeaking()
                 }
             },
-            onUnavailable = {
+            onUnavailable = { reason ->
                 if (activeSpeechId == utteranceId) {
-                    // Keep the utterance ID active so Android TTS progress callbacks
-                    // can finish this same response and restore hands-free listening.
-                    log("Gemini natural voice unavailable; using the installed Android voice as fallback")
+                    // Explain quota/service failures aloud, then preserve the full answer
+                    // using the installed Android voice rather than going silent.
+                    val notice = if (reason.contains("मर्यादा संपली")) {
+                        "Sir, Gemini च्या मोफत आवाजाची आजची मर्यादा संपली आहे. मी फोनचा पर्यायी आवाज वापरते. "
+                    } else {
+                        "Sir, नैसर्गिक आवाज सेवा सध्या उपलब्ध नाही. मी फोनचा पर्यायी आवाज वापरते. "
+                    }
+                    log("Gemini natural voice unavailable: $reason; using Android voice fallback")
                     if (::status.isInitialized) status.text = "JARVIS • BACKUP VOICE"
-                    speakWithAndroidTts(spoken, utteranceId)
+                    speakWithAndroidTts(notice + spoken, utteranceId)
                 }
             })
     }
