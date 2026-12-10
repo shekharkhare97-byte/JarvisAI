@@ -695,12 +695,11 @@ class JarvisWakeWordService : Service() {
         recognizer = null
         listening = false
         broadcastVoiceState(STATE_PROCESSING, spoken)
-        // General chat uses the short owner-verified session established when the
-        // user manually starts hands-free mode. Phone actions still require a fresh
-        // speaker check and remain behind the Accessibility/security gates.
-        if (!PhoneAccessibilityService.isAgentCommand(spoken) &&
-            System.currentTimeMillis() < ownerSessionVerifiedUntilMs) {
-            updateNotification("मालकाची ओळख तपासली • उत्तर तयार करत आहे")
+        // Ordinary questions are available to every speaker. Owner verification
+        // protects phone actions only; asking for another 3-second voice sample
+        // after every normal question delayed or blocked the chat response.
+        if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
+            updateNotification("प्रश्न समजला • उत्तर तयार करत आहे")
             JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
                 handler.post {
                     commandInProgress = false
@@ -711,7 +710,9 @@ class JarvisWakeWordService : Service() {
                 }
             }
         } else {
-            updateNotification("मालकाचा आवाज तपासत आहे • संभाषण सुरक्षित")
+            // Phone actions still require a fresh owner-speaker check and
+            // remain behind the Accessibility/security gates.
+            updateNotification("फोन कमांड • मालकाचा आवाज तपासत आहे")
             verifyConversationOwnerAndStart(spoken)
         }
     }
