@@ -2516,19 +2516,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "आवाज़ की भाषा चुनें", "Cloud AI Proxy स्थिति", "Gemini API Key सेट करा", "फ़ोन नियंत्रण / Accessibility", "Hey JARVIS चालू करें (बैकग्राउंड माइक)",
                 "Hey JARVIS बंद करें", "बैकग्राउंड / बैटरी सेटिंग्स", "बैकग्राउंड सेवा बंद करें",
                 "Gemini कनेक्शन जाँचें", "बोलना बंद करें", "सुनना बंद करें", "SMS / WhatsApp संदेश पढ़ें",
-                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "अपनी आवाज़ रजिस्टर करें", "आवाज़ की पहचान जाँचें", "आवाज़ प्रोफ़ाइल हटाएँ", "एकमेव नैसर्गिक Gemini आवाज़ (Leda)"
+                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "मेरी आवाज़ रिकॉर्ड करें", "एकमेव नैसर्गिक Gemini आवाज़ (Leda)"
             )
             "en-IN" -> arrayOf(
                 "Voice language", "Cloud AI Proxy status", "Set Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
                 "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
                 "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
-                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Enroll my voice", "Test speaker identity", "Delete voice profile", "Single natural Gemini voice (Leda)"
+                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Record my voice", "Single natural Gemini voice (Leda)"
             )
             else -> arrayOf(
                 "आवाजेची भाषा", "Cloud AI Proxy स्थिती", "Gemini API Key सेट करा", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
                 "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
                 "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
-                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज नोंदवा", "आवाज ओळख तपासा", "आवाज प्रोफाइल हटवा", "एकच नैसर्गिक Gemini आवाज (Leda)"
+                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज रेकॉर्ड करा", "एकच नैसर्गिक Gemini आवाज (Leda)"
             )
         }
         val settingsTitle = when (voiceLanguage) {
@@ -2567,10 +2567,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     14 -> requestPhoneCallSafetyPermission()
                     15 -> showVoiceDiagnostics()
                     16 -> showSystemReadiness()
-                    17 -> showSpeakerEnrollment()
-                    18 -> testSpeakerIdentity()
-                    19 -> confirmDeleteSpeakerProfile()
-                    20 -> configureGeminiNaturalVoice()
+                    17 -> showSpeakerRecording()
+                    18 -> configureGeminiNaturalVoice()
                 }
                 dialog.dismiss()
             }
@@ -2744,6 +2742,126 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+    }
+
+    // User-controlled voice recording: PIN gate, record, playback, then save in app-private storage.
+    private fun showSpeakerRecording() {
+        requestVoiceEnrollmentPin { startOwnerVoiceRecording() }
+    }
+
+    private fun startOwnerVoiceRecording() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7108)
+            return
+        }
+        val folder = java.io.File(filesDir, "owner-voice")
+        if (!folder.exists() && !folder.mkdirs()) {
+            Toast.makeText(this, "रेकॉर्डिंगसाठी जागा तयार करता आली नाही.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val finalFile = java.io.File(folder, "my-voice.m4a")
+        val tempFile = java.io.File(folder, "my-voice-recording.tmp")
+        var recorder: android.media.MediaRecorder? = null
+        var player: android.media.MediaPlayer? = null
+        var recording = false
+        var readyToSave = false
+        val info = text("रेकॉर्ड बटण दाबा आणि शांत जागी तुमचा आवाज स्पष्ट बोला.\nरेकॉर्डिंग पूर्ण झाल्यावर थांबवा, ऐकून पाहा आणि जतन करा.", 15, Color.WHITE, false, Gravity.CENTER)
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+            addView(info, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("J.A.R.V.I.S • माझा आवाज रेकॉर्ड करा")
+            .setView(controls)
+            .setNegativeButton("बंद करा", null)
+            .create()
+        fun stopPlayback() {
+            try { player?.stop() } catch (_: Exception) {}
+            try { player?.release() } catch (_: Exception) {}
+            player = null
+        }
+        fun stopRecording() {
+            try { recorder?.stop() } catch (_: Exception) { readyToSave = false }
+            try { recorder?.release() } catch (_: Exception) {}
+            recorder = null
+            recording = false
+        }
+        val recordButton = actionButton("● रेकॉर्ड सुरू करा", true) {
+            if (recording) return@actionButton
+            stopPlayback()
+            try {
+                if (tempFile.exists()) tempFile.delete()
+                val r = if (android.os.Build.VERSION.SDK_INT >= 31) android.media.MediaRecorder(this) else @Suppress("DEPRECATION") android.media.MediaRecorder()
+                recorder = r
+                r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+                r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+                r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+                r.setAudioSamplingRate(16000)
+                r.setAudioEncodingBitRate(64000)
+                r.setOutputFile(tempFile.absolutePath)
+                r.prepare()
+                r.start()
+                recording = true
+                readyToSave = false
+                info.text = "रेकॉर्डिंग सुरू आहे... स्पष्ट आणि सलग बोला. पूर्ण झाल्यावर थांबवा."
+                recordButton.text = "● रेकॉर्डिंग सुरू आहे"
+                stopButton.isEnabled = true
+            } catch (e: Exception) {
+                stopRecording()
+                info.text = "रेकॉर्डिंग सुरू करता आले नाही: ${e.message ?: "मायक्रोफोन तपासा"}"
+            }
+        }
+        val stopButton = actionButton("■ थांबवा", false) {
+            if (!recording) return@actionButton
+            stopRecording()
+            readyToSave = tempFile.isFile && tempFile.length() > 2048L
+            info.text = if (readyToSave) "रेकॉर्डिंग पूर्ण. आता ऐकून पाहा किंवा जतन करा." else "रेकॉर्डिंग सेव्ह झाले नाही. पुन्हा प्रयत्न करा."
+            recordButton.text = "● पुन्हा रेकॉर्ड करा"
+            saveButton.isEnabled = readyToSave
+            playButton.isEnabled = readyToSave
+        }.apply { isEnabled = false }
+        val playButton = actionButton("▶ ऐकून पाहा", false) {
+            if (!readyToSave) return@actionButton
+            try {
+                stopPlayback()
+                player = android.media.MediaPlayer().apply {
+                    setDataSource(tempFile.absolutePath)
+                    setOnCompletionListener { stopPlayback() }
+                    prepare()
+                    start()
+                }
+                info.text = "तुमचे रेकॉर्डिंग ऐकवत आहे..."
+            } catch (e: Exception) {
+                info.text = "रेकॉर्डिंग ऐकता आले नाही: ${e.message ?: "Playback error"}"
+            }
+        }.apply { isEnabled = false }
+        val saveButton = actionButton("✓ आवाज जतन करा", true) {
+            if (!readyToSave) return@actionButton
+            stopPlayback()
+            try {
+                if (finalFile.exists()) finalFile.delete()
+                check(tempFile.renameTo(finalFile)) { "रेकॉर्डिंग फाइल जतन करता आली नाही." }
+                readyToSave = false
+                info.text = "तुमचे रेकॉर्डिंग या फोनमध्ये सुरक्षित app storage मध्ये जतन झाले आहे."
+                saveButton.isEnabled = false
+                playButton.isEnabled = false
+                log("Owner voice recording saved locally")
+                speak("Sir, तुमचे आवाजाचे रेकॉर्डिंग जतन केले आहे.")
+            } catch (e: Exception) {
+                info.text = "जतन करता आले नाही: ${e.message ?: "Storage error"}"
+            }
+        }.apply { isEnabled = false }
+        controls.addView(recordButton)
+        controls.addView(stopButton)
+        controls.addView(playButton)
+        controls.addView(saveButton)
+        dialog.setOnDismissListener {
+            if (recording) stopRecording()
+            stopPlayback()
+            if (tempFile.exists()) tempFile.delete()
+        }
+        dialog.show()
     }
 
     private fun showSpeakerEnrollment() {
