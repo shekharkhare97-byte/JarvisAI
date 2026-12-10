@@ -2524,7 +2524,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun configureGeminiApiKey() {
         val current = GeminiApiKeyVault.get(this)
         val field = EditText(this).apply {
-            hint = "AIza..."
+            hint = "AIza... किंवा AQ...."
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine(true)
             setText(current)
@@ -2546,8 +2546,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val value = field.text.toString().trim()
-                if (!value.startsWith("AIza") || value.length < 20) {
-                    field.error = "वैध Gemini API Key टाका"
+                if (!(value.startsWith("AIza") || value.startsWith("AQ.")) || value.length < 20 || value.any { it.isWhitespace() }) {
+                    field.error = "Google AI Studio मधील पूर्ण Gemini API/Auth Key टाका (मध्ये space नसावा)"
                     return@setOnClickListener
                 }
                 try {
