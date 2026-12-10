@@ -32,6 +32,7 @@ object JarvisVoiceBrain {
                 Reply in the same language and script: Marathi in Devanagari, Hindi in Devanagari, English in English.
                 Understand mixed Marathi-Hindi-English and romanized Marathi.
                 Keep spoken answers warm, natural, concise, and useful. Address the user as Sir.
+                For factual questions, distinguish verified facts from uncertainty; never invent details.
                 Do not claim live searches, file/image inspection, or actions that were not performed.
                 Never perform phone automation, payments, banking, UPI, OTP, PIN, or password actions.
                 If phone control is requested, explain that Accessibility permission is needed.
@@ -49,26 +50,67 @@ object JarvisVoiceBrain {
         }
     }
 
+    /**
+     * Prefer Flash for answer quality, then try Flash-Lite for transient model
+     * availability/rate-limit errors. Read every text part: Gemini may split a
+     * response into multiple parts, so reading only part zero can truncate it.
+     */
     private fun request(prompt: String): String? {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = (URL("$ENDPOINT?model=gemini-3.8-flash").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 6500
-                readTimeout = 14000
-                doOutput = true
-                useCaches = false
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            .put("generationConfig", JSONObject().put("temperature", 0.25).put("topP", 0.85).put("maxOutputTokens", 512))
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+
+        val models = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
+        for ((index, model) in models.withIndex()) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("$ENDPOINT?model=$model").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 5000
+                    readTimeout = 11000
+                    doOutput = true
+                    useCaches = false
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(String(body, Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code in 200..299) {
+                    val root = JSONObject(response)
+                    val parts = root.optJSONArray("candidates")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("content")
+                        ?.optJSONArray("parts")
+                    val answer = buildString {
+                        if (parts != null) {
+                            for (i in 0 until parts.length()) {
+                                val piece = parts.optJSONObject(i)?.optString("text").orEmpty().trim()
+                                if (piece.isNotBlank()) {
+                                    if (isNotEmpty()) append("\n")
+                                    append(piece)
+                                }
+                            }
+                        }
+                    }.trim()
+                    if (answer.isNotBlank()) return answer
+                    // Empty/blocked response: do not repeat the same prompt on another model.
+                    return null
+                }
+                // Retry only for model availability, throttling, or temporary server errors.
+                if (index == models.lastIndex || !(code == 404 || code == 429 || code >= 500)) return null
+            } catch (_: java.net.SocketTimeoutException) {
+                // A timeout is not helped by immediately issuing a second slow request.
+                return null
+            } catch (_: Exception) {
+                if (index == models.lastIndex) return null
+            } finally {
+                connection?.disconnect()
             }
-            val body = JSONObject()
-                .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                .put("generationConfig", JSONObject().put("temperature", 0.25).put("maxOutputTokens", 512))
-            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
-            if (connection.responseCode !in 200..299) return null
-            val json = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-            json.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
-                ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")?.takeIf { it.isNotBlank() }
-        } catch (_: Exception) { null } finally { connection?.disconnect() }
+        }
+        return null
     }
 
     private fun speak(context: Context, text: String, language: String, onFinished: () -> Unit) {
