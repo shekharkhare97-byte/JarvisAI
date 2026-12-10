@@ -3714,9 +3714,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     // Voice names/gender are provider-defined, so always retain a language-matched fallback.
     private fun configureJarvisVoice() {
         val engine = tts ?: return
-        val locale = currentVoiceLocale()
-        val available = try { engine.voices.orEmpty().filter { it.locale.language == locale.language } } catch (_: Exception) { emptyList() }
-        val exactRegion = available.filter { it.locale.country.equals(locale.country, true) }
+        val requestedLocale = currentVoiceLocale()
+        // A missing Marathi voice pack must not make JARVIS completely silent.
+        // Prefer Marathi, then Hindi, then Indian English for the local backup.
+        val fallbackLocales = when (voiceLanguage) {
+            "mr-IN" -> listOf(requestedLocale, Locale("hi", "IN"), Locale("en", "IN"))
+            "hi-IN" -> listOf(requestedLocale, Locale("en", "IN"))
+            else -> listOf(requestedLocale, Locale("hi", "IN"))
+        }
+        val outputLocale = fallbackLocales.firstOrNull { locale ->
+            try { engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE }
+            catch (_: Exception) { false }
+        } ?: requestedLocale
+        val available = try { engine.voices.orEmpty().filter { it.locale.language == outputLocale.language } } catch (_: Exception) { emptyList() }
+        val exactRegion = available.filter { it.locale.country.equals(outputLocale.country, true) }
         val candidates = if (exactRegion.isNotEmpty()) exactRegion else available
         val preferredName = getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("voice_name", null)
         val preferred = candidates.firstOrNull { it.name == preferredName }
@@ -3725,8 +3736,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .thenByDescending { it.isNetworkConnectionRequired }
                 .thenBy { it.name }
         ).firstOrNull()
-        if (selected != null) engine.voice = selected else engine.language = locale
-        // Natural conversational pacing; prefer the installed high-quality voice selected above.
+        if (selected != null) engine.voice = selected else engine.language = outputLocale
+        getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+            .putString("last_android_tts_locale", outputLocale.toLanguageTag())
+            .apply()
         engine.setAudioAttributes(AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANT)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
@@ -3858,7 +3871,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val localeStatus = tts?.isLanguageAvailable(currentVoiceLocale()) ?: TextToSpeech.ERROR
             if (localeStatus < TextToSpeech.LANG_AVAILABLE) {
                 runOnUiThread {
-                    if (::status.isInitialized) status.text = "VOICE PACK MISSING • INSTALL IN TTS SETTINGS"
+                    if (::status.isInitialized) status.text = "VOICE PACK MISSING • USING BACKUP LANGUAGE"
                 }
             }
             // Flush any reply that arrived before Android TTS finished initializing.
