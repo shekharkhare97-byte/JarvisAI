@@ -744,9 +744,23 @@ class JarvisWakeWordService : Service() {
                 updateNotification("मालकाचा आवाज जुळला • कमांड सुरू")
                 val started = PhoneAccessibilityService.startAgent(spoken)
                 if (!started) {
-                    speakCloudNotice("फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
-                        commandInProgress = false
-                        scheduleRestart(600L)
+                    if (PhoneAccessibilityService.isAgentCommand(spoken)) {
+                        speakCloudNotice("फोनमधील ॲप्स आणि सुविधा नियंत्रित करण्यासाठी Settings मधून JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+                            commandInProgress = false
+                            scheduleRestart(700L)
+                        }
+                    } else {
+                        // Ordinary questions must not depend on Android Accessibility.
+                        JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                            handler.post {
+                                commandInProgress = false
+                                if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
+                                    !callInProgress && !isPhoneCallActiveNow()) {
+                                    updateNotification("संभाषण सुरू • बोला")
+                                    scheduleRestart(900L)
+                                }
+                            }
+                        }
                     }
                 }
             }
