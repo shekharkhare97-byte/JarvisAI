@@ -148,7 +148,7 @@ object GeminiCloudVoice {
                         media.setDataSource(ready.absolutePath)
                         media.setOnPreparedListener {
                             if (requestId == sequence.get()) {
-                                try { it.start(); onPlaybackStarted() } catch (_: Exception) { stopPlayerOnly(); onUnavailable(e.message ?: "आवाज तयार करता आला नाही.") }
+                                try { it.start(); onPlaybackStarted() } catch (_: Exception) { stopPlayerOnly(); onUnavailable("ऑडिओ प्लेबॅक सुरू करता आला नाही.") }
                             } else stopPlayerOnly()
                         }
                         media.setOnCompletionListener {
@@ -157,7 +157,7 @@ object GeminiCloudVoice {
                         }
                         media.setOnErrorListener { _, _, _ ->
                             stopPlayerOnly()
-                            if (requestId == sequence.get()) onUnavailable()
+                            if (requestId == sequence.get()) onUnavailable("तयार झालेला ऑडिओ फोनवर वाजवता आला नाही.")
                             true
                         }
                         media.prepareAsync()
@@ -169,7 +169,7 @@ object GeminiCloudVoice {
                 }
             } catch (_: Exception) {
                 file?.delete()
-                main.post { if (requestId == sequence.get()) onUnavailable() }
+                main.post { if (requestId == sequence.get()) onUnavailable(e.message ?: "Gemini आवाज तयार करता आला नाही.") }
             }
         }
     }
