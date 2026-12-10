@@ -137,6 +137,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         aiResponse.text = "$thinking\n\n$finalText"
                     }
                 }
+                JarvisWakeWordService.STATE_ANSWERED -> {
+                    setOrbListening(false)
+                    setOrbProcessing()
+                    status.text = when (voiceLanguage) { "hi-IN" -> "JARVIS • उत्तर तैयार"; "en-IN" -> "JARVIS • ANSWER READY"; else -> "JARVIS • उत्तर तयार" }
+                    val answer = intent.getStringExtra(JarvisWakeWordService.EXTRA_PARTIAL_TEXT).orEmpty().trim()
+                    if (answer.isNotBlank()) aiResponse.text = "J.A.R.V.I.S • उत्तर\n\n$answer"
+                }
                 JarvisWakeWordService.STATE_RETRYING -> {
                     setOrbListening(false)
                     status.text = when (voiceLanguage) { "hi-IN" -> "VOICE RECONNECTING • फिर कोशिश"; "en-IN" -> "VOICE RECONNECTING • RETRYING"; else -> "VOICE RECONNECTING • पुन्हा प्रयत्न सुरू" }
