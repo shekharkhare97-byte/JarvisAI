@@ -143,10 +143,9 @@ object JarvisSpeakerIdentity {
         try {
             connection.connect()
             check(connection.responseCode in 200..299) { "Model download HTTP ${connection.responseCode}" }
-            val declaredLength = connection.contentLengthLong
-            check(declaredLength < 0L || declaredLength == MODEL_SIZE_BYTES) {
-                "Speaker model ची file size अपेक्षेपेक्षा वेगळी आहे."
-            }
+            // GitHub/CDN may return a compressed or chunked response whose
+            // Content-Length is not the final ONNX byte count. Validate the
+            // bytes actually written and their SHA-256 below instead.
             var downloaded = 0L
             connection.inputStream.use { input ->
                 partial.outputStream().use { output ->
