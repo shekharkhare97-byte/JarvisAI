@@ -59,7 +59,7 @@ object GeminiCloudVoice {
         text: String,
         language: String,
         onComplete: () -> Unit,
-        onUnavailable: () -> Unit,
+        onUnavailable: (String) -> Unit,
         onPlaybackStarted: () -> Unit = {},
         onSynthesisStarted: () -> Unit = {}
     ) {
@@ -67,7 +67,7 @@ object GeminiCloudVoice {
         val enabled = prefs.getBoolean("gemini_tts_enabled", true)
         val endpoint = prefs.getString("gemini_tts_url", DEFAULT_ENDPOINT).orEmpty().trim().ifBlank { DEFAULT_ENDPOINT }
         if (!enabled || !endpoint.startsWith("https://") || text.isBlank()) {
-            main.post { onUnavailable() }
+            main.post { onUnavailable("सेवा बंद किंवा endpoint चुकीचा आहे.") }
             return
         }
         val requestId = sequence.incrementAndGet()
@@ -109,7 +109,17 @@ object GeminiCloudVoice {
                         .put("lang", when (language) { "hi-IN" -> "hi-IN"; "en-IN" -> "en-IN"; else -> "mr-IN" })
                         .put("voice", "Leda")
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                    if (connection.responseCode !in 200..299) throw IllegalStateException("TTS HTTP error")
+                    if (connection.responseCode !in 200..299) {
+                        val errorBody = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                        val detail = try { JSONObject(errorBody).optString("error") } catch (_: Exception) { "" }
+                        val reason = when {
+                            connection.responseCode == 429 || detail.contains("quota", true) || detail.contains("RESOURCE_EXHAUSTED", true) ->
+                                "Gemini च्या मोफत आवाजाची विनंती मर्यादा संपली आहे."
+                            connection.responseCode >= 500 -> "Gemini आवाज सेवा सध्या उपलब्ध नाही."
+                            else -> "आवाज सेवा HTTP ${connection.responseCode} त्रुटी देत आहे."
+                        }
+                        throw IllegalStateException(reason)
+                    }
                     responseText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 } finally {
                     activeConnection.compareAndSet(connection, null)
@@ -138,7 +148,7 @@ object GeminiCloudVoice {
                         media.setDataSource(ready.absolutePath)
                         media.setOnPreparedListener {
                             if (requestId == sequence.get()) {
-                                try { it.start(); onPlaybackStarted() } catch (_: Exception) { stopPlayerOnly(); onUnavailable() }
+                                try { it.start(); onPlaybackStarted() } catch (_: Exception) { stopPlayerOnly(); onUnavailable(e.message ?: "आवाज तयार करता आला नाही.") }
                             } else stopPlayerOnly()
                         }
                         media.setOnCompletionListener {
