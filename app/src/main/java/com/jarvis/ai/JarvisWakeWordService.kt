@@ -723,15 +723,25 @@ class JarvisWakeWordService : Service() {
      */
     private fun verifyConversationOwnerAndStart(spoken: String) {
         if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            val notice = "Sir, आधी Settings मधून तुमचा आवाज नोंदवा. आवाजाची नोंदणी होईपर्यंत मी प्रश्नांची उत्तरे किंवा फोनवरील कमांड सुरू करू शकत नाही."
-            broadcastVoiceState(STATE_ANSWERED, notice)
-            updateNotification("आवाज नोंदणी आवश्यक • Settings उघडा")
-            speakCloudNotice(
-                notice,
-                "jarvis-conversation-no-owner-profile"
-            ) {
-                commandInProgress = false
-                scheduleRestart(1200L)
+            if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
+                // No owner profile: allow ordinary conversation, but never grant
+                // an owner session or route this speech to phone automation.
+                JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                    handler.post {
+                        commandInProgress = false
+                        if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
+                            updateNotification("सामान्य संभाषण • फोन नियंत्रण बंद")
+                            scheduleRestart(900L)
+                        }
+                    }
+                }
+            } else {
+                val notice = "मालकाचा आवाज नोंदवलेला नाही. सुरक्षिततेसाठी फोनवरील कमांड बंद आहे."
+                broadcastVoiceState(STATE_ANSWERED, notice)
+                speakCloudNotice(notice, "jarvis-conversation-no-owner-profile") {
+                    commandInProgress = false
+                    scheduleRestart(900L)
+                }
             }
             return
         }
@@ -756,16 +766,25 @@ class JarvisWakeWordService : Service() {
                 }
 
                 if (!accepted) {
-                    val notice = if (message.contains("जुळला नाही")) {
-                        "माफ करा Sir, आवाज जुळला नाही. तुमचा प्रश्न ऐकला आहे, पण सुरक्षिततेसाठी उत्तराची प्रक्रिया सुरू केली नाही. कृपया शांत जागी पुन्हा बोला."
+                    if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
+                        // Unknown speakers can talk normally. This path never
+                        // starts Accessibility or grants the 2-minute owner session.
+                        updateNotification("आवाज मालकाशी जुळला नाही • सामान्य संभाषण")
+                        JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                            handler.post {
+                                commandInProgress = false
+                                if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
+                                    !callInProgress && !isPhoneCallActiveNow()) scheduleRestart(900L)
+                            }
+                        }
                     } else {
-                        "Sir, आवाज पडताळता आला नाही. कारण: ${message.take(150)} कृपया पुन्हा प्रयत्न करा."
-                    }
-                    broadcastVoiceState(STATE_ANSWERED, notice)
-                    updateNotification("आवाज पडताळणी अयशस्वी • पुन्हा बोला")
-                    speakCloudNotice(notice, "jarvis-conversation-owner-rejected") {
-                        commandInProgress = false
-                        scheduleRestart(900L)
+                        val notice = "आवाज मालकाशी जुळला नाही. सुरक्षिततेसाठी फोनवरील कमांड केली जाणार नाही."
+                        broadcastVoiceState(STATE_ANSWERED, notice)
+                        updateNotification("आवाज जुळला नाही • फोन नियंत्रण बंद")
+                        speakCloudNotice(notice, "jarvis-conversation-owner-rejected") {
+                            commandInProgress = false
+                            scheduleRestart(900L)
+                        }
                     }
                     return@post
                 }
@@ -834,15 +853,20 @@ class JarvisWakeWordService : Service() {
                             broadcastVoiceState(STATE_LISTENING, "आवाजाची ओळख पटली. आता तुमचा प्रश्न विचारा.")
                             beginRecognition()
                         } else {
+                            // A non-owner may still use JARVIS for ordinary chat.
+                            // No owner session is created, so phone actions remain gated.
+                            ownerSessionVerifiedUntilMs = 0L
                             commandInProgress = false
                             val notice = if (message.contains("जुळला नाही")) {
-                                "माफ करा Sir, आवाज जुळला नाही. कृपया शांत जागी पुन्हा संभाषण सुरू करा."
+                                "आवाज मालकाशी जुळला नाही. सामान्य संभाषण सुरू आहे; फोनवरील नियंत्रण बंद आहे."
                             } else {
-                                "Sir, आवाज पडताळता आला नाही. कारण: ${message.take(150)}"
+                                "आवाज पडताळता आला नाही. सामान्य संभाषण सुरू आहे; फोनवरील नियंत्रण बंद आहे."
                             }
-                            broadcastVoiceState(STATE_ANSWERED, notice)
-                            updateNotification("आवाज पडताळणी अयशस्वी • पुन्हा प्रयत्न करा")
-                            speakCloudNotice(notice, "jarvis-manual-owner-verification-failed")
+                            broadcastVoiceState(STATE_LISTENING, notice)
+                            updateNotification("सामान्य संभाषण • फोन नियंत्रण बंद")
+                            speakCloudNotice(notice, "jarvis-manual-owner-verification-failed") {
+                                beginRecognition()
+                            }
                         }
                     }
                 }
