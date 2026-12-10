@@ -1,6 +1,7 @@
 package com.jarvis.ai
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -45,6 +46,10 @@ object JarvisVoiceBrain {
                     "en-IN" -> "Sorry Sir, I could not get an answer from Gemini just now. Please try again."
                     else -> "माफ करा Sir, आत्ता Gemini कडून उत्तर मिळाले नाही. कृपया पुन्हा विचारा."
                 }
+                // Keep the dashboard transcript in sync with the spoken answer.
+                app.sendBroadcast(Intent(JarvisWakeWordService.ACTION_VOICE_STATE).setPackage(app.packageName)
+                    .putExtra(JarvisWakeWordService.EXTRA_VOICE_STATE, JarvisWakeWordService.STATE_ANSWERED)
+                    .putExtra(JarvisWakeWordService.EXTRA_PARTIAL_TEXT, reply))
                 speak(app, reply, language, onFinished)
             }
         }
