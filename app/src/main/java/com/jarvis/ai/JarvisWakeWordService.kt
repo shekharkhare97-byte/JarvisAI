@@ -825,10 +825,16 @@ class JarvisWakeWordService : Service() {
      */
     private fun beginManualConversationOwnerVerification() {
         if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            val notice = "Sir, आधी Settings मधून तुमचा आवाज नोंदवा. त्यानंतरच संभाषण सुरू करता येईल."
-            broadcastVoiceState(STATE_ANSWERED, notice)
-            updateNotification("आवाज नोंदणी आवश्यक • Settings उघडा")
-            speakCloudNotice(notice, "jarvis-manual-owner-profile-missing")
+            // No enrolled owner yet: keep ordinary conversation available,
+            // but leave the owner session unset so all phone actions stay locked.
+            ownerSessionVerifiedUntilMs = 0L
+            commandInProgress = false
+            val notice = "मालकाचा आवाज अजून नोंदवलेला नाही. सामान्य संभाषण सुरू आहे; फोनवरील नियंत्रण बंद आहे."
+            broadcastVoiceState(STATE_LISTENING, notice)
+            updateNotification("सामान्य संभाषण • फोन नियंत्रण बंद")
+            speakCloudNotice(notice, "jarvis-manual-owner-profile-missing") {
+                beginRecognition()
+            }
             return
         }
         commandInProgress = true
