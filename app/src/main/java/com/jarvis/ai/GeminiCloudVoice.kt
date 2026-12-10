@@ -164,10 +164,10 @@ object GeminiCloudVoice {
                     } catch (_: Exception) {
                         stopPlayerOnly()
                         ready.delete()
-                        onUnavailable()
+                        onUnavailable("ऑडिओ फोनवर सुरू करता आला नाही.")
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 file?.delete()
                 main.post { if (requestId == sequence.get()) onUnavailable(e.message ?: "Gemini आवाज तयार करता आला नाही.") }
             }
