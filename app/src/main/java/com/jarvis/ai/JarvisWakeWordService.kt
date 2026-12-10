@@ -689,17 +689,9 @@ class JarvisWakeWordService : Service() {
         recognizer = null
         listening = false
         broadcastVoiceState(STATE_PROCESSING, spoken)
-        if (manualConversationAuthorized) {
-            updateNotification("तुमची Mic कमांड मिळाली • काम सुरू")
-            val started = PhoneAccessibilityService.startAgent(spoken)
-            if (!started) {
-                speakCloudNotice("फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा. Settings मध्ये Accessibility Allow करा.", "jarvis-accessibility-required") {
-                    commandInProgress = false
-                    scheduleRestart(700L)
-                }
-            }
-            return
-        }
+        // Manual start only authorizes the user to start the microphone session.
+        // It must never bypass speaker verification: every spoken command is checked
+        // against the enrolled owner profile before it can trigger an action.
         updateNotification("मालकाचा आवाज तपासत आहे • संभाषण सुरक्षित")
         verifyConversationOwnerAndStart(spoken)
     }
