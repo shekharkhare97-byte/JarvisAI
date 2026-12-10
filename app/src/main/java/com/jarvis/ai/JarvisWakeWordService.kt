@@ -723,6 +723,8 @@ class JarvisWakeWordService : Service() {
      */
     private fun verifyConversationOwnerAndStart(spoken: String) {
         if (!JarvisSpeakerIdentity.hasProfile(this)) {
+            // A missing owner profile must always revoke any stale verification window.
+            ownerSessionVerifiedUntilMs = 0L
             if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
                 // No owner profile: allow ordinary conversation, but never grant
                 // an owner session or route this speech to phone automation.
