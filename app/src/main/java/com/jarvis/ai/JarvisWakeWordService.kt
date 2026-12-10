@@ -704,8 +704,11 @@ class JarvisWakeWordService : Service() {
      */
     private fun verifyConversationOwnerAndStart(spoken: String) {
         if (!JarvisSpeakerIdentity.hasProfile(this)) {
+            val notice = "Sir, आधी Settings मधून तुमचा आवाज नोंदवा. आवाजाची नोंदणी होईपर्यंत मी प्रश्नांची उत्तरे किंवा फोनवरील कमांड सुरू करू शकत नाही."
+            broadcastVoiceState(STATE_ANSWERED, notice)
+            updateNotification("आवाज नोंदणी आवश्यक • Settings उघडा")
             speakCloudNotice(
-                "सर, आधी Settings मधून तुमचा आवाज नोंदवा. तोपर्यंत मी संभाषणातील कमांड चालवणार नाही.",
+                notice,
                 "jarvis-conversation-no-owner-profile"
             ) {
                 commandInProgress = false
@@ -729,12 +732,13 @@ class JarvisWakeWordService : Service() {
                 }
 
                 if (!accepted) {
-                    updateNotification("आवाज जुळला नाही • कमांड नाकारली")
                     val notice = if (message.contains("जुळला नाही")) {
-                        "माफ करा सर, आवाज जुळला नाही. ही कमांड चालवली नाही."
+                        "माफ करा Sir, आवाज जुळला नाही. तुमचा प्रश्न ऐकला आहे, पण सुरक्षिततेसाठी उत्तराची प्रक्रिया सुरू केली नाही. कृपया शांत जागी पुन्हा बोला."
                     } else {
-                        "माफ करा सर, आवाज पडताळता आला नाही. कमांड चालवली नाही; कृपया पुन्हा बोला."
+                        "Sir, आवाज पडताळता आला नाही. कारण: ${message.take(150)} कृपया पुन्हा प्रयत्न करा."
                     }
+                    broadcastVoiceState(STATE_ANSWERED, notice)
+                    updateNotification("आवाज पडताळणी अयशस्वी • पुन्हा बोला")
                     speakCloudNotice(notice, "jarvis-conversation-owner-rejected") {
                         commandInProgress = false
                         scheduleRestart(900L)
