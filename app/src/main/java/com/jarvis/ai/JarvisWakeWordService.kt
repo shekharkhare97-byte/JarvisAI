@@ -41,6 +41,7 @@ class JarvisWakeWordService : Service() {
         const val EXTRA_VOICE_ERROR = "voice_error"
         const val STATE_LISTENING = "listening"
         const val STATE_PROCESSING = "processing"
+        const val STATE_ANSWERED = "answered"
         const val STATE_STOPPED = "stopped"
         const val STATE_RETRYING = "retrying"
         private const val CHANNEL_ID = "jarvis_wake_word"
