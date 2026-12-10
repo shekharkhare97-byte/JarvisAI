@@ -2688,11 +2688,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
-                if (wasRunning) {
-                    try { startService(Intent(this, JarvisWakeWordService::class.java).setAction(JarvisWakeWordService.ACTION_PAUSE_FOR_IDENTITY)) } catch (_: Exception) {}
-                }
-                dialog.setMessage("तयार व्हा... पहिली आवाज नोंद सुरू होत आहे.")
-                JarvisSpeakerIdentity.enroll(
+                val startEnrollment: () -> Unit = {
+                    dialog.setMessage("तयार व्हा... पहिली आवाज नोंद सुरू होत आहे.")
+                    JarvisSpeakerIdentity.enroll(
                     this,
                     progress = { message -> runOnUiThread { if (dialog.isShowing) dialog.setMessage(message) } },
                     completion = { ok, message ->
@@ -2712,7 +2710,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             log(if (ok) "Owner speaker profile enrolled and encrypted locally" else "Owner speaker enrollment failed: $message")
                         }
                     }
-                )
+                    )
+                }
+                if (wasRunning) {
+                    // Let the foreground recognizer process ACTION_PAUSE and destroy
+                    // its SpeechRecognizer before AudioRecord opens the same microphone.
+                    try { startService(Intent(this, JarvisWakeWordService::class.java).setAction(JarvisWakeWordService.ACTION_PAUSE_FOR_IDENTITY)) } catch (_: Exception) {}
+                    window.decorView.postDelayed({ startEnrollment() }, 650L)
+                } else {
+                    startEnrollment()
+                }
             }
         }
         dialog.show()
@@ -2742,7 +2749,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             .create()
         dialog.setOnShowListener {
-            JarvisSpeakerIdentity.verify(this) { ok, message ->
+            val startVerification = {
+                JarvisSpeakerIdentity.verify(this) { ok, message ->
                 runOnUiThread {
                     if (dialog.isShowing) dialog.dismiss()
                     if (wasRunning) startService(Intent(this, JarvisWakeWordService::class.java).setAction(JarvisWakeWordService.ACTION_RESUME_AFTER_IDENTITY))
@@ -2752,6 +2760,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         .setPositiveButton("ठीक आहे", null)
                         .show()
                 }
+                }
+            }
+            if (wasRunning) {
+                // Pause the background recognizer before the one-shot owner check.
+                window.decorView.postDelayed({ startVerification() }, 650L)
+            } else {
+                startVerification()
             }
         }
         dialog.show()
