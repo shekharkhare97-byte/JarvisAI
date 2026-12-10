@@ -1176,12 +1176,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (granted) speak("संपर्क परवानगी मिळाली.")
         }
         if (requestCode == 7108) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showSpeakerEnrollment()
-            else Toast.makeText(this, "Voice enrollment साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                speak("Sir, Microphone परवानगी मिळाली. आता तुमचा आवाज नोंदवूया.")
+                showSpeakerEnrollment()
+            } else {
+                val message = "Sir, आवाज नोंदवण्यासाठी Microphone परवानगी आवश्यक आहे. Settings मध्ये JARVIS Microphone Allow करा."
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                aiResponse.text = message
+                speak(message)
+            }
         }
         if (requestCode == 7109) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) testSpeakerIdentity()
-            else Toast.makeText(this, "Voice verification साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                speak("Sir, Microphone परवानगी मिळाली. आता आवाज पडताळते.")
+                testSpeakerIdentity()
+            } else {
+                val message = "Sir, आवाज पडताळण्यासाठी Microphone परवानगी मिळाली नाही."
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                aiResponse.text = message
+                speak(message)
+            }
         }
         if (requestCode == 7103) {
             val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -1199,8 +1213,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     "Hey JARVIS सुरू केले. आता Microphone foreground notification दिसेल."
                 }
                 Toast.makeText(this, startedMessage, Toast.LENGTH_LONG).show()
+                speak(if (conversationMode) "Sir, Microphone परवानगी मिळाली. Conversation Mode सुरू करत आहे." else "Sir, Microphone परवानगी मिळाली. Hey JARVIS सुरू करत आहे.")
+                status.text = "MICROPHONE • ALLOWED"
             } else {
-                Toast.makeText(this, "Hey JARVIS साठी Microphone permission आवश्यक आहे.", Toast.LENGTH_LONG).show()
+                val denied = "Sir, Microphone परवानगी मिळाली नाही. Android Settings मधून JARVIS साठी Microphone Allow करा."
+                Toast.makeText(this, denied, Toast.LENGTH_LONG).show()
+                status.text = "MICROPHONE • DENIED"
+                aiResponse.text = denied
+                speak(denied)
             }
         }
         if (requestCode == 91) {
@@ -2655,6 +2675,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                                 .setMessage(message + if (ok) "\n\nआता Hey JARVIS नंतर आवाज पडताळला जाईल. TV किंवा इतर आवाजावर पूर्ण संरक्षणाची हमी नाही; फोनवर चाचणी आवश्यक आहे." else "")
                                 .setPositiveButton("ठीक आहे", null)
                                 .show()
+                            aiResponse.text = if (ok) "J.A.R.V.I.S • आवाज नोंद पूर्ण\n\n$message" else "J.A.R.V.I.S • आवाज नोंद अयशस्वी\n\n$message"
+                            status.text = if (ok) "VOICE PROFILE • SAVED" else "VOICE PROFILE • FAILED"
+                            speak(if (ok) "Sir, तुमचा आवाज सुरक्षितपणे नोंदवला आहे." else "Sir, आवाज नोंदवता आला नाही. $message")
                             log(if (ok) "Owner speaker profile enrolled and encrypted locally" else "Owner speaker enrollment failed: $message")
                         }
                     }
