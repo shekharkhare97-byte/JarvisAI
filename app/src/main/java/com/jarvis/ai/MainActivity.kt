@@ -225,7 +225,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         intent.action = null
         intent.removeExtra("sensitive_command")
         if (goal.isBlank()) return
-        requestVoiceEnrollmentPin {
+        requestOwnerPin {
             sensitiveCommandPinAuthorized = true
             runCommand(goal)
         }
@@ -1324,7 +1324,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val q = raw.trim()
         if (q.isEmpty()) { Toast.makeText(this, "कमांड टाइप करा किंवा बोला.", Toast.LENGTH_SHORT).show(); return }
         if (PhoneAccessibilityService.isAgentCommand(q) && !sensitiveCommandPinAuthorized) {
-            requestVoiceEnrollmentPin {
+            requestOwnerPin {
                 sensitiveCommandPinAuthorized = true
                 runCommand(q)
             }
@@ -2705,7 +2705,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         dialog.show()
     }
 
-    private fun requestVoiceEnrollmentPin(onAuthorized: () -> Unit) {
+    private fun requestOwnerPin(onAuthorized: () -> Unit) {
         val pinPrefs = getSharedPreferences("jarvis_voice_enrollment_security", MODE_PRIVATE)
         val savedSalt = pinPrefs.getString("pin_salt", null)
         val savedHash = pinPrefs.getString("pin_hash", null)
@@ -2846,7 +2846,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     1 -> requestWakeWordPermissionIfNeeded()
                     2 -> try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
                     3 -> if (!microphone) requestWakeWordPermissionIfNeeded() else startVoiceServiceWithCallSafetyPrompt()
-                    4 -> requestVoiceEnrollmentPin { Toast.makeText(this, "४ अंकी PIN सुरक्षितपणे सेट / पडताळला आहे.", Toast.LENGTH_LONG).show() }
+                    4 -> requestOwnerPin { Toast.makeText(this, "४ अंकी PIN सुरक्षितपणे सेट / पडताळला आहे.", Toast.LENGTH_LONG).show() }
                     5 -> openTextToSpeechSettings()
                     6 -> try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) { showNotificationCenter() }
                     7 -> configureMessageAnnouncements()
