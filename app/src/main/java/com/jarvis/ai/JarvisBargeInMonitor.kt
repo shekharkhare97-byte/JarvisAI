@@ -22,7 +22,6 @@ internal class JarvisBargeInMonitor(
     context: Context,
     private val onVoiceDetected: () -> Unit
 ) {
-    private val appContext = context.applicationContext
     private val running = AtomicBoolean(false)
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var aec: AcousticEchoCanceler? = null
@@ -132,6 +131,7 @@ internal class JarvisBargeInMonitor(
         releaseAudio()
     }
 
+    @Synchronized
     private fun releaseAudio() {
         val audio = recorder
         recorder = null
