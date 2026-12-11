@@ -66,6 +66,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     @Volatile private var continuousVoiceMode = false
     private var voiceLanguage = "mr-IN"
     private var pendingTorchOn: Boolean? = null
+    @Volatile private var sensitiveCommandPinAuthorized = false
     private var pendingMemoryBackupPayload: String? = null
     private var orbRing: View? = null
     private var orbCore: TextView? = null
@@ -225,15 +226,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         intent.removeExtra("sensitive_command")
         if (goal.isBlank()) return
         requestVoiceEnrollmentPin {
-            val started = PhoneAccessibilityService.startAgent(goal)
-            if (started) {
-                aiResponse.text = "J.A.R.V.I.S • PIN पडताळला\n\nकाम सुरू करत आहे: $goal"
-                speak("PIN बरोबर आहे सर. काम सुरू करते.")
-            } else {
-                val message = "फोन नियंत्रण सेवा उपलब्ध नाही. Accessibility सुरू आहे का ते तपासा."
-                aiResponse.text = message
-                speak(message)
-            }
+            sensitiveCommandPinAuthorized = true
+            runCommand(goal)
         }
     }
 
@@ -1329,6 +1323,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun runCommand(raw: String) {
         val q = raw.trim()
         if (q.isEmpty()) { Toast.makeText(this, "कमांड टाइप करा किंवा बोला.", Toast.LENGTH_SHORT).show(); return }
+        if (PhoneAccessibilityService.isAgentCommand(q) && !sensitiveCommandPinAuthorized) {
+            requestVoiceEnrollmentPin {
+                sensitiveCommandPinAuthorized = true
+                runCommand(q)
+            }
+            return
+        }
+        if (sensitiveCommandPinAuthorized) sensitiveCommandPinAuthorized = false
         val s = q.lowercase(Locale.ROOT)
         status.text = "COMMAND RECEIVED  •  PROCESSING"
         log("Command received: $q")
