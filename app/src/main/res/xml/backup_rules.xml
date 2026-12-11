@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Back up only the portable encrypted speaker profile and the owner's PIN verifier. -->
+    <include domain="sharedpref" path="jarvis_voice_backup.xml" />
+    <include domain="sharedpref" path="jarvis_voice_enrollment_security.xml" />
+</full-backup-content>
