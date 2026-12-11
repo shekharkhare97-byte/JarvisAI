@@ -452,8 +452,11 @@ class JarvisWakeWordService : Service() {
             return
         }
         try {
-            recognizer?.destroy()
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            // Reuse the recognizer across idle wake-word turns. Recreating it on
+            // every short pause needlessly tears down the Android audio session.
+            if (recognizer == null) {
+                recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            }
             recognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
                     // Provider readiness alone is not a successful recognition.
@@ -462,8 +465,10 @@ class JarvisWakeWordService : Service() {
                     broadcastVoiceState(STATE_LISTENING)
                 }
                 override fun onBeginningOfSpeech() {
-                    // Hands-free speech recognition must yield audio focus to the owner immediately.
+                    // Barge-in: if capture is active and the owner starts speaking,
+                    // stop any local/cloud speech immediately instead of talking over them.
                     GeminiCloudVoice.stop()
+                    try { fallbackTts?.stop() } catch (_: Exception) {}
                     broadcastVoiceState(STATE_LISTENING)
                 }
                 override fun onRmsChanged(rmsdB: Float) {}
