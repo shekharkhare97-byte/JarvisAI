@@ -190,8 +190,7 @@ class JarvisWakeWordService : Service() {
     }
 
     private fun startBargeInMonitor() {
-        if (!isConversationMode() || !commandInProgress || callInProgress) return
-        stopBargeInMonitor()
+        if (!isConversationMode() || !commandInProgress || callInProgress || bargeInMonitor != null) return
         val monitor = JarvisBargeInMonitor(this) { onBargeInDetected() }
         if (monitor.start()) bargeInMonitor = monitor
     }
@@ -228,6 +227,7 @@ class JarvisWakeWordService : Service() {
                 notifySpeechPlaybackStopped()
                 onFinished?.invoke()
             },
+            onSynthesisStarted = { notifySpeechPlaybackStarted() },
             onPlaybackStarted = { notifySpeechPlaybackStarted() },
             onUnavailable = {
                 notifySpeechPlaybackStopped()
