@@ -21,6 +21,23 @@ object JarvisVoiceBrain {
     private const val ENDPOINT = "https://jarvis-ai.shekharkhare97.workers.dev/api/chat"
     private val executor = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    // Reuse one local TTS engine instead of creating an engine for every fallback reply.
+    @Volatile private var fallbackEngine: TextToSpeech? = null
+    @Volatile private var fallbackReady = false
+    @Volatile private var pendingFallback: Pair<String, () -> Unit>? = null
+    @Volatile private var activeSpeechStop: (() -> Unit)? = null
+
+    /** Stop both cloud playback and the local fallback voice immediately. */
+    fun stopSpeaking() {
+        GeminiCloudVoice.stop()
+        main.post {
+            try { fallbackEngine?.stop() } catch (_: Exception) {}
+            pendingFallback = null
+            val finish = activeSpeechStop
+            activeSpeechStop = null
+            finish?.invoke()
+        }
+    }
 
     fun answer(context: Context, question: String, onFinished: () -> Unit) {
         val app = context.applicationContext
@@ -121,20 +138,24 @@ object JarvisVoiceBrain {
 
     private fun speak(context: Context, text: String, language: String, onFinished: () -> Unit) {
         val done = AtomicBoolean(false)
-        fun finish() { if (done.compareAndSet(false, true)) main.post { onFinished() } }
+        fun finish() {
+            if (done.compareAndSet(false, true)) main.post {
+                activeSpeechStop = null
+                onFinished()
+            }
+        }
+        activeSpeechStop = { finish() }
         GeminiCloudVoice.speak(context, text, language,
             onComplete = { finish() },
             onUnavailable = {
                 try {
-                    lateinit var engine: TextToSpeech
-                    engine = TextToSpeech(context) { status ->
-                        if (status != TextToSpeech.SUCCESS) { finish(); return@TextToSpeech }
+                    val requested = when (language) {
+                        "hi-IN" -> Locale("hi", "IN")
+                        "en-IN" -> Locale("en", "IN")
+                        else -> Locale("mr", "IN")
+                    }
+                    fun speakFallback(engine: TextToSpeech) {
                         try {
-                            val requested = when (language) {
-                                "hi-IN" -> Locale("hi", "IN")
-                                "en-IN" -> Locale("en", "IN")
-                                else -> Locale("mr", "IN")
-                            }
                             val locale = if (engine.isLanguageAvailable(requested) >= TextToSpeech.LANG_AVAILABLE) requested else Locale("en", "IN")
                             engine.language = locale
                             engine.setSpeechRate(0.96f)
@@ -149,6 +170,25 @@ object JarvisVoiceBrain {
                             })
                             if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) finish()
                         } catch (_: Exception) { finish() }
+                    }
+                    val readyEngine = fallbackEngine
+                    if (readyEngine != null && fallbackReady) {
+                        speakFallback(readyEngine)
+                    } else {
+                        pendingFallback = text to { finish() }
+                        if (fallbackEngine == null) {
+                            fallbackEngine = TextToSpeech(context.applicationContext) { status ->
+                                main.post {
+                                    fallbackReady = status == TextToSpeech.SUCCESS
+                                    val pending = pendingFallback
+                                    pendingFallback = null
+                                    val engine = fallbackEngine
+                                    if (fallbackReady && pending != null && engine != null && !done.get()) {
+                                        speakFallback(engine)
+                                    } else if (!fallbackReady) finish()
+                                }
+                            }
+                        }
                     }
                 } catch (_: Exception) { finish() }
             })
