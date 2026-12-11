@@ -1116,15 +1116,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         val hasInternet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         val bandwidthKbps = caps?.linkDownstreamBandwidthKbps ?: 0
         val connectionLabel = when {
-            !hasInternet -> "Offline"
-            caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
-            caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile"
-            else -> "Online"
+            caps == null -> "No network"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
+            else -> "Network"
         }
-        val slowHint = if (hasInternet && bandwidthKbps in 1..999) " • SLOW" else ""
-        network.text = connectionLabel + slowHint
+        network.text = when {
+            caps == null -> "No network"
+            !hasInternet -> "$connectionLabel • Offline"
+            !validated && connectionLabel == "Mobile" -> "Mobile • Data/Internet unavailable"
+            !validated -> "$connectionLabel • No internet"
+            bandwidthKbps in 1..999 -> "$connectionLabel • Slow"
+            bandwidthKbps >= 1000 -> "$connectionLabel • Connected"
+            else -> "$connectionLabel • Online"
+        }
 
         val enabledServices = android.provider.Settings.Secure.getString(
             contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
@@ -2655,7 +2663,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 try {
                     GeminiApiKeyVault.save(this, value)
                     dialog.dismiss()
-                    Toast.makeText(this, "Gemini API Key सुरक्षितपणे सेव्ह झाली. पुढील प्रश्नात Worker अयशस्वी झाल्यास थेट Gemini fallback वापरला जाईल.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Gemini API Key सुरक्षितपणे सेव्ह झाली. पुढील AI प्रश्नात ही Key HTTPS द्वारे सुरक्षितपणे वापरली जाईल.", Toast.LENGTH_LONG).show()
                     log("Encrypted Gemini API key saved on device")
                 } catch (e: Exception) {
                     field.error = "Key सुरक्षितपणे सेव्ह करता आली नाही"
