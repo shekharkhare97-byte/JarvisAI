@@ -1946,6 +1946,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "sms", "संदेश पाठव", "मेसेज पाठव", "मेसेज लिह", "contact", "contacts", "नंबर सेव्ह", "नावाने सेव्ह",
                 "camera", "कॅमेरा", "photo", "फोटो काढ", "settings", "सेटिंग", "wifi", "wi-fi", "bluetooth", "ब्लूटूथ",
                 "flashlight", "torch", "टॉर्च", "volume", "brightness", "location", "gps",
+                "lock", "unlock", "screen off", "screen lock", "फोन लॉक", "लॉक कर", "अनलॉक", "लॉक स्क्रीन",
                 "काढून टाक", "इन्स्टॉल", "स्थापित करा",
                 // App edits, coding, repository and build requests are owner-only agent work.
                 "app madhe", "app मध्ये", "ॲपमध्ये", "change app", "modify app", "update app",
