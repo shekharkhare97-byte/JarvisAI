@@ -336,6 +336,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
      * Special Settings access (Accessibility / Notification Listener) is explained separately.
      */
     private fun requestCorePermissionsAtStartup() {
+        val prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+        // Do not repeatedly interrupt every app launch if the user declined a permission.
+        // They can still grant it later from Android Settings or when a feature needs it.
+        if (prefs.getBoolean("core_permissions_prompted", false)) {
+            resumeWakeWordIfConfigured()
+            return
+        }
         val requested = mutableListOf(
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.READ_PHONE_STATE,
@@ -349,6 +356,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val missing = requested.distinct().filter {
             checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
+        prefs.edit().putBoolean("core_permissions_prompted", true).apply()
         if (missing.isNotEmpty()) {
             requestPermissions(missing.toTypedArray(), 7110)
         } else {
