@@ -182,6 +182,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         requestCorePermissionsAtStartup()
         handleWakeWordIntent(intent)
+        handleSensitiveCommandIntent(intent)
         updateDeviceStatus()
         // Restore the missing first-run setup guidance. Keep prompting only for
         // setup items that are still incomplete; never silently hide API/phone setup.
@@ -215,6 +216,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         intent.removeExtra("com.jarvis.ai.action.OPEN_CAMERA_SCAN")
         // Wait until the dashboard views are attached before presenting the camera/gallery chooser.
         window.decorView.post { openPhotoForScan() }
+    }
+
+    private fun handleSensitiveCommandIntent(intent: Intent?) {
+        if (intent?.action != "com.jarvis.ai.ACTION_SENSITIVE_COMMAND") return
+        val goal = intent.getStringExtra("sensitive_command").orEmpty().trim()
+        intent.action = null
+        intent.removeExtra("sensitive_command")
+        if (goal.isBlank()) return
+        requestVoiceEnrollmentPin {
+            val started = PhoneAccessibilityService.startAgent(goal)
+            if (started) {
+                aiResponse.text = "J.A.R.V.I.S • PIN पडताळला\n\nकाम सुरू करत आहे: $goal"
+                speak("PIN बरोबर आहे सर. काम सुरू करते.")
+            } else {
+                val message = "फोन नियंत्रण सेवा उपलब्ध नाही. Accessibility सुरू आहे का ते तपासा."
+                aiResponse.text = message
+                speak(message)
+            }
+        }
     }
 
     private fun handleWakeWordIntent(intent: Intent?) {
@@ -306,6 +326,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         setIntent(intent)
         handleWakeWordIntent(intent)
         handleAssistantActionIntent(intent)
+        handleSensitiveCommandIntent(intent)
     }
 
     private fun resumeWakeWordIfConfigured() {
@@ -753,7 +774,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(sectionTitle(ui("सुरक्षा","सुरक्षा","SECURITY"), ui("मालकाची ओळख आणि संवेदनशील कृती","मालिक की पहचान और सुरक्षित काम","Owner identity and protected actions")))
         val securityCard = panelCard()
         securityCard.addView(label("◈  " + ui("OWNER VOICE PROTECTION","मालिक की आवाज़ सुरक्षा","OWNER VOICE PROTECTION"), 12, mint, true))
-        securityCard.addView(label(ui("मालकाचा आवाज ओळखल्यावरच फोन-कंट्रोलची परवानगी. संवेदनशील कृतींसाठी PIN / पुष्टी आवश्यक.","मालिक की आवाज़ पहचानने पर ही फोन नियंत्रण। संवेदनशील कामों के लिए PIN / पुष्टि ज़रूरी।","Phone controls are restricted to the verified owner. Sensitive actions require PIN or confirmation."), 12, muted).apply {
+        securityCard.addView(label(ui("सामान्य कामांसाठी PIN नाही; विशेष फोन-कृतींसाठी ४ अंकी PIN आवश्यक.","मालिक की आवाज़ पहचानने पर ही फोन नियंत्रण। संवेदनशील कामों के लिए PIN / पुष्टि ज़रूरी।","सामान्य कामांसाठी PIN लागत नाही. फोनमधील विशेष कृतींसाठी ४ अंकी PIN आवश्यक आहे."), 12, muted).apply {
             setPadding(0, dp(9), 0, dp(12))
         })
         val securityButton = TextView(this).apply {
@@ -2749,7 +2770,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         if (savedSalt.isNullOrBlank() || savedHash.isNullOrBlank()) {
-            promptPin("Voice Enrollment PIN तयार करा", "तुमचा आवाज नोंदवण्यासाठी आधी ४ अंकी गुप्त PIN तयार करा. हा PIN कोणालाही सांगू नका.") { first ->
+            promptPin("JARVIS मालकाचा PIN तयार करा", "विशेष कामांचे संरक्षण करण्यासाठी ४ अंकी गुप्त PIN तयार करा. हा PIN कोणालाही सांगू नका.") { first ->
                 promptPin("PIN पुन्हा टाका", "खात्रीसाठी तोच ४ अंकी PIN पुन्हा टाका.") { second ->
                     if (first != second) {
                         Toast.makeText(this, "PIN जुळला नाही. पुन्हा प्रयत्न करा.", Toast.LENGTH_LONG).show()
@@ -2765,15 +2786,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         } else {
-            promptPin("मालकाचा PIN आवश्यक", "आवाज नोंदणी सुरू करण्यासाठी तुमचा ४ अंकी PIN टाका.") { entered ->
+            promptPin("मालकाचा PIN आवश्यक", "हे विशेष काम करण्यासाठी तुमचा ४ अंकी PIN टाका.") { entered ->
                 try {
                     val salt = android.util.Base64.decode(savedSalt, android.util.Base64.NO_WRAP)
                     val expected = android.util.Base64.decode(savedHash, android.util.Base64.NO_WRAP)
                     val actual = hashPin(entered, salt)
                     if (java.security.MessageDigest.isEqual(expected, actual)) onAuthorized()
-                    else Toast.makeText(this, "PIN चुकीचा आहे. आवाज नोंदणी बंद ठेवली आहे.", Toast.LENGTH_LONG).show()
+                    else Toast.makeText(this, "PIN चुकीचा आहे. विशेष काम बंद ठेवले आहे.", Toast.LENGTH_LONG).show()
                 } catch (_: Exception) {
-                    Toast.makeText(this, "PIN तपासता आला नाही. सुरक्षिततेसाठी आवाज नोंदणी बंद आहे.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "PIN तपासता आला नाही. सुरक्षिततेसाठी विशेष काम बंद ठेवले आहे.", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -3071,7 +3092,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             row(microphone, tr("Microphone परवानगी: ", "माइक्रोफ़ोन अनुमति: ", "Microphone permission: "), if (microphone) tr("मिळाली","मिली","Granted") else tr("बाकी","बाकी","Missing")),
             row(speechAvailable, tr("Speech Recognition: ", "Speech Recognition: ", "Speech recognition: "), if (speechAvailable) tr("उपलब्ध","उपलब्ध","Available") else tr("उपलब्ध नाही","उपलब्ध नहीं","Unavailable")),
             row(voiceRunning, tr("Hey JARVIS सेवा: ", "Hey JARVIS सेवा: ", "Hey JARVIS service: "), if (voiceRunning) tr("चालू","चालू","Running") else tr("बंद","बंद","Stopped")),
-            row(speakerProfileReady, tr("माझा आवाज प्रोफाइल: ", "मेरी आवाज़ प्रोफ़ाइल: ", "Owner voice profile: "), if (speakerProfileReady) tr("नोंदवले आहे","दर्ज है","Enrolled") else tr("नोंदणी बाकी","दर्ज नहीं","Not enrolled")),
+            row(getSharedPreferences("jarvis_voice_enrollment_security", MODE_PRIVATE).contains("pin_hash"), tr("४ अंकी PIN: ", "४ अंकी PIN: ", "4-digit PIN: "), if (getSharedPreferences("jarvis_voice_enrollment_security", MODE_PRIVATE).contains("pin_hash")) tr("सुरू","चालू","Enabled") else tr("पहिल्या विशेष कामावेळी तयार होईल","पहले विशेष काम पर बनेगा","Set on first protected action")),
             row(ttsReady, tr("नैसर्गिक आवाज / Voice Pack: ", "आवाज़ / Voice Pack: ", "TTS voice pack: "), if (ttsReady) tr("भाषेसाठी उपलब्ध","भाषा के लिए उपलब्ध","Available for language") else tr("तपासा / इन्स्टॉल करा","जाँचें / इंस्टॉल करें","Check / install")),
             row(notificationAccess, "Notification Access: ", if (notificationAccess) tr("चालू","चालू","Enabled") else tr("परवानगी बाकी","अनुमति बाकी","Permission needed")),
             row(announceEnabled, tr("SMS / WhatsApp वाचन: ", "SMS / WhatsApp पढ़ना: ", "SMS / WhatsApp read-aloud: "), if (announceEnabled) tr("चालू","चालू","On") else tr("बंद","बंद","Off")),
