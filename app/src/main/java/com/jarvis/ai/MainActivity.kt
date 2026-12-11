@@ -995,7 +995,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         body.addView(text("SECURITY", 14, Color.WHITE, true, Gravity.START))
         accessibilityStatus = text("●  Phone Control: Setup pending", 12, green, true, Gravity.START).apply { setPadding(0, dp(6), 0, dp(4)) }
         body.addView(accessibilityStatus)
-        body.addView(text("PIN for sensitive actions (planned)", 10, muted, false, Gravity.START))
+        body.addView(text("सामान्य कामे मुक्त • विशेष कामांसाठी ४ अंकी PIN", 10, muted, false, Gravity.START))
         card.addView(body, LinearLayout.LayoutParams(0, -1, 1f))
         card.addView(text("🔒", 34, cyan, true, Gravity.CENTER), LinearLayout.LayoutParams(dp(48), -1))
         return card
@@ -2572,19 +2572,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "आवाज़ की भाषा चुनें", "Cloud AI Proxy स्थिति", "Gemini API Key सेट करा", "फ़ोन नियंत्रण / Accessibility", "Hey JARVIS चालू करें (बैकग्राउंड माइक)",
                 "Hey JARVIS बंद करें", "बैकग्राउंड / बैटरी सेटिंग्स", "बैकग्राउंड सेवा बंद करें",
                 "Gemini कनेक्शन जाँचें", "बोलना बंद करें", "सुनना बंद करें", "SMS / WhatsApp संदेश पढ़ें",
-                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "मेरी आवाज़ रिकॉर्ड करें", "एकमेव नैसर्गिक Gemini आवाज़ (Leda)"
+                "Contacts अनुमति दें", "कॉल करने की अनुमति दें", "कॉल सुरक्षा अनुमति", "आवाज़ की जाँच", "सभी फ़ीचर्स की एकीकृत जाँच", "एकमेव नैसर्गिक Gemini आवाज़ (Leda)"
             )
             "en-IN" -> arrayOf(
                 "Voice language", "Cloud AI Proxy status", "Set Gemini API Key", "Phone Control / Accessibility", "Enable Hey JARVIS (background mic)",
                 "Disable Hey JARVIS", "Background / Battery settings", "Stop background service",
                 "Test Gemini connection", "Stop speaking", "Stop listening", "Read SMS / WhatsApp messages aloud",
-                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Record my voice", "Single natural Gemini voice (Leda)"
+                "Grant Contacts permission", "Allow JARVIS to place calls", "Phone call safety permission", "Voice diagnostics", "Full system readiness check", "Single natural Gemini voice (Leda)"
             )
             else -> arrayOf(
                 "आवाजेची भाषा", "Cloud AI Proxy स्थिती", "Gemini API Key सेट करा", "फोन नियंत्रण / Accessibility", "Hey JARVIS सुरू करा (बॅकग्राउंड माइक)",
                 "Hey JARVIS बंद करा", "बॅकग्राउंड / बॅटरी सेटिंग्ज", "बॅकग्राउंड सेवा बंद करा",
                 "Gemini कनेक्शन तपासा", "बोलणे थांबवा", "ऐकणे थांबवा", "SMS / WhatsApp संदेश मोठ्याने वाचा",
-                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "माझा आवाज रेकॉर्ड करा", "एकच नैसर्गिक Gemini आवाज (Leda)"
+                "Contacts परवानगी द्या", "JARVIS ला कॉल करण्याची परवानगी द्या", "कॉल सुरक्षा परवानगी", "आवाज तपासणी", "सर्व फीचर्सची एकत्रित तपासणी", "एकच नैसर्गिक Gemini आवाज (Leda)"
             )
         }
         val settingsTitle = when (voiceLanguage) {
@@ -2623,8 +2623,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     14 -> requestPhoneCallSafetyPermission()
                     15 -> showVoiceDiagnostics()
                     16 -> showSystemReadiness()
-                    17 -> showSpeakerRecording()
-                    18 -> configureGeminiNaturalVoice()
+                    17 -> configureGeminiNaturalVoice()
                 }
                 dialog.dismiss()
             }
@@ -3067,7 +3066,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val speechAvailable = try { SpeechRecognizer.isRecognitionAvailable(this) } catch (_: Exception) { false }
         val voiceRunning = JarvisWakeWordService.isRunning()
-        val speakerProfileReady = JarvisSpeakerIdentity.hasProfile(this)
         val proxyConfigured = geminiProxyEndpoint.startsWith("https://")
         val notificationComponent = android.content.ComponentName(this, JarvisNotificationListener::class.java)
         val notificationAccess = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
@@ -3117,7 +3115,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     1 -> requestWakeWordPermissionIfNeeded()
                     2 -> try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
                     3 -> if (!microphone) requestWakeWordPermissionIfNeeded() else startVoiceServiceWithCallSafetyPrompt()
-                    4 -> if (speakerProfileReady) testSpeakerIdentity() else showSpeakerEnrollment()
+                    4 -> requestVoiceEnrollmentPin { Toast.makeText(this, "४ अंकी PIN सुरक्षितपणे सेट / पडताळला आहे.", Toast.LENGTH_LONG).show() }
                     5 -> openTextToSpeechSettings()
                     6 -> try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) { showNotificationCenter() }
                     7 -> configureMessageAnnouncements()
@@ -3178,7 +3176,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nचुनी गई आवाज़: ${savedVoice ?: "Android default"}")
                 append("\nआवाज़ की स्थिति: $savedVoiceStatus")
                 append("\nसक्रिय आवाज़: $activeVoiceLabel")
-                append("\nवक्ता की पहचान: " + if (speakerProfileReady) "प्रोफ़ाइल दर्ज है; wake phrase के बाद आवाज़ मिलान जाँचा जाएगा। यह पूर्ण सुरक्षा की गारंटी नहीं है।" else "प्रोफ़ाइल दर्ज नहीं है; Settings में अपनी आवाज़ दर्ज करें।")
+                append("\nविशेष फोन-कृती: ४ अंकी PIN आवश्यक; सामान्य संभाषणासाठी PIN नाही.")
                 append("\n\nसमस्या होने पर माइक्रोफ़ोन अनुमति, Google Speech Services और Voice Pack जाँचें।")
             }
             "en-IN" -> buildString {
@@ -3192,7 +3190,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nSelected voice: ${savedVoice ?: "Android default"}")
                 append("\nVoice selection: $savedVoiceStatus")
                 append("\nActive voice: $activeVoiceLabel")
-                append("\nSpeaker identity: " + if (speakerProfileReady) "voice profile enrolled; speaker matching runs after the wake phrase. This is not a security guarantee." else "not enrolled; use Settings to enroll your voice.")
+                append("\nSensitive phone actions require a 4-digit PIN; normal conversation does not.")
                 append("\n\nIf voice fails, check microphone permission, Google Speech Services and the language voice pack.")
             }
             else -> buildString {
@@ -3206,7 +3204,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 append("\nनिवडलेला आवाज: ${savedVoice ?: "Android default"}")
                 append("\nआवाज स्थिती: $savedVoiceStatus")
                 append("\nसध्या वापरलेला आवाज: $activeVoiceLabel")
-                append("\nबोलणाऱ्याची ओळख: " + if (speakerProfileReady) "आवाज प्रोफाइल नोंदवले आहे; wake phrase नंतर आवाज जुळवला जाईल. पूर्ण सुरक्षेची हमी नाही." else "अजून नोंदवलेली नाही; Settings मधून माझा आवाज नोंदवा.")
+                append("\nविशेष फोन-कृतींसाठी ४ अंकी PIN आवश्यक; सामान्य संभाषणासाठी PIN नाही.")
                 append("\n\nआवाज सुरू न झाल्यास मायक्रोफोन परवानगी, Google Speech Services आणि भाषा Voice Pack तपासा.")
             }
         }
