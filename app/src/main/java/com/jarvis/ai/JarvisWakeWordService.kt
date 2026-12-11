@@ -709,26 +709,10 @@ class JarvisWakeWordService : Service() {
         recognizer = null
         listening = false
         broadcastVoiceState(STATE_PROCESSING, spoken)
-        // Ordinary questions are available to every speaker. Owner verification
-        // protects phone actions only; asking for another 3-second voice sample
-        // after every normal question delayed or blocked the chat response.
-        if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
-            updateNotification("प्रश्न समजला • उत्तर तयार करत आहे")
-            JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
-                handler.post {
-                    commandInProgress = false
-                    if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
-                        updateNotification("संभाषण सुरू • बोला")
-                        scheduleRestart(900L)
-                    }
-                }
-            }
-        } else {
-            // Phone actions still require a fresh owner-speaker check and
-            // remain behind the Accessibility/security gates.
-            updateNotification("फोन कमांड • मालकाचा आवाज तपासत आहे")
-            verifyConversationOwnerAndStart(spoken)
-        }
+        // Verify the speaker on every spoken turn. The enrolled owner is greeted
+        // as Boss before the request is handled; unknown speakers retain ordinary chat.
+        updateNotification("आवाजाची ओळख तपासत आहे")
+        verifyConversationOwnerAndStart(spoken)
     }
 
     /**
@@ -807,24 +791,31 @@ class JarvisWakeWordService : Service() {
                 }
 
                 ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
-                updateNotification("मालकाचा आवाज जुळला • कमांड सुरू")
-                if (PhoneAccessibilityService.isAgentCommand(spoken)) {
-                    val started = PhoneAccessibilityService.startAgent(spoken)
-                    if (!started) {
-                        speakCloudNotice("फोनमधील ॲप्स आणि सुविधा नियंत्रित करण्यासाठी Settings मधून JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+                updateNotification("Welcome Boss • कमांड सुरू")
+                speakCloudNotice("Welcome Boss!", "jarvis-owner-turn-greeting") {
+                    handler.post {
+                        if (runningInstance !== this@JarvisWakeWordService || callInProgress || isPhoneCallActiveNow()) {
                             commandInProgress = false
-                            scheduleRestart(700L)
+                            return@post
                         }
-                    }
-                } else {
-                    // Normal questions always use the dedicated chat brain, whether or not Accessibility is enabled.
-                    JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
-                        handler.post {
-                            commandInProgress = false
-                            if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
-                                !callInProgress && !isPhoneCallActiveNow()) {
-                                updateNotification("संभाषण सुरू • बोला")
-                                scheduleRestart(900L)
+                        if (PhoneAccessibilityService.isAgentCommand(spoken)) {
+                            val started = PhoneAccessibilityService.startAgent(spoken)
+                            if (!started) {
+                                speakCloudNotice("फोनमधील ॲप्स आणि सुविधा नियंत्रित करण्यासाठी Settings मधून JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+                                    commandInProgress = false
+                                    scheduleRestart(700L)
+                                }
+                            }
+                        } else {
+                            JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                                handler.post {
+                                    commandInProgress = false
+                                    if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
+                                        !callInProgress && !isPhoneCallActiveNow()) {
+                                        updateNotification("संभाषण सुरू • बोला")
+                                        scheduleRestart(900L)
+                                    }
+                                }
                             }
                         }
                     }
@@ -872,9 +863,11 @@ class JarvisWakeWordService : Service() {
                         if (accepted) {
                             ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
                             commandInProgress = false
-                            updateNotification("आवाज जुळला • संभाषण सुरू")
-                            broadcastVoiceState(STATE_LISTENING, "आवाजाची ओळख पटली. आता तुमचा प्रश्न विचारा.")
-                            beginRecognition()
+                            updateNotification("Welcome Boss • संभाषण सुरू")
+                            broadcastVoiceState(STATE_ANSWERED, "Welcome Boss! आज काय काम करायचे आहे?")
+                            speakCloudNotice("Welcome Boss! आज काय काम करायचे आहे?", "jarvis-manual-owner-welcome") {
+                                beginRecognition()
+                            }
                         } else {
                             // A non-owner may still use JARVIS for ordinary chat.
                             // No owner session is created, so phone actions remain gated.
