@@ -706,10 +706,9 @@ class JarvisWakeWordService : Service() {
         recognizer = null
         listening = false
         broadcastVoiceState(STATE_PROCESSING, spoken)
-        // Verify the speaker on every spoken turn. The enrolled owner is greeted
-        // as Boss before the request is handled; unknown speakers retain ordinary chat.
-        updateNotification("आवाजाची ओळख तपासत आहे")
-        verifyConversationOwnerAndStart(spoken)
+        // Voice identity is intentionally disabled. Normal conversation is open to every speaker;
+        // device-control commands are handed to MainActivity for a 4-digit PIN check.
+        handleRecognizedCommand(spoken)
     }
 
     /**
@@ -717,196 +716,46 @@ class JarvisWakeWordService : Service() {
      * bypass the same owner-speaker gate used by the explicit wake-word flow.
      * Verification records a fresh short sample after the recognizer is released.
      */
-    private fun verifyConversationOwnerAndStart(spoken: String) {
-        if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            ownerSessionVerifiedUntilMs = 0L
-            if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
-                JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
-                    handler.post {
-                        commandInProgress = false
-                        if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
-                            updateNotification("सामान्य संभाषण • फोन नियंत्रण बंद")
-                            scheduleRestart(900L)
-                        }
-                    }
-                }
-            } else {
-                val notice = "मालकाचा आवाज नोंदवलेला नाही. सुरक्षिततेसाठी फोनवरील कमांड बंद आहे."
-                broadcastVoiceState(STATE_ANSWERED, notice)
-                speakCloudNotice(notice, "jarvis-conversation-no-owner-profile") {
-                    commandInProgress = false
-                    scheduleRestart(900L)
-                }
-            }
+    private fun handleRecognizedCommand(spoken: String) {
+        if (PhoneAccessibilityService.isAgentCommand(spoken)) {
+            requestSensitiveCommandPin(spoken)
             return
         }
-
-        // A successful owner check is valid for this short conversation session.
-        // Do not stop to record another silent 3-second sample after every question:
-        // that caused long pauses and often rejected the owner's next command.
-        if (ownerSessionVerifiedUntilMs > System.currentTimeMillis()) {
-            updateNotification("Welcome Boss • कमांड सुरू")
-            if (PhoneAccessibilityService.isAgentCommand(spoken)) {
-                val started = PhoneAccessibilityService.startAgent(spoken)
-                if (!started) {
-                    speakCloudNotice("फोनमधील ॲप्स आणि सुविधा नियंत्रित करण्यासाठी Settings मधून JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
-                        commandInProgress = false
-                        scheduleRestart(700L)
-                    }
-                }
-            } else {
-                JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
-                    handler.post {
-                        commandInProgress = false
-                        if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
-                            updateNotification("संभाषण सुरू • बोला")
-                            scheduleRestart(700L)
-                        }
-                    }
+        JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+            handler.post {
+                commandInProgress = false
+                if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
+                    updateNotification("सामान्य संभाषण • बोला")
+                    scheduleRestart(700L)
                 }
             }
-            return
-        }
-
-        speakCloudNotice(
-            "Sir, तुमची आवाजाची ओळख तपासत आहे. कृपया काही सेकंद स्पष्ट बोला.",
-            "jarvis-conversation-owner-recheck"
-        ) {
-            handler.postDelayed({
-                JarvisSpeakerIdentity.verify(this) { accepted, message ->
-                    handler.post {
-                        val conversationStillEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
-                            .getBoolean(KEY_CONVERSATION, false)
-                        if (runningInstance !== this@JarvisWakeWordService ||
-                            !conversationStillEnabled || callInProgress || isPhoneCallActiveNow()) {
-                            commandInProgress = false
-                            if (runningInstance === this@JarvisWakeWordService &&
-                                conversationStillEnabled && !isPhoneCallActiveNow()) {
-                                scheduleRestart(1000L)
-                            }
-                            return@post
-                        }
-
-                        if (!accepted) {
-                            if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
-                                updateNotification("आवाज मालकाशी जुळला नाही • सामान्य संभाषण")
-                                JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
-                                    handler.post {
-                                        commandInProgress = false
-                                        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
-                                            !callInProgress && !isPhoneCallActiveNow()) scheduleRestart(900L)
-                                    }
-                                }
-                            } else {
-                                val notice = "आवाज मालकाशी जुळला नाही. सुरक्षिततेसाठी फोनवरील कमांड केली जाणार नाही."
-                                broadcastVoiceState(STATE_ANSWERED, notice)
-                                updateNotification("आवाज जुळला नाही • फोन नियंत्रण बंद")
-                                speakCloudNotice(notice, "jarvis-conversation-owner-rejected") {
-                                    commandInProgress = false
-                                    scheduleRestart(900L)
-                                }
-                            }
-                            return@post
-                        }
-
-                        ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
-                        updateNotification("Welcome Boss • कमांड सुरू")
-                        speakCloudNotice("Welcome Boss!", "jarvis-owner-turn-greeting") {
-                            handler.post {
-                                if (runningInstance !== this@JarvisWakeWordService || callInProgress || isPhoneCallActiveNow()) {
-                                    commandInProgress = false
-                                    return@post
-                                }
-                                if (PhoneAccessibilityService.isAgentCommand(spoken)) {
-                                    val started = PhoneAccessibilityService.startAgent(spoken)
-                                    if (!started) {
-                                        speakCloudNotice("फोनमधील ॲप्स आणि सुविधा नियंत्रित करण्यासाठी Settings मधून JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
-                                            commandInProgress = false
-                                            scheduleRestart(700L)
-                                        }
-                                    }
-                                } else {
-                                    JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
-                                        handler.post {
-                                            commandInProgress = false
-                                            if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
-                                                !callInProgress && !isPhoneCallActiveNow()) {
-                                                updateNotification("संभाषण सुरू • बोला")
-                                                scheduleRestart(700L)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }, 250L)
         }
     }
 
-    /**
-     * Verify once before opening a manually started conversation. The previous
-     * flow listened to a full question, then silently recorded a second 3-second
-     * sample; when the user had stopped speaking that sample contained silence.
-     */
-    private fun beginManualConversationOwnerVerification() {
-        if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            // No enrolled owner yet: keep ordinary conversation available,
-            // but leave the owner session unset so all phone actions stay locked.
-            ownerSessionVerifiedUntilMs = 0L
-            commandInProgress = false
-            val notice = "मालकाचा आवाज अजून नोंदवलेला नाही. सामान्य संभाषण सुरू आहे; फोनवरील नियंत्रण बंद आहे."
-            broadcastVoiceState(STATE_LISTENING, notice)
-            updateNotification("सामान्य संभाषण • फोन नियंत्रण बंद")
-            speakCloudNotice(notice, "jarvis-manual-owner-profile-missing") {
-                beginRecognition()
+    private fun requestSensitiveCommandPin(command: String) {
+        val launch = Intent(this, MainActivity::class.java).apply {
+            action = "com.jarvis.ai.ACTION_SENSITIVE_COMMAND"
+            putExtra("sensitive_command", command)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        try {
+            startActivity(launch)
+            updateNotification("संवेदनशील कृतीसाठी ४ अंकी PIN आवश्यक")
+        } catch (_: Exception) {
+            speakCloudNotice("संवेदनशील कामासाठी PIN पडताळणी स्क्रीन उघडता आली नाही. JARVIS ॲप उघडून पुन्हा प्रयत्न करा.", "jarvis-pin-screen-error") {
+                commandInProgress = false
+                scheduleRestart(700L)
             }
-            return
         }
-        commandInProgress = true
-        broadcastVoiceState(STATE_PROCESSING, "तुमची आवाजाची ओळख तपासत आहे. कृपया काही सेकंद स्पष्ट बोला.")
-        updateNotification("मालकाची ओळख तपासत आहे • काही सेकंद स्पष्ट बोला")
-        speakCloudNotice(
-            "नमस्कार Sir. संभाषण सुरू करण्यासाठी तुमची आवाजाची ओळख तपासत आहे. कृपया आता काही सेकंद स्पष्ट बोला.",
-            "jarvis-manual-owner-verification"
-        ) {
-            handler.postDelayed({
-                JarvisSpeakerIdentity.verify(this) { accepted, message ->
-                    handler.post {
-                        if (runningInstance !== this@JarvisWakeWordService ||
-                            !isConversationMode() || callInProgress || isPhoneCallActiveNow()) {
-                            commandInProgress = false
-                            return@post
-                        }
-                        if (accepted) {
-                            ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
-                            commandInProgress = false
-                            updateNotification("Welcome Boss • संभाषण सुरू")
-                            broadcastVoiceState(STATE_ANSWERED, "Welcome Boss! आज काय काम करायचे आहे?")
-                            speakCloudNotice("Welcome Boss! आज काय काम करायचे आहे?", "jarvis-manual-owner-welcome") {
-                                beginRecognition()
-                            }
-                        } else {
-                            // A non-owner may still use JARVIS for ordinary chat.
-                            // No owner session is created, so phone actions remain gated.
-                            ownerSessionVerifiedUntilMs = 0L
-                            commandInProgress = false
-                            val notice = if (message.contains("जुळला नाही")) {
-                                "आवाज मालकाशी जुळला नाही. सामान्य संभाषण सुरू आहे; फोनवरील नियंत्रण बंद आहे."
-                            } else {
-                                "आवाज पडताळता आला नाही. सामान्य संभाषण सुरू आहे; फोनवरील नियंत्रण बंद आहे."
-                            }
-                            broadcastVoiceState(STATE_LISTENING, notice)
-                            updateNotification("सामान्य संभाषण • फोन नियंत्रण बंद")
-                            speakCloudNotice(notice, "jarvis-manual-owner-verification-failed") {
-                                beginRecognition()
-                            }
-                        }
-                    }
-                }
-            }, 350L)
-        }
+    }
+
+    private fun beginManualConversationOwnerVerification() {
+        ownerSessionVerifiedUntilMs = 0L
+        commandInProgress = false
+        val notice = "Welcome Boss! मी ऐकत आहे. सामान्य प्रश्नांसाठी PIN लागत नाही; फोनमधील विशेष कामांसाठी ४ अंकी PIN विचारेन."
+        updateNotification("Welcome Boss • संभाषण सुरू")
+        broadcastVoiceState(STATE_ANSWERED, notice)
+        speakCloudNotice(notice, "jarvis-manual-welcome") { beginRecognition() }
     }
 
     private fun handleWakeWordResult(results: Bundle?) {
@@ -942,28 +791,16 @@ class JarvisWakeWordService : Service() {
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         listening = false
-        beginOwnerSpeakerVerification()
+        beginManualConversationOwnerVerification()
     }
 
 
     private fun beginOwnerSpeakerVerification() {
-        if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            ownerSessionVerifiedUntilMs = 0L
-            activateConversationAfterWake(
-                ownerAccepted = false,
-                notice = "Sir, तुमचा आवाज अजून नोंदवलेला नाही. सामान्य प्रश्न, अभ्यास, PDF आणि इतर रोजची कामे मी करू शकते. फोन नियंत्रण, App मधील बदल आणि coding साठी Boss ची ओळख व PIN आवश्यक आहे."
-            )
-            return
-        }
-        updateNotification("Boss ची आवाजाची ओळख तपासत आहे • कृपया बोला")
-        val language = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
-        // Do not greet someone as Boss until the enrolled speaker profile has actually matched.
-        speakLocalNotice(
-            "Boss ची आवाजाची ओळख तपासत आहे. कृपया काही सेकंद स्पष्ट बोला.",
-            language
-        ) {
-            verifyOwnerVoice()
-        }
+        ownerSessionVerifiedUntilMs = 0L
+        activateConversationAfterWake(
+            ownerAccepted = true,
+            notice = "Welcome Boss! मी ऐकत आहे. सामान्य प्रश्नांसाठी PIN लागत नाही; फोनमधील विशेष कामांसाठी ४ अंकी PIN विचारेन."
+        )
     }
 
     private fun verifyOwnerVoice() {
