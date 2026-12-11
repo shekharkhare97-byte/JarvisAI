@@ -148,6 +148,7 @@ object JarvisVoiceBrain {
         activeSpeechStop = { finish() }
         GeminiCloudVoice.speak(context, text, language,
             onComplete = { finish() },
+            onSynthesisStarted = { JarvisWakeWordService.notifySpeechPlaybackStarted() },
             onPlaybackStarted = { JarvisWakeWordService.notifySpeechPlaybackStarted() },
             onUnavailable = {
                 JarvisWakeWordService.notifySpeechPlaybackStopped()
