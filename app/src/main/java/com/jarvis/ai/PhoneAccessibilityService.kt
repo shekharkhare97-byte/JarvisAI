@@ -1943,7 +1943,13 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "call ", "कॉल कर", "फोन लाव", "फोन कर", "dial ",
                 "scroll ", "स्क्रोल", "read screen", "स्क्रीन वाच",
                 "uninstall ", "install ", "phone ", "whatsapp", "व्हॉट्सअॅप",
-                "काढून टाक", "इन्स्टॉल", "स्थापित करा"
+                "काढून टाक", "इन्स्टॉल", "स्थापित करा",
+                // App edits, coding, repository and build requests are owner-only agent work.
+                "app madhe", "app मध्ये", "ॲपमध्ये", "change app", "modify app", "update app",
+                "edit app", "fix app", "app change", "app बदल", "app madhe badal",
+                "बदल कर", "बदल करा", "कोड", "कोडिंग", "coding", "code ", "source code",
+                "programming", "github", "build apk", "apk build", "feature add",
+                "नवीन फीचर", "फीचर जोडा", "app सुधार", "अॅप सुधार"
             ).any { s.contains(it) }
         }
 
