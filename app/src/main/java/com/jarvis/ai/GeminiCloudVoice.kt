@@ -86,8 +86,8 @@ object GeminiCloudVoice {
             try {
                 val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 6000
-                    readTimeout = 9000
+                    connectTimeout = 4000
+                    readTimeout = 7000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
