@@ -38,12 +38,12 @@ object JarvisVoiceBrain {
                 If asked about JARVIS features or progress, distinguish source-code presence from verified operation on the user's phone. Do not invent progress percentages, task counts, or live build status.
                 User says: ${question.take(1800)}
             """.trimIndent()
-            val answer = request(prompt)
+            val result = request(prompt)
             main.post {
-                val reply = answer ?: when (language) {
-                    "hi-IN" -> "माफ़ कीजिए Sir, अभी Gemini से उत्तर नहीं मिला। कृपया फिर से पूछिए।"
-                    "en-IN" -> "Sorry Sir, I could not get an answer from Gemini just now. Please try again."
-                    else -> "माफ करा Sir, आत्ता Gemini कडून उत्तर मिळाले नाही. कृपया पुन्हा विचारा."
+                val reply = result ?: when (language) {
+                    "hi-IN" -> "माफ़ कीजिए Sir, Gemini से अभी उत्तर नहीं मिला। इंटरनेट, API key या Gemini quota में समस्या हो सकती है।"
+                    "en-IN" -> "Sorry Sir, Gemini did not return an answer. The internet, API key, or Gemini quota may be unavailable."
+                    else -> "माफ करा Sir, Gemini कडून उत्तर मिळाले नाही. इंटरनेट, API key किंवा Gemini quota मध्ये अडचण असू शकते."
                 }
                 // Keep the dashboard transcript in sync with the spoken answer.
                 app.sendBroadcast(Intent(JarvisWakeWordService.ACTION_VOICE_STATE).setPackage(app.packageName)
