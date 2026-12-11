@@ -22,7 +22,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="J.A.R.V.I.S AI"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
