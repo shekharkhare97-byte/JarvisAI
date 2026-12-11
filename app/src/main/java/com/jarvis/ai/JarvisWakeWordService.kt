@@ -613,19 +613,16 @@ class JarvisWakeWordService : Service() {
                         "open settings", "speak in Marathi"
                     ))
                 }
-                if (Build.VERSION.SDK_INT >= 33) {
-                    // Ask Android's speech provider for a long-lived segmented session.
-                    // Providers that do not implement this extra may ignore it; the
-                    // end/error callbacks below retain the normal restart fallback.
-                    putExtra(
-                        RecognizerIntent.EXTRA_SEGMENTED_SESSION,
-                        RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS
-                    )
-                    // Keep a single recognizer session alive across normal pauses.
-                    // The previous 1200 ms complete-silence limit ended the session
-                    // after each pause, forcing Android to reopen the microphone.
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000)
-                }
+                // Use Android's normal one-utterance recognition lifecycle.
+                // The previous 60,000 ms minimum-audio setting could make short
+                // spoken questions wait excessively or never produce onResults.
+                // The old segmented-session value was also not a valid audio-source
+                // extra. Let the provider detect the end of each spoken sentence.
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 300)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800)
             }
             segmentedResultSeen = false
             recognizer?.startListening(speechIntent)
