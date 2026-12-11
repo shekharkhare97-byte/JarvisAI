@@ -467,6 +467,9 @@ class JarvisWakeWordService : Service() {
                 override fun onBeginningOfSpeech() {
                     // Barge-in: if capture is active and the owner starts speaking,
                     // stop any local/cloud speech immediately instead of talking over them.
+                    // Stop every speech path, including JarvisVoiceBrain's shared
+                    // Android TTS fallback, when the recognizer detects a new utterance.
+                    JarvisVoiceBrain.stopSpeaking()
                     GeminiCloudVoice.stop()
                     try { fallbackTts?.stop() } catch (_: Exception) {}
                     broadcastVoiceState(STATE_LISTENING)
