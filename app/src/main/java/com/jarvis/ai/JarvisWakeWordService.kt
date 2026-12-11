@@ -928,20 +928,19 @@ class JarvisWakeWordService : Service() {
 
     private fun beginOwnerSpeakerVerification() {
         if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            speakLocalNotice(
-                "सर, अजून तुमचा आवाज नोंदवलेला नाही. Settings मधून माझा आवाज नोंदवा. तोपर्यंत मी कमांड चालवणार नाही.",
-                getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
-            ) {
-                commandInProgress = false
-                scheduleRestart(1200L)
-            }
+            ownerSessionVerifiedUntilMs = 0L
+            activateConversationAfterWake(
+                ownerAccepted = false,
+                notice = "Sir, तुमचा आवाज अजून नोंदवलेला नाही. सामान्य प्रश्न, अभ्यास, PDF आणि इतर रोजची कामे मी करू शकते. फोन नियंत्रण, App मधील बदल आणि coding साठी Boss ची ओळख व PIN आवश्यक आहे."
+            )
             return
         }
-        updateNotification("आवाजाची ओळख तपासत आहे • कृपया बोला")
-        // Immediate offline acknowledgement. The owner sample is captured only after this prompt.
+        updateNotification("Boss ची आवाजाची ओळख तपासत आहे • कृपया बोला")
+        val language = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+        // Do not greet someone as Boss until the enrolled speaker profile has actually matched.
         speakLocalNotice(
-            "हो सर, बोला ना. मी इथेच आहे. काय करायचं आहे?",
-            getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+            "Boss ची आवाजाची ओळख तपासत आहे. कृपया काही सेकंद स्पष्ट बोला.",
+            language
         ) {
             verifyOwnerVoice()
         }
@@ -950,36 +949,52 @@ class JarvisWakeWordService : Service() {
     private fun verifyOwnerVoice() {
         JarvisSpeakerIdentity.verify(this) { accepted, message ->
             handler.post {
-                // The owner check runs on a worker thread. A phone call may begin
-                // while the microphone sample is being verified; never open the
-                // command recognizer until the call has ended.
-                if (runningInstance !== this@JarvisWakeWordService || callInProgress) {
+                if (runningInstance !== this@JarvisWakeWordService || callInProgress || isPhoneCallActiveNow()) {
                     commandInProgress = false
-                    if (!callInProgress) scheduleRestart(1000L)
+                    if (runningInstance === this@JarvisWakeWordService && !isPhoneCallActiveNow()) scheduleRestart(1000L)
                     return@post
                 }
                 if (accepted) {
-                    updateNotification("आवाज जुळला • कमांड ऐकत आहे")
-                    val started = PhoneAccessibilityService.beginVoiceCommand()
-                    if (!started) {
-                        speakCloudNotice("फोन नियंत्रणासाठी JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
-                            commandInProgress = false
-                            scheduleRestart(600L)
-                        }
-                    } else {
-                        updateNotification("कमांडवर काम सुरू आहे")
-                    }
+                    ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
+                    activateConversationAfterWake(
+                        ownerAccepted = true,
+                        notice = "Welcome Boss! तुमची आवाजाची ओळख पटली. Sir, आज काय करायचे आहे? App मधील बदल, coding की सामान्य काम?"
+                    )
                 } else {
-                    updateNotification("आवाज जुळला नाही • पुन्हा प्रयत्न करा")
-                    val failureText = if (message.contains("जुळला नाही")) {
-                        "माफ करा सर, आवाज जुळला नाही. कृपया पुन्हा Hey JARVIS बोला."
+                    ownerSessionVerifiedUntilMs = 0L
+                    val notice = if (message.contains("जुळला नाही")) {
+                        "Sir, तुमचा आवाज नोंदवलेल्या आवाजाशी जुळला नाही. सामान्य कामे मी करू शकते; Boss-only कामे, App मधील बदल आणि coding साठी Boss ची परवानगी आवश्यक आहे."
                     } else {
-                        "माफ करा सर, आवाज पडताळता आला नाही. Microphone परवानगी आणि आवाज पुन्हा तपासा."
+                        "Sir, आवाजाची पडताळणी करता आली नाही. सामान्य कामे सुरू ठेवू शकता; Boss-only कामांसाठी आवाज पुन्हा तपासावा लागेल."
                     }
-                    speakCloudNotice(failureText, "jarvis-speaker-rejected") {
-                        commandInProgress = false
-                        scheduleRestart(1200L)
-                    }
+                    activateConversationAfterWake(ownerAccepted = false, notice = notice)
+                }
+            }
+        }
+    }
+
+    /**
+     * After the wake phrase, keep the conversation open for ordinary questions
+     * from any speaker. Owner-only phone/app automation is still checked again
+     * at the command boundary by verifyConversationOwnerAndStart().
+     */
+    private fun activateConversationAfterWake(ownerAccepted: Boolean, notice: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_CONVERSATION, true)
+            .putBoolean(KEY_ENABLED, false)
+            .putBoolean(KEY_MANUAL_CONVERSATION, false)
+            .apply()
+        manualConversationAuthorized = false
+        commandInProgress = true
+        updateNotification(if (ownerAccepted) "Welcome Boss • संभाषण सुरू" else "सामान्य मोड • Boss नियंत्रण बंद")
+        broadcastVoiceState(STATE_ANSWERED, notice)
+        val language = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+        speakLocalNotice(notice, language) {
+            handler.post {
+                commandInProgress = false
+                if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
+                    updateNotification(if (ownerAccepted) "Boss verified • बोला" else "सामान्य संभाषण • बोला")
+                    scheduleRestart(300L)
                 }
             }
         }
