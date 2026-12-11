@@ -10,7 +10,7 @@ function json(data, status = 200, extraHeaders = {}) {
       "cache-control": "no-store",
       "access-control-allow-origin": "*",
       "access-control-allow-methods": "POST, GET, OPTIONS",
-      "access-control-allow-headers": "content-type",
+      "access-control-allow-headers": "content-type, x-jarvis-api-key",
       ...extraHeaders,
     },
   });
@@ -34,7 +34,10 @@ export default {
     if (request.method !== "POST" || url.pathname !== "/api/chat") {
       return json({ error: "Not found" }, 404);
     }
-    if (!env.GEMINI_API_KEY) return json({ error: "AI service is not configured" }, 503);
+    const clientApiKey = request.headers.get("x-jarvis-api-key") || "";
+    if (clientApiKey.length > 512) return json({ error: "Invalid API key header" }, 400);
+    const apiKey = clientApiKey || env.GEMINI_API_KEY;
+    if (!apiKey) return json({ error: "AI service is not configured" }, 503);
 
     const model = url.searchParams.get("model") || "gemini-3.8-flash";
     if (!ALLOWED_MODELS.has(model)) return json({ error: "Model not allowed" }, 400);
@@ -79,7 +82,7 @@ export default {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-goog-api-key": env.GEMINI_API_KEY,
+            "x-goog-api-key": apiKey,
           },
           body: JSON.stringify(payload),
           signal: AbortSignal.timeout(30000),
