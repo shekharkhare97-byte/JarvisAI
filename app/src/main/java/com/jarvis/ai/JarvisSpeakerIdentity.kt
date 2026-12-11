@@ -90,7 +90,7 @@ object JarvisSpeakerIdentity {
                 // Do not retain plaintext embeddings in the in-memory verifier.
                 // Verification reloads them from the authenticated encrypted store.
                 synchronized(this) { manager?.remove(OWNER) }
-                completion(true, "तुमचा आवाज या फोनमध्ये encrypted स्वरूपात नोंदवला आहे.")
+                completion(true, "तुमचा आवाज या फोनमध्ये encrypted स्वरूपात नोंदवला आहे. Android चा Backup चालू असेल तर profile ची encrypted copy cloud backup मध्ये जाईल आणि reinstall नंतर restore होऊ शकते.")
             } catch (e: Exception) {
                 completion(false, "आवाज नोंदवता आला नाही: ${e.message ?: "अज्ञात त्रुटी"}")
             } finally {
