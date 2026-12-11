@@ -61,10 +61,10 @@ object JarvisSpeakerIdentity {
     ) {
         val app = context.applicationContext
         worker.execute {
+            val samples = ArrayList<FloatArray>(3)
             try {
                 val model = ensureModel(app, progress)
                 val engine = ensureEngine(model)
-                val samples = ArrayList<FloatArray>(3)
                 for (index in 1..3) {
                     progress("आवाज नोंद $index/3 • पुढील ४ सेकंद स्पष्ट बोला")
                     samples += recordEmbedding(engine)
@@ -72,13 +72,15 @@ object JarvisSpeakerIdentity {
                 }
                 require(samples.size == 3) { "तीनही आवाज नोंदी पूर्ण झाल्या नाहीत." }
                 saveEncrypted(app, samples)
-                synchronized(this) {
-                    manager?.remove(OWNER)
-                    manager?.add(OWNER, samples.toTypedArray())
-                }
+                // Do not retain plaintext embeddings in the in-memory verifier.
+                // Verification reloads them from the authenticated encrypted store.
+                synchronized(this) { manager?.remove(OWNER) }
                 completion(true, "तुमचा आवाज या फोनमध्ये encrypted स्वरूपात नोंदवला आहे.")
             } catch (e: Exception) {
                 completion(false, "आवाज नोंदवता आला नाही: ${e.message ?: "अज्ञात त्रुटी"}")
+            } finally {
+                samples.forEach { it.fill(0f) }
+                samples.clear()
             }
         }
     }
@@ -89,12 +91,13 @@ object JarvisSpeakerIdentity {
     ) {
         val app = context.applicationContext
         worker.execute {
+            var embedding: FloatArray? = null
             try {
                 val model = ensureModel(app) { }
                 val engine = ensureEngine(model)
                 val speakerManager = ensureManagerLoaded(app, engine)
                 if (!hasProfile(app)) throw IllegalStateException("मालकाचा आवाज नोंदवलेला नाही.")
-                val embedding = recordEmbedding(engine, VERIFY_RECORD_MILLIS)
+                embedding = recordEmbedding(engine, VERIFY_RECORD_MILLIS)
                 val accepted = speakerManager.verify(OWNER, embedding, VERIFY_THRESHOLD)
                 completion(
                     accepted,
@@ -102,6 +105,8 @@ object JarvisSpeakerIdentity {
                 )
             } catch (e: Exception) {
                 completion(false, "आवाज पडताळता आला नाही: ${e.message ?: "अज्ञात त्रुटी"}")
+            } finally {
+                embedding?.fill(0f)
             }
         }
     }
