@@ -245,6 +245,12 @@ class JarvisWakeWordService : Service() {
         super.onCreate()
         // Keep the cloud speech backend warm even when hands-free wake mode starts without opening the dashboard.
         GeminiCloudVoice.warmUp(applicationContext)
+        // Prepare the local Marathi voice before the first wake phrase; the wake acknowledgement must not wait for Gemini or Render.
+        if (fallbackTts == null) {
+            fallbackTts = TextToSpeech(applicationContext) { status ->
+                fallbackTtsReady = status == TextToSpeech.SUCCESS
+            }
+        }
         runningInstance = this
         registerPhoneStateReceiver()
         val manager = getSystemService(NotificationManager::class.java)
@@ -922,9 +928,9 @@ class JarvisWakeWordService : Service() {
 
     private fun beginOwnerSpeakerVerification() {
         if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            speakCloudNotice(
+            speakLocalNotice(
                 "सर, अजून तुमचा आवाज नोंदवलेला नाही. Settings मधून माझा आवाज नोंदवा. तोपर्यंत मी कमांड चालवणार नाही.",
-                "jarvis-speaker-no-profile"
+                getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
             ) {
                 commandInProgress = false
                 scheduleRestart(1200L)
@@ -932,7 +938,11 @@ class JarvisWakeWordService : Service() {
             return
         }
         updateNotification("आवाजाची ओळख तपासत आहे • कृपया बोला")
-        speakCloudNotice("हो सर, कृपया आवाज ओळखण्यासाठी काही सेकंद स्पष्ट बोला.", "jarvis-speaker-prompt") {
+        // Immediate offline acknowledgement. The owner sample is captured only after this prompt.
+        speakLocalNotice(
+            "हो सर, बोला ना. मी इथेच आहे. काय करायचं आहे?",
+            getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
+        ) {
             verifyOwnerVoice()
         }
     }
