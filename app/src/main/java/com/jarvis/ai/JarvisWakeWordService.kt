@@ -788,6 +788,26 @@ class JarvisWakeWordService : Service() {
             return
         }
 
+        // Reuse the verified owner session for ordinary conversation turns.
+        // Phone/app automation remains step-up protected: privileged commands always
+        // require a fresh speaker sample even while the conversational session is valid.
+        val ownerSessionActive = ownerSessionVerifiedUntilMs > System.currentTimeMillis()
+        val isPrivilegedCommand = PhoneAccessibilityService.isAgentCommand(spoken)
+        if (ownerSessionActive && !isPrivilegedCommand) {
+            updateNotification("Welcome Boss • संभाषण सुरू")
+            JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                handler.post {
+                    commandInProgress = false
+                    if (runningInstance === this@JarvisWakeWordService &&
+                        isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
+                        updateNotification("Boss verified • बोला")
+                        scheduleRestart(350L)
+                    }
+                }
+            }
+            return
+        }
+
         speakCloudNotice(
             "Sir, तुमची आवाजाची ओळख पुन्हा तपासत आहे. कृपया पुढील काही सेकंद स्पष्ट बोला.",
             "jarvis-conversation-owner-recheck"
