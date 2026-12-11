@@ -38,7 +38,8 @@ object JarvisVoiceBrain {
                 If asked about JARVIS features or progress, distinguish source-code presence from verified operation on the user's phone. Do not invent progress percentages, task counts, or live build status.
                 User says: ${question.take(1800)}
             """.trimIndent()
-            val result = request(prompt)
+            val apiKey = runCatching { GeminiApiKeyVault.get(app) }.getOrNull()
+            val result = request(prompt, apiKey)
             main.post {
                 val reply = result ?: when (language) {
                     "hi-IN" -> "माफ़ कीजिए Sir, Gemini से अभी उत्तर नहीं मिला। इंटरनेट, API key या Gemini quota में समस्या हो सकती है।"
@@ -59,7 +60,7 @@ object JarvisVoiceBrain {
      * availability/rate-limit errors. Read every text part: Gemini may split a
      * response into multiple parts, so reading only part zero can truncate it.
      */
-    private fun request(prompt: String): String? {
+    private fun request(prompt: String, apiKey: String?): String? {
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
             .put("generationConfig", JSONObject().put("temperature", 0.25).put("topP", 0.85).put("maxOutputTokens", 256))
@@ -77,6 +78,7 @@ object JarvisVoiceBrain {
                     doOutput = true
                     useCaches = false
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    if (!apiKey.isNullOrBlank()) setRequestProperty("x-jarvis-api-key", apiKey)
                 }
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(String(body, Charsets.UTF_8)) }
                 val code = connection.responseCode
