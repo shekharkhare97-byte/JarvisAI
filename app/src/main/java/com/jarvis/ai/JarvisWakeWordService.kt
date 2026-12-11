@@ -722,11 +722,8 @@ class JarvisWakeWordService : Service() {
      */
     private fun verifyConversationOwnerAndStart(spoken: String) {
         if (!JarvisSpeakerIdentity.hasProfile(this)) {
-            // A missing owner profile must always revoke any stale verification window.
             ownerSessionVerifiedUntilMs = 0L
             if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
-                // No owner profile: allow ordinary conversation, but never grant
-                // an owner session or route this speech to phone automation.
                 JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
                     handler.post {
                         commandInProgress = false
@@ -747,8 +744,35 @@ class JarvisWakeWordService : Service() {
             return
         }
 
+        // A successful owner check is valid for this short conversation session.
+        // Do not stop to record another silent 3-second sample after every question:
+        // that caused long pauses and often rejected the owner's next command.
+        if (ownerSessionVerifiedUntilMs > System.currentTimeMillis()) {
+            updateNotification("Welcome Boss • कमांड सुरू")
+            if (PhoneAccessibilityService.isAgentCommand(spoken)) {
+                val started = PhoneAccessibilityService.startAgent(spoken)
+                if (!started) {
+                    speakCloudNotice("फोनमधील ॲप्स आणि सुविधा नियंत्रित करण्यासाठी Settings मधून JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+                        commandInProgress = false
+                        scheduleRestart(700L)
+                    }
+                }
+            } else {
+                JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                    handler.post {
+                        commandInProgress = false
+                        if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow()) {
+                            updateNotification("संभाषण सुरू • बोला")
+                            scheduleRestart(700L)
+                        }
+                    }
+                }
+            }
+            return
+        }
+
         speakCloudNotice(
-            "Sir, तुमची आवाजाची ओळख पुन्हा तपासत आहे. कृपया पुढील काही सेकंद स्पष्ट बोला.",
+            "Sir, तुमची आवाजाची ओळख तपासत आहे. कृपया काही सेकंद स्पष्ट बोला.",
             "jarvis-conversation-owner-recheck"
         ) {
             handler.postDelayed({
@@ -756,73 +780,71 @@ class JarvisWakeWordService : Service() {
                     handler.post {
                         val conversationStillEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
                             .getBoolean(KEY_CONVERSATION, false)
-                if (runningInstance !== this@JarvisWakeWordService ||
-                    !conversationStillEnabled || callInProgress || isPhoneCallActiveNow()) {
-                    commandInProgress = false
-                    if (runningInstance === this@JarvisWakeWordService &&
-                        conversationStillEnabled && !isPhoneCallActiveNow()) {
-                        scheduleRestart(1000L)
-                    }
-                    return@post
-                }
-
-                if (!accepted) {
-                    if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
-                        // Unknown speakers can talk normally. This path never
-                        // starts Accessibility or grants the 2-minute owner session.
-                        updateNotification("आवाज मालकाशी जुळला नाही • सामान्य संभाषण")
-                        JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
-                            handler.post {
-                                commandInProgress = false
-                                if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
-                                    !callInProgress && !isPhoneCallActiveNow()) scheduleRestart(900L)
+                        if (runningInstance !== this@JarvisWakeWordService ||
+                            !conversationStillEnabled || callInProgress || isPhoneCallActiveNow()) {
+                            commandInProgress = false
+                            if (runningInstance === this@JarvisWakeWordService &&
+                                conversationStillEnabled && !isPhoneCallActiveNow()) {
+                                scheduleRestart(1000L)
                             }
-                        }
-                    } else {
-                        val notice = "आवाज मालकाशी जुळला नाही. सुरक्षिततेसाठी फोनवरील कमांड केली जाणार नाही."
-                        broadcastVoiceState(STATE_ANSWERED, notice)
-                        updateNotification("आवाज जुळला नाही • फोन नियंत्रण बंद")
-                        speakCloudNotice(notice, "jarvis-conversation-owner-rejected") {
-                            commandInProgress = false
-                            scheduleRestart(900L)
-                        }
-                    }
-                    return@post
-                }
-
-                ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
-                updateNotification("Welcome Boss • कमांड सुरू")
-                speakCloudNotice("Welcome Boss!", "jarvis-owner-turn-greeting") {
-                    handler.post {
-                        if (runningInstance !== this@JarvisWakeWordService || callInProgress || isPhoneCallActiveNow()) {
-                            commandInProgress = false
                             return@post
                         }
-                        if (PhoneAccessibilityService.isAgentCommand(spoken)) {
-                            val started = PhoneAccessibilityService.startAgent(spoken)
-                            if (!started) {
-                                speakCloudNotice("फोनमधील ॲप्स आणि सुविधा नियंत्रित करण्यासाठी Settings मधून JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+
+                        if (!accepted) {
+                            if (!PhoneAccessibilityService.isAgentCommand(spoken)) {
+                                updateNotification("आवाज मालकाशी जुळला नाही • सामान्य संभाषण")
+                                JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                                    handler.post {
+                                        commandInProgress = false
+                                        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
+                                            !callInProgress && !isPhoneCallActiveNow()) scheduleRestart(900L)
+                                    }
+                                }
+                            } else {
+                                val notice = "आवाज मालकाशी जुळला नाही. सुरक्षिततेसाठी फोनवरील कमांड केली जाणार नाही."
+                                broadcastVoiceState(STATE_ANSWERED, notice)
+                                updateNotification("आवाज जुळला नाही • फोन नियंत्रण बंद")
+                                speakCloudNotice(notice, "jarvis-conversation-owner-rejected") {
                                     commandInProgress = false
-                                    scheduleRestart(700L)
+                                    scheduleRestart(900L)
                                 }
                             }
-                        } else {
-                            JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
-                                handler.post {
+                            return@post
+                        }
+
+                        ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
+                        updateNotification("Welcome Boss • कमांड सुरू")
+                        speakCloudNotice("Welcome Boss!", "jarvis-owner-turn-greeting") {
+                            handler.post {
+                                if (runningInstance !== this@JarvisWakeWordService || callInProgress || isPhoneCallActiveNow()) {
                                     commandInProgress = false
-                                    if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
-                                        !callInProgress && !isPhoneCallActiveNow()) {
-                                        updateNotification("संभाषण सुरू • बोला")
-                                        scheduleRestart(900L)
+                                    return@post
+                                }
+                                if (PhoneAccessibilityService.isAgentCommand(spoken)) {
+                                    val started = PhoneAccessibilityService.startAgent(spoken)
+                                    if (!started) {
+                                        speakCloudNotice("फोनमधील ॲप्स आणि सुविधा नियंत्रित करण्यासाठी Settings मधून JARVIS Accessibility सुरू करा.", "jarvis-accessibility-required") {
+                                            commandInProgress = false
+                                            scheduleRestart(700L)
+                                        }
+                                    }
+                                } else {
+                                    JarvisVoiceBrain.answer(this@JarvisWakeWordService, spoken) {
+                                        handler.post {
+                                            commandInProgress = false
+                                            if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CONVERSATION, false) &&
+                                                !callInProgress && !isPhoneCallActiveNow()) {
+                                                updateNotification("संभाषण सुरू • बोला")
+                                                scheduleRestart(700L)
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-                    }
-                }
-            }, 350L)
+            }, 250L)
         }
     }
 
