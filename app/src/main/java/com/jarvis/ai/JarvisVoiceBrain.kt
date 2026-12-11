@@ -139,6 +139,7 @@ object JarvisVoiceBrain {
     private fun speak(context: Context, text: String, language: String, onFinished: () -> Unit) {
         val done = AtomicBoolean(false)
         fun finish() {
+            JarvisWakeWordService.notifySpeechPlaybackStopped()
             if (done.compareAndSet(false, true)) main.post {
                 activeSpeechStop = null
                 onFinished()
@@ -147,7 +148,9 @@ object JarvisVoiceBrain {
         activeSpeechStop = { finish() }
         GeminiCloudVoice.speak(context, text, language,
             onComplete = { finish() },
+            onPlaybackStarted = { JarvisWakeWordService.notifySpeechPlaybackStarted() },
             onUnavailable = {
+                JarvisWakeWordService.notifySpeechPlaybackStopped()
                 try {
                     val requested = when (language) {
                         "hi-IN" -> Locale("hi", "IN")
@@ -164,7 +167,7 @@ object JarvisVoiceBrain {
                                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                             val id = "jarvis-chat-${System.nanoTime()}"
                             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                                override fun onStart(utteranceId: String?) {}
+                                override fun onStart(utteranceId: String?) { JarvisWakeWordService.notifySpeechPlaybackStarted() }
                                 override fun onDone(utteranceId: String?) { if (utteranceId == id) finish() }
                                 override fun onError(utteranceId: String?) { if (utteranceId == id) finish() }
                             })
