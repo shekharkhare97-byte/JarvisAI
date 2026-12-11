@@ -54,6 +54,15 @@ class JarvisWakeWordService : Service() {
 
         fun isRunning(): Boolean = runningInstance != null
 
+        /** Called by either speech backend when audible playback begins/ends. */
+        fun notifySpeechPlaybackStarted() {
+            runningInstance?.let { service -> service.handler.post { service.startBargeInMonitor() } }
+        }
+
+        fun notifySpeechPlaybackStopped() {
+            runningInstance?.let { service -> service.handler.post { service.stopBargeInMonitor() } }
+        }
+
         // Called after a command finishes in hands-free conversation mode.
         fun resumeConversationAfterCommand() {
             runningInstance?.let { service ->
@@ -98,6 +107,7 @@ class JarvisWakeWordService : Service() {
         }
     }
     private var recognizer: SpeechRecognizer? = null
+    @Volatile private var bargeInMonitor: JarvisBargeInMonitor? = null
     @Volatile private var fallbackTts: TextToSpeech? = null
     @Volatile private var fallbackTtsReady = false
     private var listening = false
@@ -179,6 +189,32 @@ class JarvisWakeWordService : Service() {
         }
     }
 
+    private fun startBargeInMonitor() {
+        if (!isConversationMode() || !commandInProgress || callInProgress) return
+        stopBargeInMonitor()
+        val monitor = JarvisBargeInMonitor(this) { onBargeInDetected() }
+        if (monitor.start()) bargeInMonitor = monitor
+    }
+
+    private fun stopBargeInMonitor() {
+        bargeInMonitor?.stop()
+        bargeInMonitor = null
+    }
+
+    private fun onBargeInDetected() {
+        if (!isConversationMode() || callInProgress || isPhoneCallActiveNow()) return
+        stopBargeInMonitor()
+        JarvisVoiceBrain.stopSpeaking()
+        try { fallbackTts?.stop() } catch (_: Exception) {}
+        commandInProgress = false
+        updateNotification("तुमचे बोलणे ऐकत आहे")
+        handler.postDelayed({
+            if (isConversationMode() && !callInProgress && !isPhoneCallActiveNow() && !listening) {
+                beginRecognition()
+            }
+        }, 180L)
+    }
+
     private fun speakCloudNotice(message: String, utteranceId: String, onFinished: (() -> Unit)? = null) {
         val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("voice_language", "mr-IN") ?: "mr-IN"
         val spoken = JarvisNaturalSpeech.prepare(message, lang)
@@ -188,8 +224,13 @@ class JarvisWakeWordService : Service() {
         }
         GeminiCloudVoice.speak(
             this, spoken, lang,
-            onComplete = { onFinished?.invoke() },
+            onComplete = {
+                notifySpeechPlaybackStopped()
+                onFinished?.invoke()
+            },
+            onPlaybackStarted = { notifySpeechPlaybackStarted() },
             onUnavailable = {
+                notifySpeechPlaybackStopped()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString("last_voice_error", "Natural Gemini voice unavailable; using Android voice fallback").apply()
                 speakLocalNotice(spoken, lang, onFinished)
@@ -1035,6 +1076,7 @@ class JarvisWakeWordService : Service() {
     }
 
     private fun stopRecognition() {
+        stopBargeInMonitor()
         handler.removeCallbacksAndMessages(null)
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
