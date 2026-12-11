@@ -189,7 +189,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showInitialSetupGuideIfNeeded() {
-        val apiKeyMissing = runCatching { GeminiApiKeyVault.get(this).isNullOrBlank() }.getOrDefault(true)
+        // JARVIS uses its protected HTTPS Cloudflare proxy by default.
+        // A personal Gemini API key is optional and must never block first launch.
         val accessibilityComponent = android.content.ComponentName(this, PhoneAccessibilityService::class.java)
         val enabledServices = android.provider.Settings.Secure.getString(
             contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
@@ -197,22 +198,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val accessibilityMissing = enabledServices.split(':').none {
             it.equals(accessibilityComponent.flattenToString(), ignoreCase = true)
         }
-        if (!apiKeyMissing && !accessibilityMissing) return
+        if (!accessibilityMissing) return
 
-        val message = buildString {
-            append("नमस्कार Sir. JARVIS पूर्णपणे सुरू करण्यासाठी खालील सेटअप पूर्ण करा. ")
-            if (apiKeyMissing) append("Gemini चे योग्य AI उत्तर मिळण्यासाठी तुमची Gemini API Key सुरक्षितपणे टाका. ")
-            if (accessibilityMissing) append("फोनवरील Apps, टॅप आणि टायपिंग नियंत्रित करण्यासाठी JARVIS Accessibility परवानगी सुरू करा. ")
-            append("ही परवानगी Android Settings मध्ये तुम्हालाच स्पष्टपणे सुरू करावी लागेल.")
-        }
-        speak(message)
+        val message = "नमस्कार Sir. JARVIS चा Online AI सुरक्षित Cloud Proxy द्वारे चालतो; वेगळी Gemini API Key टाकण्याची गरज नाही. फोनवरील Apps, टॅप आणि टायपिंग नियंत्रित करण्यासाठी तुम्ही इच्छेनुसार Accessibility परवानगी सुरू करू शकता."
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S • Setup आवश्यक")
+            .setTitle("J.A.R.V.I.S • फोन नियंत्रण")
             .setMessage(message)
-            .setPositiveButton(if (apiKeyMissing) "GEMINI API KEY टाका" else "ठीक आहे")
-            { _, _ -> if (apiKeyMissing) configureGeminiApiKey() else showAccessibilityDisclosure() }
-            .setNeutralButton(if (accessibilityMissing) "PHONE CONTROL सुरू करा" else "CLOSE")
-            { _, _ -> if (accessibilityMissing) showAccessibilityDisclosure() }
+            .setPositiveButton("PHONE CONTROL सुरू करा") { _, _ -> showAccessibilityDisclosure() }
             .setNegativeButton("नंतर", null)
             .show()
     }
@@ -601,14 +593,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // Keep personal Gemini API key entry visible directly on the dashboard.
         // Users should not have to hunt through the long Settings list.
         val apiKeyButton = TextView(this).apply {
-            text = "🔑"
+            text = "☁"
             textSize = 23f
             gravity = Gravity.CENTER
-            contentDescription = "Gemini API Key settings"
+            contentDescription = "Cloud AI connection information"
             setTextColor(ink)
             background = cardBackground(60)
             elevation = dp(7).toFloat()
-            setOnClickListener { configureGeminiApiKey() }
+            setOnClickListener { showCloudProxyInfo() }
         }
         top.addView(apiKeyButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             marginEnd = dp(8)
