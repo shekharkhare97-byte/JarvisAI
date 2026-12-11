@@ -180,7 +180,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (!backgroundPrefs.getBoolean("background_disabled_by_user", false)) {
             startJarvisKeepAlive()
         }
-        requestNotificationPermissionIfNeeded()
+        requestCorePermissionsAtStartup()
         handleWakeWordIntent(intent)
         updateDeviceStatus()
         // Restore the missing first-run setup guidance. Keep prompting only for
@@ -327,6 +327,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             } else {
                 requestWakeWordPermissionIfNeeded()
             }
+        }
+    }
+
+    /**
+     * Ask for the app's core runtime permissions together on first launch.
+     * Android still lets the user grant or deny each permission independently.
+     * Special Settings access (Accessibility / Notification Listener) is explained separately.
+     */
+    private fun requestCorePermissionsAtStartup() {
+        val requested = mutableListOf(
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.CALL_PHONE,
+            Manifest.permission.CAMERA
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            requested += Manifest.permission.POST_NOTIFICATIONS
+        }
+        val missing = requested.distinct().filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), 7110)
+        } else {
+            resumeWakeWordIfConfigured()
         }
     }
 
@@ -1131,6 +1157,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7110) {
+            val microphoneGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            val phoneStateGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+            val message = when {
+                !microphoneGranted -> "Sir, Microphone परवानगी मिळाली नाही. आवाजाने JARVIS वापरण्यासाठी Settings मध्ये Microphone Allow करा."
+                !phoneStateGranted -> "Sir, Phone State परवानगी मिळाली नाही. कॉलदरम्यान Mic सुरक्षितपणे थांबवण्यासाठी ही परवानगी आवश्यक आहे."
+                else -> "Sir, परवानग्या तपासल्या. नाकारलेल्या Camera, Contacts किंवा Call परवानगीची सुविधा वापरताना पुन्हा विचारले जाईल."
+            }
+            aiResponse.text = message
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            resumeWakeWordIfConfigured()
+        }
         if (requestCode == 44) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 listen()
