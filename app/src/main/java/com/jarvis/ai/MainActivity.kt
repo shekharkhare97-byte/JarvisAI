@@ -504,13 +504,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isEnglish -> en
             else -> mr
         }
-        val pageBg = Color.rgb(5, 7, 13)
-        val panel = Color.rgb(17, 22, 34)
-        val panel2 = Color.rgb(23, 30, 45)
-        val ink = Color.rgb(244, 247, 255)
-        val muted = Color.rgb(151, 164, 188)
-        val cyan = Color.rgb(75, 190, 255)
-        val mint = Color.rgb(89, 235, 185)
+        val pageBg = Color.rgb(224, 243, 255)
+        val panel = Color.rgb(245, 251, 255)
+        val panel2 = Color.rgb(211, 235, 250)
+        val ink = Color.rgb(13, 43, 66)
+        val muted = Color.rgb(75, 111, 137)
+        val cyan = Color.rgb(42, 158, 224)
+        val mint = Color.rgb(25, 145, 126)
         window.statusBarColor = pageBg
         window.navigationBarColor = pageBg
         window.decorView.systemUiVisibility = 0
@@ -530,7 +530,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         fun panelCard(): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 24, Color.rgb(36, 47, 67))
+            background = rounded(panel, 24, Color.rgb(180, 218, 240))
             setPadding(dp(17), dp(16), dp(17), dp(16))
         }
         fun actionChip(caption: String, symbol: String, action: () -> Unit): LinearLayout =
@@ -573,9 +573,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(40, 118, 205), Color.rgb(17, 48, 91))).apply {
+                intArrayOf(Color.rgb(67, 183, 242), Color.rgb(27, 117, 181))).apply {
                 cornerRadius = dp(17).toFloat()
-                setStroke(dp(1), Color.rgb(92, 190, 255))
+                setStroke(dp(1), Color.rgb(105, 198, 245))
             }
         }
         header.addView(brandMark, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -591,7 +591,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(mint)
-            background = rounded(Color.rgb(15, 48, 42), 30)
+            background = rounded(Color.rgb(211, 243, 235), 30)
             setPadding(dp(11), dp(9), dp(11), dp(9))
         }
         header.addView(online)
@@ -617,9 +617,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(15, 28, 49), Color.rgb(9, 13, 25), Color.rgb(19, 26, 43))).apply {
+                intArrayOf(Color.rgb(202, 232, 250), Color.rgb(229, 244, 255), Color.rgb(190, 224, 246))).apply {
                 cornerRadius = dp(30).toFloat()
-                setStroke(dp(1), Color.rgb(40, 83, 130))
+                setStroke(dp(1), Color.rgb(111, 187, 225))
             }
             setPadding(dp(12), dp(18), dp(12), dp(18))
         }
@@ -627,8 +627,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val halo = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.rgb(19, 45, 72))
-                setStroke(dp(2), Color.rgb(53, 158, 230))
+                setColor(Color.rgb(184, 224, 248))
+                setStroke(dp(2), Color.rgb(65, 169, 224))
             }
             elevation = dp(8).toFloat()
         }
@@ -638,9 +638,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 76f
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(21, 43, 69), Color.rgb(6, 12, 23))).apply {
+                intArrayOf(Color.rgb(222, 242, 255), Color.rgb(179, 222, 247))).apply {
                 shape = GradientDrawable.OVAL
-                setStroke(dp(3), Color.rgb(98, 195, 255))
+                setStroke(dp(3), Color.rgb(48, 153, 211))
             }
             setOnClickListener { listen() }
         }
@@ -657,9 +657,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(4, 16, 28))
+            setTextColor(Color.rgb(255, 255, 255))
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(93, 202, 255), Color.rgb(117, 240, 207))).apply {
+                intArrayOf(Color.rgb(49, 166, 229), Color.rgb(111, 207, 245))).apply {
                 cornerRadius = dp(30).toFloat()
             }
             setOnClickListener { listen() }
@@ -708,7 +708,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "➤"
             textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(4, 16, 28))
+            setTextColor(Color.rgb(255, 255, 255))
             background = rounded(cyan, 30)
             setOnClickListener { submitTypedCommand() }
         }
@@ -716,7 +716,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         inputCard.addView(sendRow)
         aiResponse = label(ui("तुमचं उत्तर इथे दिसेल.","आपका जवाब यहाँ दिखेगा।","Your answer will appear here."), 14, ink)
         aiResponse.setPadding(dp(12), dp(12), dp(12), dp(12))
-        aiResponse.background = rounded(Color.rgb(10, 15, 25), 16)
+        aiResponse.background = rounded(Color.rgb(229, 243, 252), 16)
         inputCard.addView(aiResponse, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         page.addView(inputCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
