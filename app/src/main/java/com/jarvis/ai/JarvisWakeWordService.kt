@@ -751,11 +751,10 @@ class JarvisWakeWordService : Service() {
 
     private fun beginManualConversationOwnerVerification() {
         ownerSessionVerifiedUntilMs = 0L
-        commandInProgress = false
-        val notice = "Welcome Boss! मी ऐकत आहे. सामान्य प्रश्नांसाठी PIN लागत नाही; फोनमधील विशेष कामांसाठी ४ अंकी PIN विचारेन."
-        updateNotification("Welcome Boss • संभाषण सुरू")
-        broadcastVoiceState(STATE_ANSWERED, notice)
-        speakCloudNotice(notice, "jarvis-manual-welcome") { beginRecognition() }
+        activateConversationAfterWake(
+            ownerAccepted = true,
+            notice = "Welcome Boss! मी ऐकत आहे. सामान्य प्रश्नांसाठी PIN लागत नाही; फोनमधील विशेष कामांसाठी ४ अंकी PIN विचारेन."
+        )
     }
 
     private fun handleWakeWordResult(results: Bundle?) {
@@ -794,41 +793,6 @@ class JarvisWakeWordService : Service() {
         beginManualConversationOwnerVerification()
     }
 
-
-    private fun beginOwnerSpeakerVerification() {
-        ownerSessionVerifiedUntilMs = 0L
-        activateConversationAfterWake(
-            ownerAccepted = true,
-            notice = "Welcome Boss! मी ऐकत आहे. सामान्य प्रश्नांसाठी PIN लागत नाही; फोनमधील विशेष कामांसाठी ४ अंकी PIN विचारेन."
-        )
-    }
-
-    private fun verifyOwnerVoice() {
-        JarvisSpeakerIdentity.verify(this) { accepted, message ->
-            handler.post {
-                if (runningInstance !== this@JarvisWakeWordService || callInProgress || isPhoneCallActiveNow()) {
-                    commandInProgress = false
-                    if (runningInstance === this@JarvisWakeWordService && !isPhoneCallActiveNow()) scheduleRestart(1000L)
-                    return@post
-                }
-                if (accepted) {
-                    ownerSessionVerifiedUntilMs = System.currentTimeMillis() + 120_000L
-                    activateConversationAfterWake(
-                        ownerAccepted = true,
-                        notice = "Welcome Boss! तुमची आवाजाची ओळख पटली. Sir, आज काय करायचे आहे? App मधील बदल, coding की सामान्य काम?"
-                    )
-                } else {
-                    ownerSessionVerifiedUntilMs = 0L
-                    val notice = if (message.contains("जुळला नाही")) {
-                        "Sir, तुमचा आवाज नोंदवलेल्या आवाजाशी जुळला नाही. सामान्य कामे मी करू शकते; Boss-only कामे, App मधील बदल आणि coding साठी Boss ची परवानगी आवश्यक आहे."
-                    } else {
-                        "Sir, आवाजाची पडताळणी करता आली नाही. सामान्य कामे सुरू ठेवू शकता; Boss-only कामांसाठी आवाज पुन्हा तपासावा लागेल."
-                    }
-                    activateConversationAfterWake(ownerAccepted = false, notice = notice)
-                }
-            }
-        }
-    }
 
     /**
      * After the wake phrase, keep the conversation open for ordinary questions
