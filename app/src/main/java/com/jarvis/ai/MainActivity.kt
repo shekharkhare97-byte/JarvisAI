@@ -765,10 +765,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addGap(page, 22)
         val securityAnchor = View(this)
         page.addView(securityAnchor, LinearLayout.LayoutParams(1, 1))
-        page.addView(sectionTitle(ui("सुरक्षा","सुरक्षा","SECURITY"), ui("मालकाची ओळख आणि संवेदनशील कृती","मालिक की पहचान और सुरक्षित काम","Owner identity and protected actions")))
+        page.addView(sectionTitle(ui("सुरक्षा","सुरक्षा","SECURITY"), ui("PIN सुरक्षा आणि संवेदनशील कृती","PIN सुरक्षा और सुरक्षित काम","PIN security and protected actions")))
         val securityCard = panelCard()
-        securityCard.addView(label("◈  " + ui("OWNER VOICE PROTECTION","मालिक की आवाज़ सुरक्षा","OWNER VOICE PROTECTION"), 12, mint, true))
-        securityCard.addView(label(ui("सामान्य कामांसाठी PIN नाही; विशेष फोन-कृतींसाठी ४ अंकी PIN आवश्यक.","मालिक की आवाज़ पहचानने पर ही फोन नियंत्रण। संवेदनशील कामों के लिए PIN / पुष्टि ज़रूरी।","सामान्य कामांसाठी PIN लागत नाही. फोनमधील विशेष कृतींसाठी ४ अंकी PIN आवश्यक आहे."), 12, muted).apply {
+        securityCard.addView(label("◈  " + ui("४ अंकी PIN सुरक्षा","४ अंकों का PIN सुरक्षा","4-DIGIT PIN SECURITY"), 12, mint, true))
+        securityCard.addView(label(ui("सामान्य प्रश्नांसाठी PIN नाही; संवेदनशील फोन-कृतींसाठी ४ अंकी PIN आवश्यक.","सामान्य सवालों के लिए PIN नहीं; संवेदनशील फोन-कामों के लिए ४ अंकों का PIN ज़रूरी है।","No PIN for normal questions; a 4-digit PIN is required for sensitive phone actions."), 12, muted).apply {
             setPadding(0, dp(9), 0, dp(12))
         })
         val securityButton = TextView(this).apply {
