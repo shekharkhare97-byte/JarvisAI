@@ -1,5 +1,7 @@
 package com.jarvis.ai
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -18,23 +20,108 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
+    private var speechResult by mutableStateOf("")
+    private var speechError by mutableStateOf("")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tts = TextToSpeech(this) { status -> if (status == TextToSpeech.SUCCESS) tts?.language = Locale("mr", "IN") }
-        setContent { JarvisHome(onSpeak = { speak(it) }) }
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val result = tts?.setLanguage(Locale("mr", "IN"))
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts?.language = Locale("hi", "IN")
+                }
+            }
+        }
+        setContent {
+            JarvisHome(
+                onSpeak = { speak(it) },
+                onListen = { startVoiceInput() },
+                voiceText = speechResult,
+                voiceError = speechError
+            )
+        }
     }
-    private fun speak(text: String) { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply") }
-    override fun onDestroy() { tts?.stop(); tts?.shutdown(); super.onDestroy() }
+
+    private fun speak(text: String) {
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+    }
+
+    private fun startVoiceInput() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "mr-IN")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "JARVIS ला सांगा")
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, 4102)
+            speechError = ""
+        } catch (_: Exception) {
+            speechError = "या फोनमध्ये Speech Recognition सेवा उपलब्ध नाही."
+        }
+    }
+
+    @Deprecated("Uses activity result for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 4102) {
+            if (resultCode == Activity.RESULT_OK) {
+                speechResult = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            } else {
+                speechError = "आवाज ओळखता आला नाही. पुन्हा प्रयत्न करा."
+            }
+        }
+    }
+
+    private fun askBackend(endpoint: String, message: String, callback: (String) -> Unit) {
+        thread {
+            val result = try {
+                val connection = (URL(endpoint.trim()).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12000
+                    readTimeout = 25000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                connection.outputStream.use { it.write(JSONObject().put("message", message).toString().toByteArray(Charsets.UTF_8)) }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                val body = stream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val json = JSONObject(body)
+                if (json.has("reply")) json.getString("reply") else "AI सेवा: " + json.optString("error", "उत्तर मिळाले नाही.")
+            } catch (_: Exception) {
+                "AI सर्व्हरशी संपर्क झाला नाही. इंटरनेट आणि Backend URL तपासा."
+            }
+            runOnUiThread { callback(result) }
+        }
+    }
+
+    override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
 }
 
 @Composable
-private fun JarvisHome(onSpeak: (String) -> Unit) {
+private fun JarvisHome(
+    onSpeak: (String) -> Unit,
+    onListen: () -> Unit,
+    voiceText: String,
+    voiceError: String
+) {
     var prompt by remember { mutableStateOf("") }
+    var endpoint by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("नमस्कार! मी JARVIS आहे. काय मदत करू?") }
+    var busy by remember { mutableStateOf(false) }
     val bg = Color(0xFF07111D)
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF55CFFF), background = bg, surface = Color(0xFF102235))) {
         Column(
@@ -44,7 +131,7 @@ private fun JarvisHome(onSpeak: (String) -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("JARVIS", color = Color(0xFFEAF8FF), fontSize = 28.sp)
-                Text("SYSTEM READY • AI CONNECTION NOT CONFIGURED", color = Color(0xFF8BB6CC), fontSize = 10.sp)
+                Text(if (endpoint.isBlank()) "AI BACKEND NOT CONFIGURED" else "AI BACKEND URL SET", color = Color(0xFF8BB6CC), fontSize = 10.sp)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(184.dp).background(Color(0xFF55CFFF).copy(alpha = .13f), CircleShape).padding(10.dp).background(Color(0xFF55CFFF).copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
@@ -54,14 +141,38 @@ private fun JarvisHome(onSpeak: (String) -> Unit) {
                 Text(reply, color = Color.White, fontSize = 18.sp)
                 Spacer(Modifier.height(12.dp))
                 Text("मराठी • हिंदी • English", color = Color(0xFF8BB6CC), fontSize = 13.sp)
+                if (voiceError.isNotBlank()) Text(voiceError, color = Color(0xFFFFB4AB), fontSize = 12.sp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().background(Color(0xFF132A3C), RoundedCornerShape(18.dp)).padding(14.dp)) {
-                    BasicTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp), decorationBox = { inner -> if (prompt.isEmpty()) Text("JARVIS ला विचारा...", color = Color.Gray); inner() })
-                    TextButton(onClick = { if (prompt.isNotBlank()) { reply = "AI सेवा जोडलेली नाही. कृपया Backend API configure करा."; onSpeak(reply); prompt = "" } }) { Text("पाठवा") }
+                OutlinedTextField(
+                    value = endpoint, onValueChange = { endpoint = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Secure AI Backend URL") },
+                    placeholder = { Text("https://your-worker.example/api/chat") }
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().background(Color(0xFF132A3C), RoundedCornerShape(18.dp)).padding(10.dp)) {
+                    BasicTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.weight(1f).padding(6.dp), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp), decorationBox = { inner -> if (prompt.isEmpty()) Text("JARVIS ला विचारा...", color = Color.Gray); inner() })
+                    TextButton(onClick = onListen) { Text("बोला") }
+                    TextButton(enabled = !busy && prompt.isNotBlank() && endpoint.startsWith("https://"), onClick = {
+                        busy = true
+                        val question = prompt
+                        prompt = ""
+                        reply = "उत्तर शोधत आहे..."
+                        // The activity callback is supplied through the composable wrapper below.
+                        submitQuestion(question, endpoint) { answer -> reply = answer; busy = false; onSpeak(answer) }
+                    }) { Text(if (busy) "..." else "पाठवा") }
                 }
-                Text("Phone Control वापरण्यासाठी Android Settings मध्ये JARVIS Accessibility सुरू करा.", color = Color(0xFF8BB6CC), fontSize = 11.sp)
+                if (voiceText.isNotBlank()) {
+                    Text("ओळखलेला आवाज: $voiceText", color = Color(0xFFB9F0FF), fontSize = 12.sp)
+                    TextButton(onClick = { prompt = voiceText }) { Text("हा प्रश्न पाठवण्यासाठी निवडा") }
+                }
+                Text("फोन नियंत्रणासाठी Android Settings मध्ये JARVIS Accessibility सुरू करा.", color = Color(0xFF8BB6CC), fontSize = 11.sp)
             }
         }
     }
+}
+
+private fun submitQuestion(question: String, endpoint: String, callback: (String) -> Unit) {
+    // Placeholder is replaced by the activity-owned network client in the next integration pass.
+    callback("Backend नेटवर्क जोडणीसाठी पुढील integration आवश्यक आहे.")
 }
