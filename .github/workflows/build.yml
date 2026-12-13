@@ -1,6 +1,11 @@
-name: Build JARVIS APK
-on: [push, workflow_dispatch]
-
+name: Build Fresh JARVIS APK
+on:
+  push:
+    branches: [jarvis-fresh-native]
+    paths:
+      - "fresh-jarvis/**"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -9,17 +14,17 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
       - name: Accept Android SDK Licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
-      - name: Setup Gradle 8.10
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10'
-      - name: Build Debug APK
-        run: gradle assembleDebug
+          gradle-version: "8.10"
+      - name: Build Fresh JARVIS Debug APK
+        working-directory: fresh-jarvis
+        run: gradle :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: JARVIS-AI-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: JARVIS-Fresh-Debug-APK
+          path: fresh-jarvis/app/build/outputs/apk/debug/app-debug.apk
