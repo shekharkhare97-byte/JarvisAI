@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">JARVIS</string>
+    <string name="jarvis_accessibility_desc">Allows JARVIS to perform user-requested screen navigation and text-based actions after you enable Accessibility.</string>
+</resources>
