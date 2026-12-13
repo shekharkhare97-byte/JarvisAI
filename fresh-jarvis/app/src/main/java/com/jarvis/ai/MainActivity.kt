@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
             JarvisHome(
                 onSpeak = { speak(it) },
                 onListen = { startVoiceInput() },
+                onAsk = { endpoint, message, callback -> askBackend(endpoint, message, callback) },
                 voiceText = speechResult,
                 voiceError = speechError
             )
@@ -115,6 +116,7 @@ class MainActivity : ComponentActivity() {
 private fun JarvisHome(
     onSpeak: (String) -> Unit,
     onListen: () -> Unit,
+    onAsk: (String, String, (String) -> Unit) -> Unit,
     voiceText: String,
     voiceError: String
 ) {
@@ -158,8 +160,7 @@ private fun JarvisHome(
                         val question = prompt
                         prompt = ""
                         reply = "उत्तर शोधत आहे..."
-                        // The activity callback is supplied through the composable wrapper below.
-                        submitQuestion(question, endpoint) { answer -> reply = answer; busy = false; onSpeak(answer) }
+                        onAsk(endpoint, question) { answer -> reply = answer; busy = false; onSpeak(answer) }
                     }) { Text(if (busy) "..." else "पाठवा") }
                 }
                 if (voiceText.isNotBlank()) {
@@ -172,7 +173,3 @@ private fun JarvisHome(
     }
 }
 
-private fun submitQuestion(question: String, endpoint: String, callback: (String) -> Unit) {
-    // Placeholder is replaced by the activity-owned network client in the next integration pass.
-    callback("Backend नेटवर्क जोडणीसाठी पुढील integration आवश्यक आहे.")
-}
