@@ -3,6 +3,7 @@ package com.jarvis.ai
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.content.Context
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
     private var speechResult by mutableStateOf("")
     private var speechError by mutableStateOf("")
+    private val prefs by lazy { getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
@@ -43,6 +45,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             JarvisHome(
                 onSpeak = { speak(it) },
+                savedEndpoint = prefs.getString("backend_url", "").orEmpty(),
+                onEndpointChange = { prefs.edit().putString("backend_url", it).apply() },
                 onListen = { startVoiceInput() },
                 onAsk = { endpoint, message, callback -> askBackend(endpoint, message, callback) },
                 voiceText = speechResult,
@@ -115,13 +119,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun JarvisHome(
     onSpeak: (String) -> Unit,
+    savedEndpoint: String,
+    onEndpointChange: (String) -> Unit,
     onListen: () -> Unit,
     onAsk: (String, String, (String) -> Unit) -> Unit,
     voiceText: String,
     voiceError: String
 ) {
     var prompt by remember { mutableStateOf("") }
-    var endpoint by remember { mutableStateOf("") }
+    var endpoint by remember { mutableStateOf(savedEndpoint) }
     var reply by remember { mutableStateOf("नमस्कार! मी JARVIS आहे. काय मदत करू?") }
     var busy by remember { mutableStateOf(false) }
     val bg = Color(0xFF07111D)
@@ -147,10 +153,10 @@ private fun JarvisHome(
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = endpoint, onValueChange = { endpoint = it },
+                    value = endpoint, onValueChange = { endpoint = it; onEndpointChange(it) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Secure AI Backend URL") },
-                    placeholder = { Text("https://your-worker.example/api/chat") }
+                    placeholder = { Text("https://your-worker.example") }
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().background(Color(0xFF132A3C), RoundedCornerShape(18.dp)).padding(10.dp)) {
                     BasicTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.weight(1f).padding(6.dp), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp), decorationBox = { inner -> if (prompt.isEmpty()) Text("JARVIS ला विचारा...", color = Color.Gray); inner() })
