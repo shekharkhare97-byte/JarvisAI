@@ -10,9 +10,19 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pin the hosted image instead of relying on the moving ubuntu-latest alias.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      ACTIONS_RUNNER_DEBUG: "true"
+      ACTIONS_STEP_DEBUG: "true"
     steps:
+      - name: Runner preflight diagnostics
+        run: |
+          echo "Runner preflight started"
+          uname -a
+          echo "Image: $ImageOS $ImageVersion"
+          echo "Workspace: $GITHUB_WORKSPACE"
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
